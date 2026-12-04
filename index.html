@@ -396,5 +396,62 @@ $('createRoom').addEventListener('click', async () => {
     message.textContent = 'ルーム作成に失敗しました。';
   }
 });
+  
+$('joinRoom').addEventListener('click', async () => {
+  const password = $('roomPassword').value.trim();
+  const message = $('roomMessage');
+
+  if (!currentUser) {
+    message.textContent = 'ログイン処理中です。少し待ってください。';
+    return;
+  }
+
+  if (!password) {
+    message.textContent = '合言葉を入力してください。';
+    return;
+  }
+
+  try {
+    const passwordHash = await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(password)
+    );
+
+    const hashArray = Array.from(new Uint8Array(passwordHash));
+    const hashedPassword = hashArray
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('');
+
+    const roomsSnapshot = await get(ref(database, 'rooms'));
+    let matchedRoom = null;
+
+    roomsSnapshot.forEach((roomSnapshot) => {
+      const room = roomSnapshot.val();
+
+      if (
+        room.passwordHash === hashedPassword &&
+        room.status === 'waiting'
+      ) {
+        matchedRoom = {
+          id: roomSnapshot.key,
+          data: room
+        };
+      }
+    });
+
+    if (!matchedRoom) {
+      message.textContent = '合言葉が違うか、参加できるルームがありません。';
+      return;
+    }
+
+    message.textContent =
+      'ルームが見つかりました！ルームID：' + matchedRoom.id;
+
+  } catch (error) {
+    console.error('ルーム入室エラー:', error);
+    message.textContent = 'ルームの検索に失敗しました。';
+  }
+});
+
 </script>
 </html>
