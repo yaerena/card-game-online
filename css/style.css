@@ -4,7 +4,7 @@ html,body{margin:0;min-height:100%;font-family:system-ui,-apple-system,"Segoe UI
 body{min-height:100vh}
 .lobby{position:relative;min-height:100vh;overflow:hidden;background:
 linear-gradient(90deg,rgba(5,15,35,.03) 0%,rgba(5,15,35,.12) 48%,rgba(4,13,32,.83) 100%),
-url("./天空のクリスタル王国と浮遊島.png") center/cover no-repeat}
+url("../天空のクリスタル王国と浮遊島.png") center/cover no-repeat}
 .topbar{position:absolute;z-index:2;top:0;left:0;right:0;height:88px;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;
 background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bottom:1px solid #d6c18a44;backdrop-filter:blur(2px)}
 .profile{display:flex;align-items:center;gap:13px}
