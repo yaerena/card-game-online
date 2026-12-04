@@ -312,5 +312,47 @@ signInAnonymously(auth)
   // データベース接続確認
 console.log("データベース接続準備完了");
   console.log("Firebase接続準備完了");
+  
+$('createRoom').addEventListener('click', async () => {
+  const password = $('roomPassword').value.trim();
+  const message = $('roomMessage');
+
+  if (!currentUser) {
+    message.textContent = 'ログイン処理中です。少し待ってください。';
+    return;
+  }
+
+  if (!password) {
+    message.textContent = '合言葉を入力してください。';
+    return;
+  }
+
+  try {
+    const passwordHash = await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(password)
+    );
+
+    const hashArray = Array.from(new Uint8Array(passwordHash));
+    const hashedPassword = hashArray
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('');
+
+    const roomRef = push(ref(database, 'rooms'));
+
+    await set(roomRef, {
+      passwordHash: hashedPassword,
+      creatorUid: currentUser.uid,
+      creatorName: localStorage.getItem('cardBattlePlayerName') || 'プレイヤー',
+      status: 'waiting',
+      createdAt: Date.now()
+    });
+
+    message.textContent = 'ルームを作成しました！ルームID：' + roomRef.key;
+  } catch (error) {
+    console.error('ルーム作成エラー:', error);
+    message.textContent = 'ルーム作成に失敗しました。';
+  }
+});
 </script>
 </html>
