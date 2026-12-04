@@ -217,7 +217,8 @@ signInAnonymously(auth)
     console.error("ログインエラー:", error);
   });
   const database = getDatabase(firebaseApp);
-
+  // データベース接続確認
+console.log("データベース接続準備完了");
   console.log("Firebase接続準備完了");
 </script>
 </html>
