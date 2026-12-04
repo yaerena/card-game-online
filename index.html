@@ -194,7 +194,8 @@ document.querySelectorAll('[data-placeholder]').forEach(button => {
   import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
   import { getAuth } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
   import { getDatabase } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
-
+  import { signInAnonymously } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+  
   const firebaseConfig = {
     apiKey: "AIzaSyCIsv4ovQIbBneCA7iWc9KU_mmgsy-hbf4",
     authDomain: "card-game-online-c1972.firebaseapp.com",
@@ -207,6 +208,14 @@ document.querySelectorAll('[data-placeholder]').forEach(button => {
 
   const firebaseApp = initializeApp(firebaseConfig);
   const auth = getAuth(firebaseApp);
+
+signInAnonymously(auth)
+  .then((result) => {
+    console.log("ログイン成功:", result.user.uid);
+  })
+  .catch((error) => {
+    console.error("ログインエラー:", error);
+  });
   const database = getDatabase(firebaseApp);
 
   console.log("Firebase接続準備完了");
