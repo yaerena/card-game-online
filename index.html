@@ -207,33 +207,50 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
  <section id="deckScreen" class="hidden">
   <h2>デッキ編成</h2>
 
-  <div class="deck-list">
-    <div class="deck-item">
-      <div class="deck-cover">デッキ1</div>
-      <div class="deck-buttons">
-        <button>編集</button>
-        <button>設定</button>
-      </div>
-    </div>
-
-    <div class="deck-item">
-      <div class="deck-cover">デッキ2</div>
-      <div class="deck-buttons">
-        <button>編集</button>
-        <button>設定</button>
-      </div>
-    </div>
-
-    <div class="deck-item">
-      <div class="deck-cover">デッキ3</div>
-      <div class="deck-buttons">
-        <button>編集</button>
-        <button>設定</button>
-      </div>
-    </div>
+<div class="deck-item">
+  <div class="deck-cover">デッキ1</div>
+  <div class="deck-name">デッキ1</div>
+  <div class="deck-buttons">
+    <button>編集</button>
+    <button>設定</button>
   </div>
+</div>
+
+<div class="deck-item">
+  <div class="deck-cover">デッキ2</div>
+  <div class="deck-name">デッキ2</div>
+  <div class="deck-buttons">
+    <button>編集</button>
+    <button>設定</button>
+  </div>
+</div>
+
+<div class="deck-item">
+  <div class="deck-cover">デッキ3</div>
+  <div class="deck-name">デッキ3</div>
+  <div class="deck-buttons">
+    <button>編集</button>
+    <button>設定</button>
+  </div>
+</div>
 
   <button id="backToLobby">ロビーに戻る</button>
+  .deck-item {
+  display: flex;
+  align-items: center;
+}
+
+.deck-name {
+  margin-left: 20px;
+  font-size: 22px;
+  font-weight: bold;
+}
+
+.deck-buttons {
+  margin-left: auto;
+  display: flex;
+  gap: 12px;
+}
 </section>
 
  <nav class="right-panel hidden" id="battleMenu" aria-label="対戦メニュー">
