@@ -1,0 +1,40 @@
+<section class="room-modal" id="roomModal" hidden>
+  <div class="room-box">
+    <h2>ルームマッチ</h2>
+
+    <button class="menu-btn primary" id="createRoom" type="button">
+      ＋ ルームを作成
+    </button>
+
+    <p>参加するルームの合言葉を入力してください。</p>
+
+    <input
+      type="text"
+      id="roomPassword"
+      placeholder="合言葉を入力"
+      autocomplete="off"
+    >
+
+    <button class="menu-btn primary" id="joinRoom" type="button">
+      入室する
+    </button>
+
+<div id="roomMessage"></div>
+<div id="roomList"></div>
+   
+<div id="roomWaiting" hidden>
+  <h3>対戦相手を待っています</h3>
+  <p id="waitingRoomId"></p>
+  <p>相手が入室するまでお待ちください。</p>
+  <button class="menu-btn" id="leaveRoom" type="button">
+    ルームを解散する
+  </button>
+</div>
+
+
+<button class="menu-btn" id="closeRoom" type="button">
+  戻る
+</button>
+    </button>
+  </div>
+</section>
