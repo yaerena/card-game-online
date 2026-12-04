@@ -68,6 +68,53 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
  .menu-btn{font-size:.9rem}
  .currency{min-width:92px;padding:5px 10px;gap:7px}.gem-icon{width:25px;height:25px}
 }
+ 
+.room-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(3, 10, 25, 0.75);
+}
+
+.room-modal[hidden] {
+  display: none;
+}
+
+.room-box {
+  width: min(90%, 420px);
+  padding: 30px;
+  border: 1px solid rgba(150, 210, 255, 0.7);
+  border-radius: 18px;
+  background: rgba(10, 25, 55, 0.96);
+  color: white;
+  text-align: center;
+  box-shadow: 0 0 30px rgba(50, 150, 255, 0.35);
+}
+
+.room-box h2 {
+  margin-top: 0;
+  color: #bce7ff;
+}
+
+.room-box input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 13px;
+  margin: 15px 0;
+  border: 1px solid #8bbce8;
+  border-radius: 8px;
+  background: #f5f8ff;
+  color: #17243a;
+  font-size: 16px;
+}
+
+.room-box button {
+  width: 100%;
+  margin-top: 10px;
+}
 </style>
 </head>
 <body>
@@ -125,6 +172,24 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   </div>
  </section>
  <div class="welcome" id="welcome">ようこそ、カードバトルの世界へ！</div>
+<section class="room-modal" id="roomModal" hidden>
+  <div class="room-box">
+    <h2>ルームマッチ</h2>
+    <p>入室するルームの合言葉を入力してください。</p>
+    <input
+      type="text"
+      id="roomPassword"
+      placeholder="合言葉を入力"
+      autocomplete="off"
+    >
+    <button class="menu-btn primary" id="joinRoom" type="button">
+      入室する
+    </button>
+    <button class="menu-btn" id="closeRoom" type="button">
+      戻る
+    </button>
+  </div>
+</section>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -183,11 +248,23 @@ document.getElementById('backButton').addEventListener('click', () => {
   battleMenu.classList.add('hidden');
   mainMenu.classList.remove('hidden');
 });
+
 document.querySelectorAll('[data-placeholder]').forEach(button => {
   button.addEventListener('click', () => {
-    $('welcome').textContent = button.dataset.placeholder + '画面はこれから実装します。';
+    if (button.dataset.placeholder === 'ルームマッチ') {
+      $('roomModal').hidden = false;
+      $('roomPassword').value = '';
+      $('roomPassword').focus();
+    } else {
+      $('welcome').textContent = button.dataset.placeholder + '画面はこれから実装します。';
+    }
   });
 });
+
+$('closeRoom').addEventListener('click', () => {
+  $('roomModal').hidden = true;
+});
+
 </script>
 </body>
  <script type="module">
