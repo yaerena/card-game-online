@@ -315,10 +315,15 @@ onValue(ref(database, 'rooms'), (snapshot) => {
     return;
   }
 
-  snapshot.forEach((roomSnapshot) => {
+  const displayedCreators = new Set();
+
+snapshot.forEach((roomSnapshot) => {
     const room = roomSnapshot.val();
 
     if (room.status !== 'waiting') return;
+
+    if (displayedCreators.has(room.creatorUid)) return;
+    displayedCreators.add(room.creatorUid);
 
     const item = document.createElement('div');
     item.style.padding = '12px';
