@@ -196,6 +196,16 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 
 <div id="roomMessage"></div>
 <div id="roomList"></div>
+   
+<div id="roomWaiting" hidden>
+  <h3>対戦相手を待っています</h3>
+  <p id="waitingRoomId"></p>
+  <p>相手が入室するまでお待ちください。</p>
+  <button class="menu-btn" id="leaveRoom" type="button">
+    ルームを解散する
+  </button>
+</div>
+
 
 <button class="menu-btn" id="closeRoom" type="button">
   戻る
@@ -390,7 +400,11 @@ $('createRoom').addEventListener('click', async () => {
       createdAt: Date.now()
     });
 
-    message.textContent = 'ルームを作成しました！ルームID：' + roomRef.key;
+currentRoomId = roomRef.key;
+$('roomList').hidden = true;
+$('roomWaiting').hidden = false;
+$('waitingRoomId').textContent = 'ルームID：' + currentRoomId;
+message.textContent = 'ルームを作成しました！';
   } catch (error) {
     console.error('ルーム作成エラー:', error);
     message.textContent = 'ルーム作成に失敗しました。';
@@ -450,6 +464,27 @@ $('joinRoom').addEventListener('click', async () => {
   } catch (error) {
     console.error('ルーム入室エラー:', error);
     message.textContent = 'ルームの検索に失敗しました。';
+  }
+});
+
+let currentRoomId = null;
+
+$('leaveRoom').addEventListener('click', async () => {
+  if (!currentRoomId) return;
+
+  if (!confirm('このルームを解散しますか？')) return;
+
+  try {
+    await remove(ref(database, 'rooms/' + currentRoomId));
+
+    currentRoomId = null;
+    $('roomWaiting').hidden = true;
+    $('roomList').hidden = false;
+    $('roomMessage').textContent = 'ルームを解散しました。';
+
+  } catch (error) {
+    console.error('ルーム削除エラー:', error);
+    $('roomMessage').textContent = 'ルームの解散に失敗しました。';
   }
 });
 
