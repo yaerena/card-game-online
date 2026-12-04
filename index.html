@@ -135,6 +135,37 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
    <button class="menu-btn shop" data-placeholder="ショップ">🛒 ショップ</button>
   </div>
  </nav>
+ <section id="deckScreen" class="hidden">
+  <h2>デッキ編成</h2>
+
+  <div class="deck-list">
+    <div class="deck-item">
+      <div class="deck-cover">デッキ1</div>
+      <div class="deck-buttons">
+        <button>編集</button>
+        <button>設定</button>
+      </div>
+    </div>
+
+    <div class="deck-item">
+      <div class="deck-cover">デッキ2</div>
+      <div class="deck-buttons">
+        <button>編集</button>
+        <button>設定</button>
+      </div>
+    </div>
+
+    <div class="deck-item">
+      <div class="deck-cover">デッキ3</div>
+      <div class="deck-buttons">
+        <button>編集</button>
+        <button>設定</button>
+      </div>
+    </div>
+  </div>
+
+  <button id="backToLobby">ロビーに戻る</button>
+</section>
 
  <nav class="right-panel hidden" id="battleMenu" aria-label="対戦メニュー">
   <h2 class="menu-title">対戦メニュー</h2>
@@ -289,6 +320,15 @@ $('closeRoom').addEventListener('click', () => {
   $('roomModal').hidden = true;
 });
 
+document.querySelector('[data-placeholder="編成"]').addEventListener('click', () => {
+  $('mainMenu').classList.add('hidden');
+  $('deckScreen').classList.remove('hidden');
+});
+
+$('backToLobby').addEventListener('click', () => {
+  $('deckScreen').classList.add('hidden');
+  $('mainMenu').classList.remove('hidden');
+});
 </script>
 </body>
  <script type="module">
