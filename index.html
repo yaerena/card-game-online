@@ -172,24 +172,36 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   </div>
  </section>
  <div class="welcome" id="welcome">ようこそ、カードバトルの世界へ！</div>
+
 <section class="room-modal" id="roomModal" hidden>
   <div class="room-box">
     <h2>ルームマッチ</h2>
-    <p>入室するルームの合言葉を入力してください。</p>
+
+    <button class="menu-btn primary" id="createRoom" type="button">
+      ＋ ルームを作成
+    </button>
+
+    <p>参加するルームの合言葉を入力してください。</p>
+
     <input
       type="text"
       id="roomPassword"
       placeholder="合言葉を入力"
       autocomplete="off"
     >
+
     <button class="menu-btn primary" id="joinRoom" type="button">
       入室する
     </button>
+
+    <div id="roomMessage"></div>
+
     <button class="menu-btn" id="closeRoom" type="button">
       戻る
     </button>
   </div>
 </section>
+
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
