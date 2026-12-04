@@ -458,8 +458,13 @@ $('joinRoom').addEventListener('click', async () => {
       return;
     }
 
-    message.textContent =
-      'ルームが見つかりました！ルームID：' + matchedRoom.id;
+
+currentRoomId = matchedRoom.id;
+$('roomList').hidden = true;
+$('roomWaiting').hidden = false;
+$('waitingRoomId').textContent = 'ルームID：' + currentRoomId;
+message.textContent = 'ルームを見つけました！';
+
 
   } catch (error) {
     console.error('ルーム入室エラー:', error);
