@@ -194,10 +194,12 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
       入室する
     </button>
 
-    <div id="roomMessage"></div>
+<div id="roomMessage"></div>
+<div id="roomList"></div>
 
-    <button class="menu-btn" id="closeRoom" type="button">
-      戻る
+<button class="menu-btn" id="closeRoom" type="button">
+  戻る
+</button>
     </button>
   </div>
 </section>
@@ -303,6 +305,41 @@ signInAnonymously(auth)
   .then((result) => {
     currentUser = result.user;
     console.log("ログイン成功:", result.user.uid);
+   
+onValue(ref(database, 'rooms'), (snapshot) => {
+  const roomList = $('roomList');
+  roomList.replaceChildren();
+
+  if (!snapshot.exists()) {
+    roomList.textContent = '現在、募集中のルームはありません。';
+    return;
+  }
+
+  snapshot.forEach((roomSnapshot) => {
+    const room = roomSnapshot.val();
+
+    if (room.status !== 'waiting') return;
+
+    const item = document.createElement('div');
+    item.style.padding = '12px';
+    item.style.margin = '8px 0';
+    item.style.border = '1px solid #8bbce8';
+    item.style.borderRadius = '8px';
+    item.style.color = 'white';
+
+    const name = document.createElement('p');
+    name.textContent = (room.creatorName || 'プレイヤー') + ' のルーム';
+
+    const status = document.createElement('p');
+    status.textContent = '対戦相手募集中';
+
+    item.append(name, status);
+    roomList.appendChild(item);
+  });
+}, (error) => {
+  console.error('ルーム一覧取得エラー:', error);
+});
+
   })
   .catch((error) => {
     console.error("ログインエラー:", error);
