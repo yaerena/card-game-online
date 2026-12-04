@@ -300,13 +300,14 @@ $('closeRoom').addEventListener('click', () => {
   const auth = getAuth(firebaseApp);
 
 signInAnonymously(auth)
- .then((result) => {
-  currentUser = result.user;
-  console.log("ログイン成功:", result.user.uid);
-});
+  .then((result) => {
+    currentUser = result.user;
+    console.log("ログイン成功:", result.user.uid);
+  })
   .catch((error) => {
     console.error("ログインエラー:", error);
   });
+
   const database = getDatabase(firebaseApp);
   // データベース接続確認
 console.log("データベース接続準備完了");
