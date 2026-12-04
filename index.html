@@ -487,11 +487,13 @@ $('leaveRoom').addEventListener('click', async () => {
     $('roomList').hidden = false;
     $('roomMessage').textContent = 'ルームを解散しました。';
 
-  } catch (error) {
+
+} catch (error) {
     console.error('ルーム削除エラー:', error);
-    $('roomMessage').textContent = 'ルームの解散に失敗しました。';
-  }
-});
+    $('roomMessage').textContent =
+      'ルームの解散に失敗しました：' + error.message;
+}
+
 
 </script>
 </html>
