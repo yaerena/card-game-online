@@ -296,12 +296,14 @@ $('closeRoom').addEventListener('click', () => {
   };
 
   const firebaseApp = initializeApp(firebaseConfig);
+  let currentUser = null;
   const auth = getAuth(firebaseApp);
 
 signInAnonymously(auth)
-  .then((result) => {
-    console.log("ログイン成功:", result.user.uid);
-  })
+ .then((result) => {
+  currentUser = result.user;
+  console.log("ログイン成功:", result.user.uid);
+});
   .catch((error) => {
     console.error("ログインエラー:", error);
   });
