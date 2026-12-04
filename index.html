@@ -190,4 +190,25 @@ document.querySelectorAll('[data-placeholder]').forEach(button => {
 });
 </script>
 </body>
+ <script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+  import { getAuth } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+  import { getDatabase } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyCIsv4ovQIbBneCA7iWc9KU_mmgsy-hbf4",
+    authDomain: "card-game-online-c1972.firebaseapp.com",
+    databaseURL: "https://card-game-online-c1972-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "card-game-online-c1972",
+    storageBucket: "card-game-online-c1972.firebasestorage.app",
+    messagingSenderId: "598865780925",
+    appId: "1:598865780925:web:376165addbd742455597d4"
+  };
+
+  const firebaseApp = initializeApp(firebaseConfig);
+  const auth = getAuth(firebaseApp);
+  const database = getDatabase(firebaseApp);
+
+  console.log("Firebase接続準備完了");
+</script>
 </html>
