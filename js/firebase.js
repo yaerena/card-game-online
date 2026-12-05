@@ -1,6 +1,6 @@
   import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
   import { getAuth } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-  import { getDatabase, ref, set, get, update, remove, onValue, push } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+  import { getDatabase, ref, set, get, update, remove, onValue, push, runTransaction } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
   import { signInAnonymously } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
   
   const firebaseConfig = {
@@ -16,12 +16,35 @@
   const firebaseApp = initializeApp(firebaseConfig);
   let currentUser = null;
   const auth = getAuth(firebaseApp);
+  const $ = (id) => document.getElementById(id);
 
 signInAnonymously(auth)
-  .then((result) => {
+  .then(async (result) => {
     currentUser = result.user;
     console.log("ログイン成功:", result.user.uid);
-   
+
+    // プレイヤーごとの所持石を管理
+    const gemsRef = ref(database, 'players/' + currentUser.uid + '/gems');
+
+    const playerSnapshot = await get(ref(database, 'players/' + currentUser.uid));
+    if (!playerSnapshot.exists()) {
+      await set(ref(database, 'players/' + currentUser.uid), {
+        name: localStorage.getItem('cardBattlePlayerName') || 'プレイヤー',
+        gems: 0,
+        createdAt: Date.now()
+      });
+    }
+
+    // 所持石の変化を画面の表示に反映
+    onValue(gemsRef, (snapshot) => {
+      const gems = snapshot.val() ?? 0;
+      document.querySelectorAll('.gem-count').forEach((el) => {
+        el.textContent = gems;
+      });
+    }, (error) => {
+      console.error('所持石の取得エラー:', error);
+    });
+
 onValue(ref(database, 'rooms'), (snapshot) => {
   const roomList = $('roomList');
   roomList.replaceChildren();
@@ -200,3 +223,36 @@ $('leaveRoom').addEventListener('click', async () => {
       'ルームの解散に失敗しました：' + error.message;
 }
 });
+
+// ===== 所持石の管理 =====
+
+// 石を増減する(買い物・報酬などで使用)
+// addGems(100) で100増加、addGems(-50) で50減少
+window.addGems = async function(amount) {
+  if (!currentUser) {
+    console.error('ログイン中のため石を更新できません。');
+    return null;
+  }
+  if (!Number.isInteger(amount) || amount === 0) {
+    console.error('石の増減量は0以外の整数で指定してください。');
+    return null;
+  }
+
+  const gemsRef = ref(database, 'players/' + currentUser.uid + '/gems');
+  try {
+    const result = await runTransaction(gemsRef, (current) => {
+      const value = (typeof current === 'number') ? current : 0;
+      const next = value + amount;
+      if (next < 0) return; // 所持数が0未満にならないようにする
+      return next;
+    });
+    if (result.committed) {
+      return result.snapshot.val();
+    }
+    console.error('石が不足しているため更新をキャンセルしました。');
+    return null;
+  } catch (error) {
+    console.error('石の更新エラー:', error);
+    return null;
+  }
+};
