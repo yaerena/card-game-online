@@ -192,3 +192,15 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   display: flex;
   gap: 12px;
 }
+
+/* ===== ミッション画面 ===== */
+.mission-card{width:min(560px,92vw);max-height:80vh;overflow-y:auto}
+.mission-item{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid #8bbce8;border-radius:12px;background:#16233f;margin-bottom:10px}
+.mission-info{flex:1;min-width:0}
+.mission-name{color:#fff;font-weight:850;font-size:1.05rem;letter-spacing:.05em}
+.mission-desc{color:#a9c1e1;font-size:.82rem;margin-top:4px;line-height:1.4}
+.mission-reward{color:#f4d99a;font-weight:850;white-space:nowrap}
+.mission-claim{padding:10px 18px;border:2px solid #f4d99a;border-radius:10px;background:linear-gradient(180deg,#2a4d8f,#1a2f5c);color:#fff;font:inherit;font-weight:850;cursor:pointer;transition:filter .15s,transform .15s}
+.mission-claim:hover:not(:disabled){filter:brightness(1.2);transform:translateY(-2px)}
+.mission-claim:active:not(:disabled){transform:translateY(0)}
+.mission-claim:disabled{opacity:.5;cursor:default}

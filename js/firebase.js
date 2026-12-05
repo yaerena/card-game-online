@@ -22,6 +22,9 @@ signInAnonymously(auth)
   .then(async (result) => {
     currentUser = result.user;
     console.log("ログイン成功:", result.user.uid);
+    window.currentUserId = result.user.uid;
+    window.addGems = addGems;
+    window.firebaseAuthReady = true;
 
     // プレイヤーごとの所持石を管理
     const gemsRef = ref(database, 'players/' + currentUser.uid + '/gems');
@@ -226,9 +229,33 @@ $('leaveRoom').addEventListener('click', async () => {
 
 // ===== 所持石の管理 =====
 
+const getLoginBonusDateRef = () => ref(database, 'players/' + currentUser.uid + '/lastLoginBonusDate');
+
+// ログインボーナスの最終受取日を取得(未受取なら null)
+window.getLoginBonusLastDate = async function() {
+  if (!currentUser) return null;
+  try {
+    const snapshot = await get(getLoginBonusDateRef());
+    return snapshot.exists() ? snapshot.val() : null;
+  } catch (error) {
+    console.error('ログインボーナス履歴の取得エラー:', error);
+    return null;
+  }
+};
+
+// ログインボーナスの最終受取日を保存
+window.setLoginBonusDate = async function(dateString) {
+  if (!currentUser) return;
+  try {
+    await set(getLoginBonusDateRef(), dateString);
+  } catch (error) {
+    console.error('ログインボーナス履歴の保存エラー:', error);
+  }
+};
+
 // 石を増減する(買い物・報酬などで使用)
 // addGems(100) で100増加、addGems(-50) で50減少
-window.addGems = async function(amount) {
+async function addGems(amount) {
   if (!currentUser) {
     console.error('ログイン中のため石を更新できません。');
     return null;

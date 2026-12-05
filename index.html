@@ -98,6 +98,22 @@
  </section>
  <div class="welcome" id="welcome">ようこそ、カードバトルの世界へ！</div>
 
+ <section class="mypage-overlay hidden" id="missionScreen" aria-modal="true" role="dialog" aria-labelledby="missionTitle">
+  <div class="mypage-card mission-card">
+   <button class="close-mypage" id="closeMission" type="button" aria-label="閉じる">×</button>
+   <h2 id="missionTitle">ミッション</h2>
+   <div class="mission-item">
+    <div class="mission-info">
+     <div class="mission-name">ログインボーナス</div>
+     <div class="mission-desc">1日に1回、石500個を受け取れます。</div>
+    </div>
+    <div class="mission-reward">🪙 500</div>
+    <button class="mission-claim" id="claimLoginBonus" type="button">受取</button>
+   </div>
+   <p class="mypage-message" id="missionMessage" aria-live="polite"></p>
+  </div>
+ </section>
+
 <section class="room-modal" id="roomModal" hidden>
   <div class="room-box">
     <h2>ルームマッチ</h2>
