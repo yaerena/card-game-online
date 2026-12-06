@@ -149,6 +149,7 @@ $('backToLobby').addEventListener('click', () => {
 // ===== デッキ編集画面 =====
 let editingDeckId = null;
 let editingDeckCards = []; // デッキに入れたカード(カード実装後に使用)
+let editingDeckLoaded = false; // 保存済みのデッキを読み込めたか
 
 // 所持カード一覧を、検索欄の文字に合わせて表示する(カード実装後に中身を追加)
 function renderCardList() {
@@ -158,12 +159,33 @@ function renderCardList() {
 
 document.querySelectorAll('.deck-edit-btn').forEach(button => {
   button.addEventListener('click', async () => {
-    editingDeckId = button.dataset.deckId;
+    const deckId = button.dataset.deckId;
+    const saveButton = $('saveDeckAndBack');
+    editingDeckId = deckId;
+    editingDeckCards = [];
+    editingDeckLoaded = false;
     $('cardSearch').value = '';
     $('deckEditMessage').textContent = '';
-    editingDeckCards = await window.getDeck(editingDeckId);
-    renderCardList();
+    // 保存済みのデッキを読み込むまでは保存できない(空で上書きしないため)
+    saveButton.textContent = '保存して戻る';
+    saveButton.disabled = true;
+    // 画面は先に開き、保存済みのデッキはあとから読み込む
     $('deckEditScreen').classList.remove('hidden');
+    renderCardList();
+    try {
+      const saved = await window.getDeck(deckId);
+      if (editingDeckId !== deckId) return;
+      editingDeckCards = saved;
+      editingDeckLoaded = true;
+      saveButton.disabled = false;
+      renderCardList();
+    } catch (error) {
+      console.error('デッキの読み込みに失敗しました:', error);
+      if (editingDeckId !== deckId) return;
+      $('deckEditMessage').textContent = 'デッキの読み込みに失敗しました。保存はできません。';
+      saveButton.textContent = '保存せず戻る';
+      saveButton.disabled = false;
+    }
   });
 });
 
@@ -181,6 +203,11 @@ $('openCardFilter').addEventListener('click', () => {
 
 $('saveDeckAndBack').addEventListener('click', async () => {
   const button = $('saveDeckAndBack');
+  if (!editingDeckLoaded) {
+    // 読み込みに失敗している間は保存せず、そのまま戻る
+    $('deckEditScreen').classList.add('hidden');
+    return;
+  }
   button.disabled = true;
   const saved = await window.saveDeck(editingDeckId, editingDeckCards);
   button.disabled = false;
