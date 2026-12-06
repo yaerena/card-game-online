@@ -455,3 +455,28 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .shop-items { flex: 1; min-width: 0; }
 .shop-items-page { min-height: 100%; }
 .shop-items-page.hidden { display: none; }
+
+/* カードパックのページ */
+.pack-list {
+  flex: 0 0 220px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  border: 2px solid #a9c9ed;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow-y: auto;
+}
+.pack-button {
+  flex: 0 0 auto;
+  height: 68px;
+  border: 2px solid #6b6b78;
+  border-radius: 8px;
+  background: linear-gradient(160deg, #1a1a22, #050508);
+  cursor: pointer;
+  transition: filter 0.15s, border-color 0.15s;
+}
+.pack-button:hover { filter: brightness(1.5); }
+.pack-button.active { border-color: #f4d99a; }

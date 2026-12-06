@@ -326,3 +326,20 @@ document.querySelectorAll('.shop-category').forEach(button => {
 $('closeShop').addEventListener('click', () => {
   $('shopScreen').classList.add('hidden');
 });
+
+// カードパックの一覧(左のボタン)を表示し、選んだものだけ枠を金色にする
+function renderPackList() {
+  const list = $('packList');
+  list.textContent = '';
+  PACKS.forEach(pack => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'pack-button';
+    button.setAttribute('aria-label', '第' + pack.number + '弾');
+    button.addEventListener('click', () => {
+      list.querySelectorAll('.pack-button').forEach(b => b.classList.toggle('active', b === button));
+    });
+    list.appendChild(button);
+  });
+}
+renderPackList();
