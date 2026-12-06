@@ -123,6 +123,8 @@ document.querySelectorAll('[data-placeholder]').forEach(button => {
       openZukan();
     } else if (button.dataset.placeholder === 'ショップ') {
       openShop();
+    } else if (button.dataset.placeholder === '現在の編成') {
+      openCurrentDeck();
     } else if (button.dataset.placeholder === 'ミッション') {
       $('missionScreen').classList.remove('hidden');
       checkLoginBonus();
@@ -352,4 +354,49 @@ function renderExchangeList() {
 $('exchangeSearch').addEventListener('input', renderExchangeList);
 $('openExchangeFilter').addEventListener('click', () => {
   $('cardFilterModal').classList.remove('hidden');
+});
+
+// ===== 現在の編成(対戦で使うデッキを3つから選ぶ) =====
+let selectedCurrentDeckId = null;
+
+function showCurrentDeck(deckId) {
+  selectedCurrentDeckId = deckId;
+  document.querySelectorAll('.current-deck-option').forEach(button => {
+    const selected = button.dataset.deckId === deckId;
+    button.classList.toggle('selected', selected);
+    button.querySelector('.current-deck-status').textContent = selected ? '使用中' : '';
+  });
+}
+
+async function openCurrentDeck() {
+  const message = $('currentDeckMessage');
+  message.textContent = '';
+  showCurrentDeck(null);
+  $('currentDeckModal').classList.remove('hidden');
+  const saved = await window.getCurrentDeckId();
+  if (saved === null) {
+    message.textContent = 'ログイン処理中です。少し待ってから、もう一度開いてください。';
+    return;
+  }
+  showCurrentDeck(saved);
+}
+
+document.querySelectorAll('.current-deck-option').forEach(button => {
+  button.addEventListener('click', async () => {
+    const message = $('currentDeckMessage');
+    const deckId = button.dataset.deckId;
+    if (deckId === selectedCurrentDeckId) return;
+    const before = selectedCurrentDeckId;
+    showCurrentDeck(deckId);
+    message.textContent = '';
+    const saved = await window.setCurrentDeckId(deckId);
+    if (!saved) {
+      showCurrentDeck(before);
+      message.textContent = '保存に失敗しました。もう一度お試しください。';
+    }
+  });
+});
+
+$('closeCurrentDeck').addEventListener('click', () => {
+  $('currentDeckModal').classList.add('hidden');
 });

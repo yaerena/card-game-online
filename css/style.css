@@ -496,3 +496,25 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 *::-webkit-scrollbar-track { background: transparent; }
 *::-webkit-scrollbar-thumb { background: rgba(169, 201, 237, 0.25); border-radius: 3px; }
 *::-webkit-scrollbar-thumb:hover { background: rgba(169, 201, 237, 0.45); }
+
+/* 現在の編成(対戦で使うデッキを選ぶ画面) */
+.current-deck-options { display: flex; flex-direction: column; gap: 10px; }
+.current-deck-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px;
+  border: 2px solid #8bbce8;
+  border-radius: 12px;
+  background: #16233f;
+  color: #fff;
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: filter 0.15s, border-color 0.15s;
+}
+.current-deck-option:hover { filter: brightness(1.2); }
+.current-deck-option:disabled { opacity: 0.6; cursor: default; }
+.current-deck-option.selected { border-color: #f4d99a; background: linear-gradient(180deg, #2a4d8f, #1a2f5c); }
+.current-deck-status { color: #f4d99a; font-size: 0.9rem; }

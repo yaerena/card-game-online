@@ -281,6 +281,31 @@ window.saveDeck = async function(deckId, cards) {
   }
 };
 
+// 対戦で使う「現在の編成」(デッキ番号 '1'〜'3')
+// 取得できないとき(ログイン前など)は null、未設定なら '1' を返す
+window.getCurrentDeckId = async function() {
+  if (!currentUser) return null;
+  try {
+    const snapshot = await get(ref(database, 'players/' + currentUser.uid + '/currentDeck'));
+    return snapshot.exists() ? String(snapshot.val()) : '1';
+  } catch (error) {
+    console.error('現在の編成の取得エラー:', error);
+    return null;
+  }
+};
+
+// 現在の編成を保存(成功したら true)
+window.setCurrentDeckId = async function(deckId) {
+  if (!currentUser) return false;
+  try {
+    await set(ref(database, 'players/' + currentUser.uid + '/currentDeck'), String(deckId));
+    return true;
+  } catch (error) {
+    console.error('現在の編成の保存エラー:', error);
+    return false;
+  }
+};
+
 // 石を増減する(買い物・報酬などで使用)
 // addGems(100) で100増加、addGems(-50) で50減少
 async function addGems(amount) {

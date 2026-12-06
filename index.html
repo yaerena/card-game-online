@@ -185,6 +185,18 @@
  </section>
  <div class="welcome" id="welcome">ようこそ、カードバトルの世界へ！</div>
 
+ <section class="mypage-overlay hidden" id="currentDeckModal" aria-modal="true" role="dialog" aria-labelledby="currentDeckTitle">
+  <div class="mypage-card mission-card">
+   <button class="close-mypage" id="closeCurrentDeck" type="button" aria-label="閉じる">×</button>
+   <h2 id="currentDeckTitle">現在の編成</h2>
+   <div class="current-deck-options">
+    <button type="button" class="current-deck-option" data-deck-id="1"><span class="current-deck-name">デッキ1</span><span class="current-deck-status"></span></button>
+    <button type="button" class="current-deck-option" data-deck-id="2"><span class="current-deck-name">デッキ2</span><span class="current-deck-status"></span></button>
+    <button type="button" class="current-deck-option" data-deck-id="3"><span class="current-deck-name">デッキ3</span><span class="current-deck-status"></span></button>
+   </div>
+   <p class="mypage-message" id="currentDeckMessage" aria-live="polite"></p>
+  </div>
+ </section>
  <section class="mypage-overlay hidden" id="missionScreen" aria-modal="true" role="dialog" aria-labelledby="missionTitle">
   <div class="mypage-card mission-card">
    <button class="close-mypage" id="closeMission" type="button" aria-label="閉じる">×</button>
