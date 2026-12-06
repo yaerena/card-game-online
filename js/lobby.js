@@ -227,9 +227,14 @@ $('saveDeckAndBack').addEventListener('click', async () => {
 // ===== 図鑑画面 =====
 const UNKNOWN_NAME = '？？？';
 
+// 持っているカードか(持っているカードの記録は、表示順の number ではなく id で見る)
+function isCardOwned(card) {
+  return ownedCardIds.includes(card.id);
+}
+
 // 画面に表示するカードの名前(持っていないカードは「？？？」)
 function getDisplayName(card) {
-  return ownedCardNumbers.includes(card.number) ? card.name : UNKNOWN_NAME;
+  return isCardOwned(card) ? card.name : UNKNOWN_NAME;
 }
 
 // カード番号の早い順に、検索欄の文字に合うカードを表示する
@@ -241,7 +246,7 @@ function renderZukan() {
     .sort((a, b) => a.number - b.number)
     .filter(card => keyword === '' || getDisplayName(card).includes(keyword))
     .forEach(card => {
-      const owned = ownedCardNumbers.includes(card.number);
+      const owned = isCardOwned(card);
       const item = document.createElement('button');
       item.type = 'button';
       item.className = 'zukan-item';
@@ -264,7 +269,7 @@ function openZukan() {
 }
 
 function openCardZoom(card) {
-  const owned = ownedCardNumbers.includes(card.number);
+  const owned = isCardOwned(card);
   const zoomCard = $('zoomCard');
   zoomCard.className = 'zoom-card ' + (owned ? 'owned' : 'unowned');
   zoomCard.textContent = owned ? card.number : '';
