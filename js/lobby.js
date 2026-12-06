@@ -121,6 +121,8 @@ document.querySelectorAll('[data-placeholder]').forEach(button => {
       $('roomPassword').focus();
     } else if (button.dataset.placeholder === '図鑑') {
       openZukan();
+    } else if (button.dataset.placeholder === 'ショップ') {
+      openShop();
     } else if (button.dataset.placeholder === 'ミッション') {
       $('missionScreen').classList.remove('hidden');
       checkLoginBonus();
@@ -285,4 +287,42 @@ $('cardZoom').addEventListener('click', (event) => {
 });
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !$('cardZoom').classList.contains('hidden')) closeCardZoom();
+});
+
+// ===== ショップ画面 =====
+// 選んだボタンだけを濃い色(active)にして、対応するページを表示する
+function selectShopTab(tab) {
+  document.querySelectorAll('.shop-tab').forEach(button => {
+    const selected = button.dataset.shopTab === tab;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-selected', selected);
+  });
+  ['shop', 'pack', 'exchange'].forEach(name => {
+    $('shopPage-' + name).classList.toggle('hidden', name !== tab);
+  });
+}
+
+function selectShopCategory(category) {
+  document.querySelectorAll('.shop-category').forEach(button => {
+    button.classList.toggle('active', button.dataset.shopCategory === category);
+  });
+  ['general', 'anima', 'sleeve'].forEach(name => {
+    $('shopItems-' + name).classList.toggle('hidden', name !== category);
+  });
+}
+
+function openShop() {
+  selectShopTab('shop');
+  selectShopCategory('general');
+  $('shopScreen').classList.remove('hidden');
+}
+
+document.querySelectorAll('.shop-tab').forEach(button => {
+  button.addEventListener('click', () => selectShopTab(button.dataset.shopTab));
+});
+document.querySelectorAll('.shop-category').forEach(button => {
+  button.addEventListener('click', () => selectShopCategory(button.dataset.shopCategory));
+});
+$('closeShop').addEventListener('click', () => {
+  $('shopScreen').classList.add('hidden');
 });

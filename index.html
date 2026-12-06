@@ -99,6 +99,35 @@
   </div>
  </section>
 
+ <section id="shopScreen" class="hidden" aria-label="ショップ">
+  <div class="shop-layout">
+   <div class="shop-tabs" role="tablist">
+    <button type="button" class="shop-tab active" data-shop-tab="shop" role="tab" aria-selected="true">ショップ</button>
+    <button type="button" class="shop-tab" data-shop-tab="pack" role="tab" aria-selected="false">カードパック</button>
+    <button type="button" class="shop-tab" data-shop-tab="exchange" role="tab" aria-selected="false">カード交換</button>
+   </div>
+
+   <div class="shop-page" id="shopPage-shop">
+    <div class="shop-categories">
+     <button type="button" class="shop-category active" data-shop-category="general">汎用カード</button>
+     <button type="button" class="shop-category" data-shop-category="anima">アニマ</button>
+     <button type="button" class="shop-category" data-shop-category="sleeve">スリーブ</button>
+    </div>
+    <div class="deck-edit-card-list shop-items">
+     <div class="shop-items-page" id="shopItems-general"></div>
+     <div class="shop-items-page hidden" id="shopItems-anima"></div>
+     <div class="shop-items-page hidden" id="shopItems-sleeve"></div>
+    </div>
+   </div>
+   <div class="shop-page hidden" id="shopPage-pack"></div>
+   <div class="shop-page hidden" id="shopPage-exchange"></div>
+
+   <div class="deck-edit-footer">
+    <button type="button" id="closeShop" class="deck-edit-save">戻る</button>
+   </div>
+  </div>
+ </section>
+
  <section id="cardFilterModal" class="card-filter-overlay hidden" aria-modal="true" role="dialog" aria-labelledby="cardFilterTitle">
   <div class="card-filter-box">
    <button class="close-mypage" id="closeCardFilter" type="button" aria-label="閉じる">×</button>

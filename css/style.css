@@ -210,7 +210,8 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 
 /* ===== デッキ編集画面 ===== */
 #deckEditScreen,
-#zukanScreen {
+#zukanScreen,
+#shopScreen {
   position: fixed;
   inset: 0;
   z-index: 110;
@@ -400,3 +401,57 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .zoom-card.unowned { background: linear-gradient(160deg, #1a1a22, #050508); border-color: #6b6b78; }
 .zoom-card.owned { background: linear-gradient(160deg, #2a4d8f, #0f1f45); color: #f4d99a; }
 .zoom-name { color: #fff; font-size: 1.4rem; font-weight: 850; cursor: default; }
+
+/* ===== ショップ画面 ===== */
+.shop-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+}
+.shop-tabs {
+  display: flex;
+  gap: 18px;
+  padding-bottom: 14px;
+  border-bottom: 2px solid #a9c9ed;
+}
+/* 開いているページのボタンだけ濃く、ほかは薄くする */
+.shop-tab,
+.shop-category {
+  box-sizing: border-box;
+  border: 2px solid #a9c9ed;
+  background: rgba(169, 201, 237, 0.18);
+  color: #a9c1e1;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.shop-tab { min-width: 150px; padding: 10px 24px; border-radius: 10px; }
+.shop-category { width: 100%; padding: 16px 12px; border-radius: 0; }
+.shop-tab:hover:not(.active),
+.shop-category:hover:not(.active) { background: rgba(169, 201, 237, 0.3); color: #fff; }
+.shop-tab.active,
+.shop-category.active {
+  background: linear-gradient(180deg, #2a4d8f, #1a2f5c);
+  border-color: #f4d99a;
+  color: #fff;
+  cursor: default;
+}
+.shop-page {
+  flex: 1;
+  display: flex;
+  gap: 24px;
+  min-height: 0;
+}
+.shop-page.hidden { display: none; }
+.shop-categories {
+  flex: 0 0 190px;
+  display: flex;
+  flex-direction: column;
+  align-self: flex-start;
+}
+.shop-category + .shop-category { margin-top: -2px; }
+.shop-items { flex: 1; min-width: 0; }
+.shop-items-page { min-height: 100%; }
+.shop-items-page.hidden { display: none; }
