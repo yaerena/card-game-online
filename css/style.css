@@ -411,6 +411,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 }
 .shop-tabs {
   display: flex;
+  align-items: center;
   gap: 18px;
   padding-bottom: 14px;
   border-bottom: 2px solid #a9c9ed;
@@ -533,3 +534,6 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   font-weight: 850;
 }
 #backToLobby:hover { filter: brightness(1.2); }
+
+/* ショップ画面の右上に出す石の数(ロビーと同じ見た目。数は.gem-countとして自動で同期される) */
+.shop-currency { margin-left: auto; color: #fff; }
