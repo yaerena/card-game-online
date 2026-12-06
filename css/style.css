@@ -452,6 +452,8 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   align-self: flex-start;
 }
 .shop-category + .shop-category { margin-top: -2px; }
+.shop-category { position: relative; }
+.shop-category.active { z-index: 1; }
 .shop-items { flex: 1; min-width: 0; }
 .shop-items-page { min-height: 100%; }
 .shop-items-page.hidden { display: none; }

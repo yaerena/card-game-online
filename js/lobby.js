@@ -306,7 +306,7 @@ function selectShopCategory(category) {
   document.querySelectorAll('.shop-category').forEach(button => {
     button.classList.toggle('active', button.dataset.shopCategory === category);
   });
-  ['general', 'anima', 'sleeve'].forEach(name => {
+  ['general', 'anima', 'icon', 'sleeve'].forEach(name => {
     $('shopItems-' + name).classList.toggle('hidden', name !== category);
   });
 }
