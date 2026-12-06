@@ -205,3 +205,121 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .mission-claim:hover:not(:disabled){filter:brightness(1.2);transform:translateY(-2px)}
 .mission-claim:active:not(:disabled){transform:translateY(0)}
 .mission-claim:disabled{opacity:.5;cursor:default}
+
+/* ===== デッキ編集画面 ===== */
+#deckEditScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  box-sizing: border-box;
+  padding: 24px 32px;
+  background: linear-gradient(#0e1d3a, #08142b);
+  color: #fff;
+}
+.deck-edit-layout {
+  display: grid;
+  grid-template-columns: minmax(300px, 38%) 1fr;
+  gap: 28px;
+  height: 100%;
+}
+.deck-edit-left {
+  box-sizing: border-box;
+  border: 2px solid #a9c9ed;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow-y: auto;
+}
+.deck-edit-right {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.deck-edit-search-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.card-search {
+  flex: 1;
+  box-sizing: border-box;
+  padding: 12px 22px;
+  border: 2px solid #a9c9ed;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font: inherit;
+  font-size: 1rem;
+  outline: none;
+}
+.card-search::placeholder { color: #a9c1e1; }
+.card-search:focus { border-color: #f4d99a; }
+.card-filter-btn {
+  width: 48px;
+  height: 48px;
+  border: 2px solid #a9c9ed;
+  border-radius: 10px;
+  background: #24466d;
+  color: #fff;
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.card-filter-btn:hover { filter: brightness(1.2); }
+.deck-edit-card-list {
+  flex: 1;
+  box-sizing: border-box;
+  min-height: 0;
+  border: 2px solid #a9c9ed;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow-y: auto;
+}
+.deck-edit-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+}
+.deck-edit-message { color: #f4b4b4; font-size: 0.9rem; }
+.deck-edit-save {
+  padding: 12px 28px;
+  border: 2px solid #f4d99a;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #2a4d8f, #1a2f5c);
+  color: #fff;
+  font: inherit;
+  font-weight: 850;
+  cursor: pointer;
+}
+.deck-edit-save:hover:not(:disabled) { filter: brightness(1.2); }
+.deck-edit-save:disabled { opacity: 0.5; cursor: default; }
+
+/* しぼりこみ画面 */
+.card-filter-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+.card-filter-overlay.hidden { display: none; }
+.card-filter-box {
+  position: relative;
+  box-sizing: border-box;
+  width: min(560px, 92vw);
+  max-height: 80vh;
+  padding: 28px 28px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border: 1px solid #e6d092;
+  border-radius: 24px;
+  background: linear-gradient(160deg, #1b355f, #0a1a3a);
+  color: #fff;
+}
+.card-filter-box h2 { margin: 0; text-align: center; letter-spacing: 0.1em; }
+.card-filter-body { min-height: 160px; overflow-y: auto; }
+.card-filter-box .deck-edit-save { align-self: center; }

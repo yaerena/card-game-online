@@ -145,3 +145,48 @@ $('backToLobby').addEventListener('click', () => {
   $('deckScreen').classList.add('hidden');
   $('mainMenu').classList.remove('hidden');
 });
+
+// ===== デッキ編集画面 =====
+let editingDeckId = null;
+let editingDeckCards = []; // デッキに入れたカード(カード実装後に使用)
+
+// 所持カード一覧を、検索欄の文字に合わせて表示する(カード実装後に中身を追加)
+function renderCardList() {
+  const keyword = $('cardSearch').value.trim();
+  void keyword;
+}
+
+document.querySelectorAll('.deck-edit-btn').forEach(button => {
+  button.addEventListener('click', async () => {
+    editingDeckId = button.dataset.deckId;
+    $('cardSearch').value = '';
+    $('deckEditMessage').textContent = '';
+    editingDeckCards = await window.getDeck(editingDeckId);
+    renderCardList();
+    $('deckEditScreen').classList.remove('hidden');
+  });
+});
+
+$('cardSearch').addEventListener('input', renderCardList);
+
+$('openCardFilter').addEventListener('click', () => {
+  $('cardFilterModal').classList.remove('hidden');
+});
+
+['closeCardFilter', 'applyCardFilter'].forEach(id => {
+  $(id).addEventListener('click', () => {
+    $('cardFilterModal').classList.add('hidden');
+  });
+});
+
+$('saveDeckAndBack').addEventListener('click', async () => {
+  const button = $('saveDeckAndBack');
+  button.disabled = true;
+  const saved = await window.saveDeck(editingDeckId, editingDeckCards);
+  button.disabled = false;
+  if (!saved) {
+    $('deckEditMessage').textContent = '保存に失敗しました。もう一度お試しください。';
+    return;
+  }
+  $('deckEditScreen').classList.add('hidden');
+});

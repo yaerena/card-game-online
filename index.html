@@ -35,7 +35,7 @@
   <div class="deck-cover">デッキ1</div>
   <div class="deck-name">デッキ1</div>
   <div class="deck-buttons">
-    <button>編集</button>
+    <button class="deck-edit-btn" data-deck-id="1">編集</button>
     <button>設定</button>
   </div>
 </div>
@@ -44,7 +44,7 @@
   <div class="deck-cover">デッキ2</div>
   <div class="deck-name">デッキ2</div>
   <div class="deck-buttons">
-    <button>編集</button>
+    <button class="deck-edit-btn" data-deck-id="2">編集</button>
     <button>設定</button>
   </div>
 </div>
@@ -53,13 +53,39 @@
   <div class="deck-cover">デッキ3</div>
   <div class="deck-name">デッキ3</div>
   <div class="deck-buttons">
-    <button>編集</button>
+    <button class="deck-edit-btn" data-deck-id="3">編集</button>
     <button>設定</button>
   </div>
 </div>
 
   <button id="backToLobby">ロビーに戻る</button>
 </section>
+
+ <section id="deckEditScreen" class="hidden" aria-label="デッキ編集">
+  <div class="deck-edit-layout">
+   <div class="deck-edit-left" id="deckEditDeckArea" aria-label="デッキに入れたカード"></div>
+   <div class="deck-edit-right">
+    <div class="deck-edit-search-row">
+     <input type="text" id="cardSearch" class="card-search" placeholder="カード名で検索" autocomplete="off">
+     <button type="button" id="openCardFilter" class="card-filter-btn" aria-label="しぼりこみ">☰</button>
+    </div>
+    <div class="deck-edit-card-list" id="ownedCardList" aria-label="所持しているカード一覧"></div>
+    <div class="deck-edit-footer">
+     <span class="deck-edit-message" id="deckEditMessage" aria-live="polite"></span>
+     <button type="button" id="saveDeckAndBack" class="deck-edit-save">保存して戻る</button>
+    </div>
+   </div>
+  </div>
+ </section>
+
+ <section id="cardFilterModal" class="card-filter-overlay hidden" aria-modal="true" role="dialog" aria-labelledby="cardFilterTitle">
+  <div class="card-filter-box">
+   <button class="close-mypage" id="closeCardFilter" type="button" aria-label="閉じる">×</button>
+   <h2 id="cardFilterTitle">しぼりこみ</h2>
+   <div class="card-filter-body" id="cardFilterBody"></div>
+   <button type="button" id="applyCardFilter" class="deck-edit-save">閉じる</button>
+  </div>
+ </section>
 
  <nav class="right-panel hidden" id="battleMenu" aria-label="対戦メニュー">
   <h2 class="menu-title">対戦メニュー</h2>

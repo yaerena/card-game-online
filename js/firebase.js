@@ -253,6 +253,34 @@ window.setLoginBonusDate = async function(dateString) {
   }
 };
 
+// ===== デッキの管理 =====
+
+const getDeckRef = (deckId) => ref(database, 'players/' + currentUser.uid + '/decks/deck' + deckId);
+
+// デッキに入れたカードの一覧を取得(未保存なら空配列)
+window.getDeck = async function(deckId) {
+  if (!currentUser) return [];
+  try {
+    const snapshot = await get(getDeckRef(deckId));
+    return snapshot.exists() ? snapshot.val() : [];
+  } catch (error) {
+    console.error('デッキの取得エラー:', error);
+    return [];
+  }
+};
+
+// デッキに入れたカードの一覧を保存(成功したら true)
+window.saveDeck = async function(deckId, cards) {
+  if (!currentUser) return false;
+  try {
+    await set(getDeckRef(deckId), cards.length > 0 ? cards : null);
+    return true;
+  } catch (error) {
+    console.error('デッキの保存エラー:', error);
+    return false;
+  }
+};
+
 // 石を増減する(買い物・報酬などで使用)
 // addGems(100) で100増加、addGems(-50) で50減少
 async function addGems(amount) {
