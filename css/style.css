@@ -487,12 +487,12 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .shop-page.exchange-page { flex-direction: column; gap: 14px; }
 .exchange-list { flex: 1; }
 
-/* カードパックの一覧のスクロールバー: 目立たないよう、細くて背景になじむ色にする */
-.pack-list {
+/* すべてのスクロールバー: 目立たないよう、細くて背景になじむ色にする */
+* {
   scrollbar-width: thin;
   scrollbar-color: rgba(169, 201, 237, 0.25) transparent;
 }
-.pack-list::-webkit-scrollbar { width: 6px; }
-.pack-list::-webkit-scrollbar-track { background: transparent; }
-.pack-list::-webkit-scrollbar-thumb { background: rgba(169, 201, 237, 0.25); border-radius: 3px; }
-.pack-list::-webkit-scrollbar-thumb:hover { background: rgba(169, 201, 237, 0.45); }
+*::-webkit-scrollbar { width: 6px; height: 6px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: rgba(169, 201, 237, 0.25); border-radius: 3px; }
+*::-webkit-scrollbar-thumb:hover { background: rgba(169, 201, 237, 0.45); }
