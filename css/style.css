@@ -8,6 +8,8 @@ url("../天空のクリスタル王国と浮遊島.png") center/cover no-repeat}
 .topbar{position:absolute;z-index:2;top:0;left:0;right:0;height:88px;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;
 background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bottom:1px solid #d6c18a44;backdrop-filter:blur(2px)}
 .profile{display:flex;align-items:center;gap:13px}
+.profile-button{padding:5px 18px 5px 8px;border:1px solid #e6d09299;border-radius:34px;background:#061a3bcc;color:#fff;font:inherit;text-align:left;cursor:pointer}
+.profile-button:hover{filter:brightness(1.25)}
 .avatar{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:rgba(190,211,239,.28);backdrop-filter:blur(3px);border:2px solid rgba(245,213,138,.82);color:#f4f7ff;font-size:27px}
 .player-name{font-weight:800;font-size:1.05rem}.level{font-size:.8rem;color:#d5e4f7;margin-top:3px}
 .currency{display:flex;align-items:center;justify-content:center;gap:9px;min-width:104px;padding:6px 14px;border:1px solid #e6d09299;border-radius:24px;background:#061a3bcc;font-weight:800}
