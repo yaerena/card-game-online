@@ -209,7 +209,8 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .mission-claim:disabled{opacity:.5;cursor:default}
 
 /* ===== デッキ編集画面 ===== */
-#deckEditScreen {
+#deckEditScreen,
+#zukanScreen {
   position: fixed;
   inset: 0;
   z-index: 110;
@@ -325,3 +326,77 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .card-filter-box h2 { margin: 0; text-align: center; letter-spacing: 0.1em; }
 .card-filter-body { min-height: 160px; overflow-y: auto; }
 .card-filter-box .deck-edit-save { align-self: center; }
+
+/* ===== 図鑑画面 ===== */
+.zukan-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+}
+.zukan-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 26px 22px;
+  align-content: start;
+  padding: 24px;
+}
+.zukan-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.zukan-item:hover .card-face { transform: translateY(-4px); filter: brightness(1.2); }
+.card-face {
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #f4d99a;
+  border-radius: 10px;
+  box-shadow: 0 6px 16px #0008;
+  transition: transform 0.15s, filter 0.15s;
+}
+.card-face.unowned { background: linear-gradient(160deg, #1a1a22, #050508); border-color: #6b6b78; }
+.card-face.owned { background: linear-gradient(160deg, #2a4d8f, #0f1f45); color: #f4d99a; font-weight: 850; }
+.zukan-name { font-size: 0.95rem; font-weight: 700; text-align: center; }
+
+/* カードの拡大表示 */
+.card-zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.82);
+  cursor: pointer;
+}
+.card-zoom.hidden { display: none; }
+.zoom-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.zoom-card {
+  box-sizing: border-box;
+  height: min(78vh, 126vw);
+  aspect-ratio: 5 / 7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid #f4d99a;
+  border-radius: 18px;
+  box-shadow: 0 10px 40px #000a;
+  font-size: 2rem;
+  font-weight: 850;
+  cursor: default;
+}
+.zoom-card.unowned { background: linear-gradient(160deg, #1a1a22, #050508); border-color: #6b6b78; }
+.zoom-card.owned { background: linear-gradient(160deg, #2a4d8f, #0f1f45); color: #f4d99a; }
+.zoom-name { color: #fff; font-size: 1.4rem; font-weight: 850; cursor: default; }

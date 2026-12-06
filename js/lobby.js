@@ -119,6 +119,8 @@ document.querySelectorAll('[data-placeholder]').forEach(button => {
       $('roomModal').hidden = false;
       $('roomPassword').value = '';
       $('roomPassword').focus();
+    } else if (button.dataset.placeholder === '図鑑') {
+      openZukan();
     } else if (button.dataset.placeholder === 'ミッション') {
       $('missionScreen').classList.remove('hidden');
       checkLoginBonus();
@@ -216,4 +218,71 @@ $('saveDeckAndBack').addEventListener('click', async () => {
     return;
   }
   $('deckEditScreen').classList.add('hidden');
+});
+
+// ===== 図鑑画面 =====
+const UNKNOWN_NAME = '？？？';
+
+// 画面に表示するカードの名前(持っていないカードは「？？？」)
+function getDisplayName(card) {
+  return ownedCardNumbers.includes(card.number) ? card.name : UNKNOWN_NAME;
+}
+
+// カード番号の早い順に、検索欄の文字に合うカードを表示する
+function renderZukan() {
+  const keyword = $('zukanSearch').value.trim();
+  const list = $('zukanList');
+  list.textContent = '';
+  CARDS.slice()
+    .sort((a, b) => a.number - b.number)
+    .filter(card => keyword === '' || getDisplayName(card).includes(keyword))
+    .forEach(card => {
+      const owned = ownedCardNumbers.includes(card.number);
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'zukan-item';
+      const face = document.createElement('div');
+      face.className = 'card-face ' + (owned ? 'owned' : 'unowned');
+      if (owned) face.textContent = card.number;
+      const name = document.createElement('div');
+      name.className = 'zukan-name';
+      name.textContent = getDisplayName(card);
+      item.append(face, name);
+      item.addEventListener('click', () => openCardZoom(card));
+      list.appendChild(item);
+    });
+}
+
+function openZukan() {
+  $('zukanSearch').value = '';
+  renderZukan();
+  $('zukanScreen').classList.remove('hidden');
+}
+
+function openCardZoom(card) {
+  const owned = ownedCardNumbers.includes(card.number);
+  const zoomCard = $('zoomCard');
+  zoomCard.className = 'zoom-card ' + (owned ? 'owned' : 'unowned');
+  zoomCard.textContent = owned ? card.number : '';
+  $('zoomName').textContent = getDisplayName(card);
+  $('cardZoom').classList.remove('hidden');
+}
+
+function closeCardZoom() {
+  $('cardZoom').classList.add('hidden');
+}
+
+$('zukanSearch').addEventListener('input', renderZukan);
+$('openZukanFilter').addEventListener('click', () => {
+  $('cardFilterModal').classList.remove('hidden');
+});
+$('closeZukan').addEventListener('click', () => {
+  $('zukanScreen').classList.add('hidden');
+});
+// 拡大されたカード以外の場所を押すと図鑑に戻る
+$('cardZoom').addEventListener('click', (event) => {
+  if (!event.target.closest('.zoom-card')) closeCardZoom();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !$('cardZoom').classList.contains('hidden')) closeCardZoom();
 });

@@ -79,6 +79,26 @@
   </div>
  </section>
 
+ <section id="zukanScreen" class="hidden" aria-label="図鑑">
+  <div class="zukan-layout">
+   <div class="deck-edit-search-row">
+    <input type="text" id="zukanSearch" class="card-search" placeholder="カード名で検索" autocomplete="off">
+    <button type="button" id="openZukanFilter" class="card-filter-btn" aria-label="しぼりこみ">☰</button>
+   </div>
+   <div class="deck-edit-card-list zukan-list" id="zukanList" aria-label="カード一覧"></div>
+   <div class="deck-edit-footer">
+    <button type="button" id="closeZukan" class="deck-edit-save">戻る</button>
+   </div>
+  </div>
+ </section>
+
+ <section id="cardZoom" class="card-zoom hidden" aria-modal="true" role="dialog" aria-label="カードの拡大表示">
+  <div class="zoom-wrap">
+   <div class="zoom-card" id="zoomCard"></div>
+   <div class="zoom-name" id="zoomName"></div>
+  </div>
+ </section>
+
  <section id="cardFilterModal" class="card-filter-overlay hidden" aria-modal="true" role="dialog" aria-labelledby="cardFilterTitle">
   <div class="card-filter-box">
    <button class="close-mypage" id="closeCardFilter" type="button" aria-label="閉じる">×</button>
@@ -184,6 +204,7 @@
 
 </main>
  <script type="module" src="./js/firebase.js"></script>
+<script src="./js/cards.js"></script>
 <script src="./js/lobby.js"></script>
 </body>
 </html>
