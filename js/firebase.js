@@ -48,6 +48,16 @@ signInAnonymously(auth)
       console.error('所持石の取得エラー:', error);
     });
 
+    // 交換ポイントの変化を画面の表示に反映(未保存なら0pt)
+    onValue(ref(database, 'players/' + currentUser.uid + '/exchangePoints'), (snapshot) => {
+      const points = snapshot.val() ?? 0;
+      document.querySelectorAll('.exchange-point-count').forEach((el) => {
+        el.textContent = points;
+      });
+    }, (error) => {
+      console.error('交換ポイントの取得エラー:', error);
+    });
+
 onValue(ref(database, 'rooms'), (snapshot) => {
   const roomList = $('roomList');
   roomList.replaceChildren();

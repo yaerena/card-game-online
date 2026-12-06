@@ -536,4 +536,8 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 #backToLobby:hover { filter: brightness(1.2); }
 
 /* ショップ画面の右上に出す石の数(ロビーと同じ見た目。数は.gem-countとして自動で同期される) */
-.shop-currency { margin-left: auto; color: #fff; }
+.shop-currencies { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.shop-currency, .exchange-points { color: #fff; }
+.exchange-points { gap: 3px; }
+.exchange-point-count { min-width: 24px; text-align: right; font-variant-numeric: tabular-nums; }
+.exchange-point-unit { font-size: 0.9rem; color: #f4d99a; }
