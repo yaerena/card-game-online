@@ -123,7 +123,13 @@
     <div class="pack-list" id="packList" aria-label="カードパックの一覧"></div>
     <div class="deck-edit-card-list shop-items" id="packDetail"></div>
    </div>
-   <div class="shop-page hidden" id="shopPage-exchange"></div>
+   <div class="shop-page exchange-page hidden" id="shopPage-exchange">
+    <div class="deck-edit-search-row">
+     <input type="text" id="exchangeSearch" class="card-search" placeholder="カード名で検索" autocomplete="off">
+     <button type="button" id="openExchangeFilter" class="card-filter-btn" aria-label="しぼりこみ">☰</button>
+    </div>
+    <div class="deck-edit-card-list exchange-list" id="exchangeList" aria-label="カード一覧"></div>
+   </div>
 
    <div class="deck-edit-footer">
     <button type="button" id="closeShop" class="deck-edit-save">戻る</button>

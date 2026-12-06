@@ -343,3 +343,13 @@ function renderPackList() {
   });
 }
 renderPackList();
+
+// カード交換のページ: 検索欄の文字に合うカードを表示する(カードの交換を実装するときに中身を追加)
+function renderExchangeList() {
+  const keyword = $('exchangeSearch').value.trim();
+  void keyword;
+}
+$('exchangeSearch').addEventListener('input', renderExchangeList);
+$('openExchangeFilter').addEventListener('click', () => {
+  $('cardFilterModal').classList.remove('hidden');
+});

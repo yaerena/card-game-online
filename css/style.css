@@ -480,3 +480,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 }
 .pack-button:hover { filter: brightness(1.5); }
 .pack-button.active { border-color: #f4d99a; }
+
+/* カード交換のページ */
+.shop-page.exchange-page { flex-direction: column; gap: 14px; }
+.exchange-list { flex: 1; }
