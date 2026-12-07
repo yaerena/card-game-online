@@ -47,3 +47,32 @@ const PACKS = [];
 for (let number = 1; number <= 10; number++) {
   PACKS.push({ number: number });
 }
+
+// ===== デッキの決まり =====
+// 通常のカード50枚 + エーススペック1枚 + アニマ1枚 = 52枚。同名カードは4枚まで。
+// デッキは、途中(52枚未満)でも保存できる。ただし、52枚そろったデッキだけが、
+// 「現在の編成」に選べて、マッチに行ける。
+const DECK_RULES = { normalCount: 50, aceCount: 1, animaCount: 1, maxCopies: 4 };
+const DECK_TOTAL = DECK_RULES.normalCount + DECK_RULES.aceCount + DECK_RULES.animaCount;
+
+// デッキ(カードidの一覧)の中身を数える
+function getDeckStatus(cardIds) {
+  const ids = Array.isArray(cardIds) ? cardIds : [];
+  let ace = 0, anima = 0, normal = 0, unknown = 0;
+  const copies = {};
+  ids.forEach(id => {
+    const card = CARDS.find(c => c.id === id);
+    if (!card) { unknown++; return; }
+    if (card.tags.includes('type_ace')) { ace++; return; }
+    if (card.tags.includes('type_anima')) { anima++; return; }
+    normal++;
+    copies[id] = (copies[id] || 0) + 1;
+  });
+  const copiesOk = Object.values(copies).every(n => n <= DECK_RULES.maxCopies);
+  return {
+    ace, anima, normal,
+    total: ace + anima + normal,
+    complete: unknown === 0 && copiesOk &&
+      ace === DECK_RULES.aceCount && anima === DECK_RULES.animaCount && normal === DECK_RULES.normalCount
+  };
+}

@@ -114,8 +114,17 @@ $('claimLoginBonus').addEventListener('click', async () => {
   message.textContent = '石を' + LOGIN_BONUS_GEMS + '個受け取りました！';
 });
 
+const MATCH_BUTTONS = ['ルームマッチ', 'ボットマッチ']; // 52枚そろった現在の編成が必要
+
 document.querySelectorAll('[data-placeholder]').forEach(button => {
-  button.addEventListener('click', () => {
+  button.addEventListener('click', async () => {
+    if (MATCH_BUTTONS.includes(button.dataset.placeholder)) {
+      const check = await checkCurrentDeckReady();
+      if (!check.ok) {
+        $('welcome').textContent = check.message;
+        return;
+      }
+    }
     if (button.dataset.placeholder === 'ルームマッチ') {
       $('roomModal').hidden = false;
       $('roomPassword').value = '';
@@ -358,20 +367,32 @@ $('exchangeSearch').addEventListener('input', renderExchangeList);
 $('openExchangeFilter').addEventListener('click', () => openTagFilter('exchange'));
 
 // ===== 現在の編成(対戦で使うデッキを3つから選ぶ) =====
+// 52枚そろったデッキだけが選べる
 let selectedCurrentDeckId = null;
+let currentDeckStatuses = {}; // デッキ番号 -> getDeckStatus の結果
 
+// 選択中のデッキを金枠にし、52枚そろっていないデッキは選べないようにする
 function showCurrentDeck(deckId) {
   selectedCurrentDeckId = deckId;
   document.querySelectorAll('.current-deck-option').forEach(button => {
-    const selected = button.dataset.deckId === deckId;
+    const id = button.dataset.deckId;
+    const status = currentDeckStatuses[id];
+    const selected = id === deckId;
     button.classList.toggle('selected', selected);
-    button.querySelector('.current-deck-status').textContent = selected ? '使用中' : '';
+    const incomplete = !!status && !status.complete;
+    button.disabled = incomplete && !selected;
+    let text = '';
+    if (status) text = status.total + '/' + DECK_TOTAL + '枚';
+    if (selected) text = '使用中' + (incomplete ? '(未完成 ' + text + ')' : '');
+    else if (incomplete) text += '(未完成)';
+    button.querySelector('.current-deck-status').textContent = text;
   });
 }
 
 async function openCurrentDeck() {
   const message = $('currentDeckMessage');
   message.textContent = '';
+  currentDeckStatuses = {};
   showCurrentDeck(null);
   $('currentDeckModal').classList.remove('hidden');
   const saved = await window.getCurrentDeckId();
@@ -379,7 +400,13 @@ async function openCurrentDeck() {
     message.textContent = 'ログイン処理中です。少し待ってから、もう一度開いてください。';
     return;
   }
+  for (const id of ['1', '2', '3']) {
+    currentDeckStatuses[id] = getDeckStatus(await window.getDeck(id));
+  }
   showCurrentDeck(saved);
+  message.textContent = currentDeckStatuses[saved].complete
+    ? '52枚そろったデッキだけ選べます。'
+    : '現在の編成が52枚そろっていません。52枚そろったデッキを選んでください。';
 }
 
 document.querySelectorAll('.current-deck-option').forEach(button => {
@@ -387,6 +414,11 @@ document.querySelectorAll('.current-deck-option').forEach(button => {
     const message = $('currentDeckMessage');
     const deckId = button.dataset.deckId;
     if (deckId === selectedCurrentDeckId) return;
+    const status = currentDeckStatuses[deckId];
+    if (!status || !status.complete) {
+      message.textContent = '52枚そろったデッキだけ選べます。';
+      return;
+    }
     const before = selectedCurrentDeckId;
     showCurrentDeck(deckId);
     message.textContent = '';
@@ -401,6 +433,25 @@ document.querySelectorAll('.current-deck-option').forEach(button => {
 $('closeCurrentDeck').addEventListener('click', () => {
   $('currentDeckModal').classList.add('hidden');
 });
+
+// マッチに行けるか: 現在の編成が52枚そろっているかを調べる
+// 結果は { ok: true } または { ok: false, message: 画面に出す文 }
+async function checkCurrentDeckReady() {
+  const deckId = await window.getCurrentDeckId();
+  if (deckId === null) {
+    return { ok: false, message: 'ログイン処理中です。少し待ってから、もう一度お試しください。' };
+  }
+  const status = getDeckStatus(await window.getDeck(deckId));
+  if (status.complete) return { ok: true };
+  return {
+    ok: false,
+    message: '現在の編成(デッキ' + deckId + ')が' + DECK_TOTAL + '枚そろっていません。'
+      + '(通常 ' + status.normal + '/' + DECK_RULES.normalCount
+      + '、エーススペック ' + status.ace + '/' + DECK_RULES.aceCount
+      + '、アニマ ' + status.anima + '/' + DECK_RULES.animaCount + ')'
+      + '「編成」でデッキを完成させてください。'
+  };
+}
 
 // ===== タグでのしぼりこみ =====
 // 画面ごとに、選んでいるタグ(id)を覚えておく
