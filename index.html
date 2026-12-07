@@ -167,17 +167,16 @@
   <div class="battle-stage" id="battleStage">
    <div class="battle-enemy-note">相手側(未作成)</div>
    <div class="battle-own">
-    <div class="bf-panel bf-grave" id="bfGrave"><div class="bf-label">自分の墓地</div><div class="bf-cardback small"></div></div>
-    <div class="bf-panel bf-ether" id="bfEther"><div class="bf-label">自分のエーテル</div><div class="bf-ether-body"><div class="bf-crystal big"></div><div class="bf-ether-slots" id="bfEtherSlots"></div></div></div>
-    <div class="bf-panel bf-life"><div class="bf-label">自分のライフ</div><div class="bf-life-body"><div class="bf-crystal big"></div><div class="bf-number" id="bfLife">10</div></div></div>
+    <div class="bf-panel bf-life"><div class="bf-label">自分のライフ</div><div class="bf-life-stack" id="bfLife"></div><div class="bf-number small" id="bfLifeCount"></div></div>
     <div class="bf-line-label bf-attack-label">アタックライン(自分)</div>
     <div class="bf-attack" id="bfAttack"></div>
     <div class="bf-line-label bf-standby-label">スタンバイライン(自分)</div>
     <div class="bf-standby" id="bfStandby"></div>
     <div class="bf-line-label bf-hand-label">自分の手札</div>
     <div class="bf-hand" id="bfHand"></div>
-    <div class="bf-panel bf-bp"><div class="bf-label">自分のBP</div><div class="bf-number" id="bfBp">0</div></div>
-    <div class="bf-panel bf-deck"><div class="bf-label">自分のデッキ</div><div class="bf-cardback"></div><div class="bf-number small" id="bfDeck">40</div></div>
+    <div class="bf-panel bf-anima"><div class="bf-label">自分のアニマ</div><div class="bf-slot" id="bfAnima"><span class="bf-compass"></span></div></div>
+    <div class="bf-panel bf-grave"><div class="bf-label">自分の墓地</div><div class="bf-pile" id="bfGravePile"></div><div class="bf-number small" id="bfGrave"></div></div>
+    <div class="bf-panel bf-deck"><div class="bf-label">自分のデッキ</div><div class="bf-pile" id="bfDeckPile"></div><div class="bf-number small" id="bfDeck"></div></div>
    </div>
   </div>
   <button type="button" class="menu-btn back battle-exit" id="exitBattle">‹　ロビーへ戻る</button>

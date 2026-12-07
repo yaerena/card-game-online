@@ -4,7 +4,9 @@
   const screen = document.getElementById('battleScreen');
   const ATTACK_SLOTS = 3;
   const STANDBY_SLOTS = 5;
-  const ETHER_MAX = 5;
+  const LIFE_COUNT = 10;
+  const DECK_COUNT = 40;
+  const GRAVE_COUNT = 3; // 山の見た目を確認するための仮の枚数
   const HAND_SIZE = 7;
 
   function makeSlots(container, count) {
@@ -35,21 +37,45 @@
     });
   }
 
-  function renderEther(count) {
-    const box = document.getElementById('bfEtherSlots');
-    box.textContent = '';
-    for (let i = 0; i < ETHER_MAX; i++) {
-      const gem = document.createElement('span');
-      gem.className = 'bf-crystal small' + (i < count ? ' on' : '');
-      box.appendChild(gem);
+  // カードを裏向きに積んだ山(枚数ぶんだけ積む。0枚なら空の枠)
+  function renderPile(container, count) {
+    container.textContent = '';
+    if (count <= 0) {
+      const empty = document.createElement('div');
+      empty.className = 'bf-pile-empty';
+      container.appendChild(empty);
+      return;
     }
+    for (let i = 0; i < count; i++) {
+      const card = document.createElement('div');
+      card.className = 'bf-pile-card';
+      card.style.setProperty('--i', count - 1 - i);
+      container.appendChild(card);
+    }
+  }
+
+  // ライフ: 裏向きのカードを少しずつずらして並べる
+  function renderLife(count) {
+    const box = document.getElementById('bfLife');
+    box.textContent = '';
+    for (let i = 0; i < count; i++) {
+      const card = document.createElement('div');
+      card.className = 'bf-life-card';
+      card.style.setProperty('--i', i);
+      box.appendChild(card);
+    }
+    document.getElementById('bfLifeCount').textContent = count;
   }
 
   function openBattle() {
     makeSlots(document.getElementById('bfAttack'), ATTACK_SLOTS);
     makeSlots(document.getElementById('bfStandby'), STANDBY_SLOTS);
     renderHand();
-    renderEther(0);
+    renderLife(LIFE_COUNT);
+    renderPile(document.getElementById('bfDeckPile'), DECK_COUNT);
+    document.getElementById('bfDeck').textContent = DECK_COUNT;
+    renderPile(document.getElementById('bfGravePile'), GRAVE_COUNT);
+    document.getElementById('bfGrave').textContent = GRAVE_COUNT;
     screen.classList.remove('hidden');
   }
 

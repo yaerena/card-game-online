@@ -675,6 +675,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   align-items: center;
   justify-content: center;
 }
+#battleScreen.hidden { display: none; }
 .battle-stage {
   position: relative;
   width: min(100vw, calc(100vh * 16 / 9));
@@ -687,8 +688,8 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
     linear-gradient(180deg, #5d84c4 0%, #3b5fa3 45%, #1d3a75 100%);
 }
 .battle-enemy-note { position: absolute; top: 4cqw; left: 0; right: 0; text-align: center; font-size: 2cqw; color: rgba(255, 255, 255, 0.5); }
-/* 自分側: 画面の下半分(構図の画像と同じ縦横比) */
-.battle-own { position: absolute; left: 0; bottom: 0; width: 100%; aspect-ratio: 1365 / 402; font-size: 1.05cqw; }
+/* 自分側: 画面の下半分。中の位置は、この枠の幅・高さに対する%で決めている(高さ=35cqw) */
+.battle-own { position: absolute; left: 0; bottom: 0; width: 100%; height: 35cqw; font-size: 1.05cqw; }
 .battle-own > * { position: absolute; box-sizing: border-box; }
 .bf-panel {
   border: 0.2cqw solid #c9b27a;
@@ -699,36 +700,34 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.4cqw;
+  gap: 0.5cqw;
 }
 .bf-label { font-size: 1.05cqw; font-weight: 800; letter-spacing: 0.05em; }
-.bf-number { font-size: 3.2cqw; font-weight: 900; }
-.bf-number.small { font-size: 1.8cqw; }
-.bf-grave { left: 1.3%; top: 5.5%; width: 10.8%; height: 23.5%; }
-.bf-ether { left: 1.3%; top: 31.6%; width: 12.6%; height: 20.6%; }
-.bf-life { left: 1.3%; top: 54%; width: 13.2%; height: 23.4%; }
-.bf-bp { left: 78.9%; top: 66.7%; width: 8.9%; height: 21.6%; }
-.bf-deck { left: 88.5%; top: 43.5%; width: 10.4%; height: 44.8%; }
-.bf-cardback {
-  width: 55%;
-  aspect-ratio: 5 / 7;
-  border: 0.15cqw solid #c9b27a;
+.bf-number.small { font-size: 1.6cqw; font-weight: 900; }
+/* 右: 墓地(上)とデッキ(下)。カードの山 */
+.bf-grave { left: 88.5%; top: 2%; width: 10.4%; height: 38%; padding-top: 0.6cqw; }
+.bf-deck { left: 88.5%; top: 43%; width: 10.4%; height: 53%; }
+.bf-anima { left: 78.4%; top: 58%; width: 9.2%; height: 35%; }
+.bf-life { left: 1.3%; top: 30%; width: 14%; height: 34%; }
+.bf-pile { position: relative; flex-shrink: 0; width: 5.6cqw; height: 7.84cqw; margin-top: 3.6cqw; }
+.bf-pile-card, .bf-life-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  border: 0.12cqw solid #c9b27a;
   border-radius: 0.5cqw;
   background:
     radial-gradient(circle at 50% 50%, rgba(200, 220, 255, 0.55) 0 8%, transparent 9%),
     linear-gradient(160deg, #26468a, #0f2150);
 }
-.bf-cardback.small { width: 34%; }
-.bf-ether-body, .bf-life-body { display: flex; align-items: center; gap: 0.6cqw; }
-.bf-ether-slots { display: grid; grid-template-columns: repeat(3, auto); gap: 0.25cqw; }
-.bf-crystal {
-  display: inline-block;
-  clip-path: polygon(50% 0, 100% 35%, 80% 100%, 20% 100%, 0 35%);
-  background: linear-gradient(160deg, #cfe6ff, #4f8fe8 55%, #1d4aa8);
-}
-.bf-crystal.big { width: 3.2cqw; height: 3.8cqw; }
-.bf-crystal.small { width: 1.5cqw; height: 1.8cqw; background: #2a3a5c; }
-.bf-crystal.small.on { background: linear-gradient(160deg, #cfe6ff, #4f8fe8 55%, #1d4aa8); }
+.bf-pile-card { transform: translate(calc(var(--i) * -0.03cqw), calc(var(--i) * -0.09cqw)); }
+.bf-pile-empty { width: 100%; height: 100%; box-sizing: border-box; border: 0.15cqw dashed rgba(200, 220, 255, 0.5); border-radius: 0.5cqw; }
+/* ライフ: 裏向きのカードを少しずつずらして重ねる */
+.bf-life-stack { position: relative; width: 11cqw; height: 6.2cqw; }
+.bf-life-card { width: 4.4cqw; height: 6.2cqw; left: calc(var(--i) * 0.66cqw); }
 .bf-line-label {
   padding: 0.2cqw 1.6cqw;
   border: 0.15cqw solid #c9b27a;
@@ -741,22 +740,23 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   transform: translateX(-50%);
 }
 .bf-attack-label { left: 50%; top: 0.5%; }
-.bf-standby-label { left: 50%; top: 28.5%; }
+.bf-standby-label { left: 50%; top: 31.5%; }
 .bf-hand-label { left: 50%; top: 63.5%; z-index: 3; }
-.bf-attack { left: 32.2%; top: 8.7%; width: 35.5%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2%; }
-.bf-standby { left: 22.2%; top: 36%; width: 56%; display: grid; grid-template-columns: repeat(5, 1fr); gap: 1%; }
+/* ライン: カードを縦にしたときの形(5:7) */
+.bf-attack { left: 50%; top: 7.5%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, 5.2cqw); gap: 1cqw; }
+.bf-standby { left: 50%; top: 38%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(5, 5.2cqw); gap: 1cqw; }
 .bf-slot {
   display: flex;
   align-items: center;
   justify-content: center;
-  aspect-ratio: 158 / 70;
+  width: 5.2cqw;
+  aspect-ratio: 5 / 7;
   border: 0.2cqw solid rgba(190, 215, 255, 0.85);
   border-radius: 0.6cqw;
   background: rgba(40, 80, 160, 0.38);
   box-shadow: 0 0 0.8cqw rgba(140, 190, 255, 0.5), inset 0 0 0.8cqw rgba(190, 215, 255, 0.35);
 }
-.bf-standby .bf-slot { aspect-ratio: 158 / 90; }
-.bf-compass { width: 2.2cqw; height: 2.2cqw; border: 0.12cqw solid rgba(220, 235, 255, 0.5); border-radius: 50%; }
+.bf-compass { width: 2cqw; height: 2cqw; border: 0.12cqw solid rgba(220, 235, 255, 0.5); border-radius: 50%; }
 .bf-hand { left: 23.4%; top: 67%; width: 53%; height: 33%; z-index: 2; }
 .bf-hand-card {
   position: absolute;
@@ -779,4 +779,4 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-hand-number { display: block; font-size: 2.2cqw; font-weight: 900; margin-top: 2.4cqw; }
 .bf-hand-name { display: block; font-size: 0.9cqw; color: #e8f1ff; }
 .battle-exit { position: absolute; right: 16px; top: 16px; width: auto; padding: 8px 18px; z-index: 5; }
-#battleScreen.hidden { display: none; }
+.bf-grave .bf-pile { margin-top: 0.8cqw; }
