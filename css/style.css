@@ -592,3 +592,9 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .google-link-btn.hidden { display: none; }
 .account-link .mypage-message { margin: 6px 0 0; }
 .account-link .mypage-message.success { color: #86efac; }
+
+.account-link .hidden { display: none; }
+.account-login-btn { margin-top: 14px; }
+.confirm-overlay { z-index: 200; }
+.confirm-card { width: min(420px, 92vw); }
+.confirm-message { margin: 0 0 22px; line-height: 1.7; color: #e8f1ff; white-space: pre-line; }

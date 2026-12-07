@@ -1,7 +1,7 @@
   import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
   import { getAuth } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
   import { getDatabase, ref, set, get, update, remove, onValue, push, runTransaction } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
-  import { signInAnonymously, GoogleAuthProvider, linkWithPopup } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+  import { signInAnonymously, GoogleAuthProvider, linkWithPopup, signInWithPopup, signInWithCredential, signOut, getAdditionalUserInfo } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
   
   const firebaseConfig = {
     apiKey: "AIzaSyCIsv4ovQIbBneCA7iWc9KU_mmgsy-hbf4",
@@ -333,7 +333,7 @@ window.getAccountLinkInfo = function() {
   return { linked: !!google, email: google ? google.email : null };
 };
 
-// いまのゲストアカウントを、Googleアカウントに結びつける
+// 【登録】いまのゲストアカウントを、Googleアカウントに結びつける
 // (ユーザーIDは変わらないので、石・デッキなどのデータはそのまま使える)
 // 結果は { ok: true } または { ok: false, reason: エラーコード }
 window.linkGoogleAccount = async function() {
@@ -343,7 +343,67 @@ window.linkGoogleAccount = async function() {
     await linkWithPopup(user, new GoogleAuthProvider());
     return { ok: true };
   } catch (error) {
-    console.error('Googleアカウントの連携エラー:', error);
+    console.error('Googleアカウントの登録エラー:', error);
+    return { ok: false, reason: error.code || 'unknown' };
+  }
+};
+
+// 【ログイン】登録済みのGoogleアカウントに切り替える(2段階)
+//   1. startGoogleLogin : Googleで認証し、登録済みのアカウントか調べる
+//      別のログイン用の入れ物(2つ目のFirebaseアプリ)で行うので、
+//      ここまでは、いまのゲストのデータに影響しない
+//   2. finishGoogleLogin: 確認のあと、実際にそのアカウントに切り替える(ゲストのデータは使えなくなる)
+let loginCheckAuth = null;
+let pendingGoogleCredential = null;
+
+window.startGoogleLogin = async function() {
+  if (!auth.currentUser) return { ok: false, reason: 'not-ready' };
+  try {
+    if (!loginCheckAuth) {
+      loginCheckAuth = getAuth(initializeApp(firebaseConfig, 'login-check'));
+    }
+    const result = await signInWithPopup(loginCheckAuth, new GoogleAuthProvider());
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    const email = result.user.email;
+    const isNewUser = getAdditionalUserInfo(result).isNewUser;
+    if (isNewUser) {
+      // このGoogleアカウントは登録されていない(いま作られた空のアカウントを消す)
+      await result.user.delete().catch((error) => console.error('確認用アカウントの削除エラー:', error));
+      await signOut(loginCheckAuth);
+      return { ok: false, reason: 'not-registered' };
+    }
+    await signOut(loginCheckAuth);
+    pendingGoogleCredential = credential;
+    return { ok: true, email: email };
+  } catch (error) {
+    console.error('Googleでのログイン確認エラー:', error);
+    return { ok: false, reason: error.code || 'unknown' };
+  }
+};
+
+window.cancelGoogleLogin = function() {
+  pendingGoogleCredential = null;
+};
+
+window.finishGoogleLogin = async function() {
+  if (!pendingGoogleCredential) return { ok: false, reason: 'no-pending' };
+  try {
+    await signInWithCredential(auth, pendingGoogleCredential);
+    pendingGoogleCredential = null;
+    return { ok: true };
+  } catch (error) {
+    console.error('Googleでのログインエラー:', error);
+    return { ok: false, reason: error.code || 'unknown' };
+  }
+};
+
+// 【ログアウト】ログアウトすると、次に開いたときは新しいゲストとして始まる
+window.logoutAccount = async function() {
+  try {
+    await signOut(auth);
+    return { ok: true };
+  } catch (error) {
+    console.error('ログアウトエラー:', error);
     return { ok: false, reason: error.code || 'unknown' };
   }
 };

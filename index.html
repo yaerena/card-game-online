@@ -183,17 +183,31 @@
     <button type="button" class="avatar-option" data-avatar="🧙">🧙</button>
     <button type="button" class="avatar-option" data-avatar="🌟">🌟</button>
    </div>
-   <div class="field-label">アカウント連携</div>
+   <div class="field-label">アカウント</div>
    <div class="account-link">
-    <p class="account-link-status" id="accountLinkStatus">ゲストアカウント(未連携)</p>
-    <button type="button" class="google-link-btn" id="linkGoogleAccount">Googleアカウントと連携</button>
-    <p class="field-help" id="accountLinkHelp">いまのデータ(石・デッキなど)を、Googleアカウントに結びつけます。連携後も、データはそのまま使えます。</p>
+    <p class="account-link-status" id="accountLinkStatus">ゲストアカウント(未登録)</p>
+    <div id="accountGuestActions">
+     <button type="button" class="google-link-btn" id="linkGoogleAccount">Googleで登録</button>
+     <p class="field-help">いまのゲストのデータ(石・デッキなど)を引き継いで、Googleアカウントに登録します。</p>
+     <button type="button" class="google-link-btn account-login-btn" id="loginGoogleAccount">Googleでログイン</button>
+     <p class="field-help">登録済みのGoogleアカウントに切り替えます。いまのゲストのデータは消えます。</p>
+    </div>
+    <button type="button" class="google-link-btn hidden" id="logoutAccount">ログアウト</button>
     <p class="mypage-message" id="accountLinkMessage" aria-live="polite"></p>
    </div>
    <p class="mypage-message" id="myPageMessage" aria-live="polite"></p>
    <div class="mypage-actions">
     <button class="save-profile" id="saveMyPage" type="button">変更を保存</button>
     <button class="cancel-profile" id="cancelMyPage" type="button">キャンセル</button>
+   </div>
+  </div>
+ </section>
+ <section class="mypage-overlay confirm-overlay hidden" id="confirmModal" role="alertdialog" aria-modal="true" aria-labelledby="confirmMessage">
+  <div class="mypage-card confirm-card">
+   <p class="confirm-message" id="confirmMessage"></p>
+   <div class="mypage-actions">
+    <button class="save-profile" id="confirmOk" type="button">OK</button>
+    <button class="cancel-profile" id="confirmCancel" type="button">キャンセル</button>
    </div>
   </div>
  </section>

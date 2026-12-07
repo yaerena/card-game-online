@@ -469,54 +469,131 @@ $('resetCardFilter').addEventListener('click', () => {
   onTagFilterChanged();
 });
 
-// ===== Googleアカウントとの連携(マイページ) =====
-const LINK_ERROR_MESSAGES = {
-  'auth/credential-already-in-use': 'このGoogleアカウントは、すでに別のデータと連携されています。',
-  'auth/email-already-in-use': 'このGoogleアカウントは、すでに別のデータと連携されています。',
-  'auth/popup-closed-by-user': '連携を中止しました。',
-  'auth/cancelled-popup-request': '連携を中止しました。',
+// ===== Googleアカウントの登録・ログイン・ログアウト(マイページ) =====
+const ACCOUNT_ERROR_MESSAGES = {
+  'auth/credential-already-in-use': 'このGoogleアカウントは、すでに登録されています。「Googleでログイン」を使ってください。',
+  'auth/email-already-in-use': 'このGoogleアカウントは、すでに登録されています。「Googleでログイン」を使ってください。',
+  'not-registered': 'このGoogleアカウントは、まだ登録されていません。先に、いまのゲストのデータを「Googleで登録」してください。',
+  'auth/popup-closed-by-user': '中止しました。',
+  'auth/cancelled-popup-request': '中止しました。',
   'auth/popup-blocked': 'ポップアップがブロックされました。ブラウザの設定で許可してから、もう一度お試しください。',
   'auth/operation-not-allowed': 'Googleでのログインが、まだ有効になっていません(Firebaseの設定が必要です)。',
   'auth/unauthorized-domain': 'このサイトのドメインが、Firebaseの承認済みドメインに登録されていません。',
   'not-ready': 'ログイン処理中です。少し待ってから、もう一度お試しください。'
 };
 
-// 連携の状態に合わせて、マイページの表示を更新する
-function updateAccountLinkView() {
-  const info = window.getAccountLinkInfo ? window.getAccountLinkInfo() : null;
-  const button = $('linkGoogleAccount');
-  const status = $('accountLinkStatus');
-  if (!info) {
-    status.textContent = 'ログイン処理中です…';
-    button.classList.remove('hidden');
-    button.disabled = true;
-    return;
-  }
-  if (info.linked) {
-    status.textContent = 'Googleアカウントと連携済み' + (info.email ? '(' + info.email + ')' : '');
-    button.classList.add('hidden');
-    $('accountLinkHelp').classList.add('hidden');
-    return;
-  }
-  status.textContent = 'ゲストアカウント(未連携)';
-  button.classList.remove('hidden');
-  button.disabled = false;
-  $('accountLinkHelp').classList.remove('hidden');
+function accountErrorMessage(reason, fallback) {
+  return ACCOUNT_ERROR_MESSAGES[reason] || fallback;
 }
 
-$('linkGoogleAccount').addEventListener('click', async () => {
-  const button = $('linkGoogleAccount');
+function setAccountMessage(text, success) {
   const message = $('accountLinkMessage');
-  message.textContent = '';
-  message.classList.remove('success');
-  button.disabled = true;
+  message.textContent = text;
+  message.classList.toggle('success', !!success);
+}
+
+function setAccountButtonsDisabled(disabled) {
+  ['linkGoogleAccount', 'loginGoogleAccount', 'logoutAccount'].forEach(id => {
+    $(id).disabled = disabled;
+  });
+}
+
+// 確認画面を出して、OKなら true、キャンセルなら false を返す
+function askConfirm(message, okLabel) {
+  return new Promise(resolve => {
+    $('confirmMessage').textContent = message;
+    $('confirmOk').textContent = okLabel || 'OK';
+    $('confirmModal').classList.remove('hidden');
+    const finish = (answer) => {
+      $('confirmModal').classList.add('hidden');
+      $('confirmOk').onclick = null;
+      $('confirmCancel').onclick = null;
+      resolve(answer);
+    };
+    $('confirmOk').onclick = () => finish(true);
+    $('confirmCancel').onclick = () => finish(false);
+  });
+}
+
+// アカウントの状態に合わせて、マイページの表示を更新する
+//   ゲスト    : 「Googleで登録」と「Googleでログイン」を出す
+//   登録済み  : 「ログアウト」を出す(ゲストがログアウトすると、データに戻れなくなるので出さない)
+function updateAccountLinkView() {
+  const info = window.getAccountLinkInfo ? window.getAccountLinkInfo() : null;
+  const status = $('accountLinkStatus');
+  setAccountMessage('', false);
+  if (!info) {
+    status.textContent = 'ログイン処理中です…';
+    $('accountGuestActions').classList.remove('hidden');
+    $('logoutAccount').classList.add('hidden');
+    setAccountButtonsDisabled(true);
+    return;
+  }
+  setAccountButtonsDisabled(false);
+  if (info.linked) {
+    status.textContent = 'Googleアカウントでログイン中' + (info.email ? '(' + info.email + ')' : '');
+    $('accountGuestActions').classList.add('hidden');
+    $('logoutAccount').classList.remove('hidden');
+    return;
+  }
+  status.textContent = 'ゲストアカウント(未登録)';
+  $('accountGuestActions').classList.remove('hidden');
+  $('logoutAccount').classList.add('hidden');
+}
+
+// 登録: いまのゲストのデータを引き継いで、Googleアカウントに登録する
+$('linkGoogleAccount').addEventListener('click', async () => {
+  setAccountMessage('', false);
+  setAccountButtonsDisabled(true);
   const result = await window.linkGoogleAccount();
   if (result.ok || result.reason === 'auth/provider-already-linked') {
     updateAccountLinkView();
-    message.classList.add('success');
-    message.textContent = 'Googleアカウントと連携しました。';
+    setAccountMessage('Googleアカウントに登録しました。', true);
     return;
   }
-  button.disabled = false;
-  message.textContent = LINK_ERROR_MESSAGES[result.reason] || '連携に失敗しました。もう一度お試しください。';
+  setAccountButtonsDisabled(false);
+  setAccountMessage(accountErrorMessage(result.reason, '登録に失敗しました。もう一度お試しください。'), false);
+});
+
+// ログイン: 登録済みのGoogleアカウントに切り替える(いまのゲストのデータは消える)
+$('loginGoogleAccount').addEventListener('click', async () => {
+  setAccountMessage('', false);
+  setAccountButtonsDisabled(true);
+  const check = await window.startGoogleLogin();
+  if (!check.ok) {
+    setAccountButtonsDisabled(false);
+    setAccountMessage(accountErrorMessage(check.reason, 'ログインに失敗しました。もう一度お試しください。'), false);
+    return;
+  }
+  const agreed = await askConfirm(
+    'Googleアカウント(' + check.email + ')でログインします。\nいまのゲストのデータは消えて、元に戻せません。\nよろしいですか?',
+    'ログインする'
+  );
+  if (!agreed) {
+    window.cancelGoogleLogin();
+    setAccountButtonsDisabled(false);
+    return;
+  }
+  const done = await window.finishGoogleLogin();
+  if (!done.ok) {
+    setAccountButtonsDisabled(false);
+    setAccountMessage(accountErrorMessage(done.reason, 'ログインに失敗しました。もう一度お試しください。'), false);
+    return;
+  }
+  location.reload(); // 切り替えたアカウントのデータで、ゲームを読み込み直す
+});
+
+// ログアウト: 次に開いたときは、新しいゲストとして始まる
+$('logoutAccount').addEventListener('click', async () => {
+  setAccountMessage('', false);
+  const agreed = await askConfirm('ログアウトします。\n次に開いたときは、新しいゲストとして始まります。\nよろしいですか?', 'ログアウトする');
+  if (!agreed) return;
+  setAccountButtonsDisabled(true);
+  const result = await window.logoutAccount();
+  if (!result.ok) {
+    setAccountButtonsDisabled(false);
+    setAccountMessage('ログアウトに失敗しました。もう一度お試しください。', false);
+    return;
+  }
+  location.reload();
 });
