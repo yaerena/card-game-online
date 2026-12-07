@@ -168,13 +168,20 @@
    <div class="battle-own">
     <div class="bf-board">
     <div class="bf-panel bf-life"><div class="bf-life-stack" id="bfLife"></div><div class="bf-number small" id="bfLifeCount"></div></div>
+    <div class="bf-panel bf-mana" id="bfMana"></div>
     <div class="bf-attack" id="bfAttack"></div>
     <div class="bf-standby" id="bfStandby"></div>
     <div class="bf-panel bf-anima"><div class="bf-slot" id="bfAnima"><span class="bf-compass"></span></div></div>
     <div class="bf-panel bf-grave"><div class="bf-pile" id="bfGravePile"></div><div class="bf-number small" id="bfGrave"></div></div>
-    <div class="bf-panel bf-deck"><div class="bf-pile" id="bfDeckPile"></div><div class="bf-number small" id="bfDeck"></div></div>
+    <div class="bf-panel bf-deck"><div class="bf-pile" id="bfDeckPile"></div><div class="bf-tip" id="bfDeck"></div></div>
     </div>
     <div class="bf-hand" id="bfHand"></div>
+   </div>
+  </div>
+  <div class="bf-modal hidden" id="graveModal" role="dialog" aria-label="墓地一覧">
+   <div class="bf-modal-card">
+    <div class="bf-modal-head"><span id="graveModalTitle">墓地</span><button type="button" id="closeGrave" class="bf-modal-close" aria-label="閉じる">×</button></div>
+    <div class="bf-modal-list" id="graveList"></div>
    </div>
   </div>
   <button type="button" class="menu-btn back battle-exit" id="exitBattle">‹　ロビーへ戻る</button>

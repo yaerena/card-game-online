@@ -709,8 +709,10 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-deck { left: 86.8%; top: 43%; width: 10.4%; height: 56%; }
 .bf-anima { left: 76.4%; top: 62%; width: 9.2%; height: 36%; }
 .bf-anima .bf-slot { width: 5.2cqw; }
-.bf-life { left: 2.5%; top: 42%; width: 14%; height: 36%; }
-.bf-pile { position: relative; flex-shrink: 0; width: 5.6cqw; height: 7.84cqw; margin-top: 3.6cqw; }
+.bf-life { left: 4.5%; top: 18%; width: 14%; height: 34%; }
+.bf-mana { left: 4%; top: 58%; width: 21%; height: 38%; }
+.bf-pile { position: relative; flex-shrink: 0; width: 5.6cqw; height: 7.84cqw; margin-top: 0.8cqw; }
+.bf-pile::after { content: ""; position: absolute; left: 6%; right: -6%; bottom: calc(var(--th, 0cqw) * -1 - 0.5cqw); height: 1cqw; background: radial-gradient(ellipse, rgba(0, 0, 0, 0.45), transparent 70%); z-index: -1; }
 .bf-pile-card, .bf-life-card {
   position: absolute;
   left: 0;
@@ -724,7 +726,16 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
     radial-gradient(circle at 50% 50%, rgba(200, 220, 255, 0.55) 0 8%, transparent 9%),
     linear-gradient(160deg, #26468a, #0f2150);
 }
-.bf-pile-card { transform: translate(calc(var(--i) * -0.03cqw), calc(var(--i) * -0.09cqw)); }
+.bf-pile-card { box-shadow: 0 -0.1cqw 0.5cqw rgba(255, 255, 255, 0.25); }
+.bf-pile-side {
+  position: absolute;
+  left: 0.1cqw;
+  right: 0.1cqw;
+  top: 7.3cqw;
+  border-radius: 0 0 0.5cqw 0.5cqw;
+  background: repeating-linear-gradient(180deg, #e3d19b 0 0.05cqw, #6b5a34 0.05cqw 0.1cqw);
+  box-shadow: 0 0.4cqw 0.8cqw rgba(0, 0, 0, 0.5);
+}
 .bf-pile-empty { width: 100%; height: 100%; box-sizing: border-box; border: 0.15cqw dashed rgba(200, 220, 255, 0.5); border-radius: 0.5cqw; }
 /* ライフ: 裏向きのカードを少しずつずらして重ねる */
 .bf-life-stack { position: relative; width: 11cqw; height: 6.2cqw; }
@@ -780,7 +791,8 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-hand-number { display: block; font-size: 1.8cqw; font-weight: 900; margin-top: 1.4cqw; }
 .bf-hand-name { display: block; font-size: 0.75cqw; color: #e8f1ff; }
 .battle-exit { position: absolute; right: 16px; top: 16px; width: auto; padding: 8px 18px; z-index: 5; }
-.bf-grave .bf-pile { margin-top: 0.8cqw; }
+.bf-grave { cursor: pointer; }
+.bf-grave:hover { filter: brightness(1.25); }
 
 /* 盤面(手札以外)を、斜め横から見たように傾ける */
 .bf-board {
@@ -793,3 +805,52 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   transform-style: preserve-3d;
 }
 .bf-board > * { position: absolute; box-sizing: border-box; }
+
+/* デッキにカーソルを合わせると、残り枚数を出す */
+.bf-deck { cursor: help; }
+.bf-tip {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: -2.8cqw;
+  transform: translateX(-50%);
+  padding: 0.4cqw 1.2cqw;
+  border: 0.15cqw solid #c9b27a;
+  border-radius: 0.5cqw;
+  background: rgba(8, 20, 52, 0.96);
+  font-size: 1.3cqw;
+  font-weight: 800;
+  white-space: nowrap;
+  z-index: 10;
+}
+.bf-deck:hover .bf-tip { display: block; }
+/* マナゾーン: 表向きのカードが重なる。使用済みは横向き、未使用は縦向き */
+.bf-mana { justify-content: center; }
+.bf-mana-row { position: relative; width: 100%; height: 6.8cqw; }
+.bf-mana-card {
+  position: absolute;
+  top: 0.3cqw;
+  width: 4.4cqw;
+  height: 6.2cqw;
+  box-sizing: border-box;
+  padding: 0;
+  border: 0.15cqw solid #c9b27a;
+  border-radius: 0.5cqw;
+  background: linear-gradient(160deg, #2a4d8f, #0f1f45);
+  color: #f4d99a;
+  font: inherit;
+  font-size: 1.5cqw;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: -0.2cqw 0 0.4cqw rgba(0, 0, 0, 0.45);
+  transition: transform 0.15s;
+}
+.bf-mana-card.tapped { transform: rotate(90deg); opacity: 0.8; }
+/* 墓地一覧 */
+.bf-modal { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(2, 8, 24, 0.7); }
+.bf-modal.hidden { display: none; }
+.bf-modal-card { width: min(70%, 90cqw); max-height: 80%; display: flex; flex-direction: column; border: 2px solid #c9b27a; border-radius: 12px; background: linear-gradient(#0e1d3a, #08142b); }
+.bf-modal-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; font-size: 1.2rem; font-weight: 800; }
+.bf-modal-close { width: 32px; height: 32px; border: 1px solid #c9b27a; border-radius: 50%; background: #1a2f5c; color: #fff; font-size: 1rem; cursor: pointer; }
+.bf-modal-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 14px; padding: 8px 20px 20px; overflow-y: auto; }
+.bf-modal-empty { grid-column: 1 / -1; padding: 24px; text-align: center; color: #a9c1e1; }
