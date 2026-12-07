@@ -705,11 +705,11 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-label { font-size: 1.05cqw; font-weight: 800; letter-spacing: 0.05em; }
 .bf-number.small { font-size: 1.6cqw; font-weight: 900; }
 /* 右: 墓地(上)とデッキ(下)。カードの山 */
-.bf-grave { left: 88.5%; top: 1%; width: 10.4%; height: 40%; padding-top: 0.6cqw; }
-.bf-deck { left: 88.5%; top: 43%; width: 10.4%; height: 56%; }
-.bf-anima { left: 78.4%; top: 62%; width: 9.2%; height: 36%; }
+.bf-grave { left: 86.8%; top: 1%; width: 10.4%; height: 40%; padding-top: 0.6cqw; }
+.bf-deck { left: 86.8%; top: 43%; width: 10.4%; height: 56%; }
+.bf-anima { left: 76.4%; top: 62%; width: 9.2%; height: 36%; }
 .bf-anima .bf-slot { width: 5.2cqw; }
-.bf-life { left: 1.3%; top: 42%; width: 14%; height: 36%; }
+.bf-life { left: 2.5%; top: 42%; width: 14%; height: 36%; }
 .bf-pile { position: relative; flex-shrink: 0; width: 5.6cqw; height: 7.84cqw; margin-top: 3.6cqw; }
 .bf-pile-card, .bf-life-card {
   position: absolute;
@@ -789,7 +789,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   width: 100%;
   height: 100%;
   transform-origin: 50% 60%;
-  transform: translateY(1.2cqw) perspective(120cqw) rotateX(24deg) rotateY(-7deg);
+  transform: perspective(120cqw) rotateX(30deg);
   transform-style: preserve-3d;
 }
 .bf-board > * { position: absolute; box-sizing: border-box; }
