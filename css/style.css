@@ -617,3 +617,49 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .confirm-overlay { z-index: 200; }
 .confirm-card { width: min(420px, 92vw); }
 .confirm-message { margin: 0 0 22px; line-height: 1.7; color: #e8f1ff; white-space: pre-line; }
+
+/* デッキ編集画面: 左(デッキ)と右(持っているカード) */
+.deck-edit-left { overflow-y: auto; display: flex; flex-direction: column; gap: 18px; padding: 18px; }
+.deck-edit-left.dragover { border-color: #f4d99a; background: rgba(244, 217, 154, 0.12); }
+.deck-top-row { display: flex; align-items: flex-start; gap: 16px; }
+.deck-title { align-self: center; margin-left: 8px; font-size: 1.3rem; font-weight: 850; color: #e8f1ff; line-height: 1.5; }
+.deck-title small { display: block; font-size: 0.85rem; font-weight: 700; color: #a9c1e1; }
+.deck-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 12px; }
+.deck-slot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.deck-slot.special { width: 96px; flex: 0 0 96px; }
+.deck-slot-frame {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #6b7fa0;
+  border-radius: 8px;
+  color: #a9c1e1;
+  font-size: 0.8rem;
+  text-align: center;
+}
+.deck-slot.special .deck-slot-frame { border-color: #a9c9ed; }
+.deck-slot.filled .deck-slot-frame { border-color: #f4d99a; background: linear-gradient(160deg, #2a4d8f, #0f1f45); color: #f4d99a; font-weight: 850; font-size: 1.1rem; cursor: pointer; }
+.deck-slot-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.72rem; color: #e8f1ff; }
+.deck-slot-remove {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid #f4d99a;
+  border-radius: 50%;
+  background: #1a2f5c;
+  color: #fff;
+  font-size: 0.8rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.deck-slot-remove:hover { background: #7a2f2f; }
+.owned-card { cursor: grab; }
+.owned-card:active { cursor: grabbing; }
+.deck-copy-info { font-size: 0.72rem; color: #f4d99a; min-height: 1em; }

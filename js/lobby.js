@@ -167,11 +167,174 @@ let editingDeckId = null;
 let editingDeckCards = []; // デッキに入れたカード(カード実装後に使用)
 let editingDeckLoaded = false; // 保存済みのデッキを読み込めたか
 
-// 所持カード一覧を、検索欄の文字に合わせて表示する(カード実装後に中身を追加)
+// 持っているカードの記録を、Firebaseから読み込み直す(取得できないときは、いまの記録のまま)
+async function refreshOwnedCards() {
+  const ids = window.getOwnedCardIds ? await window.getOwnedCardIds() : null;
+  if (Array.isArray(ids)) ownedCardIds = ids;
+}
+
+// デッキに入っている、そのカードの枚数
+function countInDeck(cardId) {
+  return editingDeckCards.filter(id => id === cardId).length;
+}
+
+// 右: 持っているカードを、カード番号の早い順に表示する(検索欄の文字とタグでしぼりこむ)
+//   カードを1回押すと拡大表示、ドラッグして左の枠に落とすとデッキに入る
 function renderCardList() {
   const keyword = $('cardSearch').value.trim();
-  void keyword;
+  const list = $('ownedCardList');
+  list.textContent = '';
+  CARDS.slice()
+    .sort((a, b) => a.number - b.number)
+    .filter(card => isCardOwned(card))
+    .filter(card => keyword === '' || card.name.includes(keyword))
+    .filter(card => cardMatchesTags(card, tagFilters.deck))
+    .forEach(card => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'zukan-item owned-card';
+      item.draggable = true;
+      const face = document.createElement('div');
+      face.className = 'card-face owned';
+      face.textContent = card.number;
+      const name = document.createElement('div');
+      name.className = 'zukan-name';
+      name.textContent = card.name;
+      const info = document.createElement('div');
+      info.className = 'deck-copy-info';
+      const count = countInDeck(card.id);
+      if (count > 0) {
+        info.textContent = getCardType(card) === 'normal'
+          ? 'デッキ内 ' + count + '/' + DECK_RULES.maxCopies
+          : 'デッキに入っています';
+      }
+      item.append(face, name, info);
+      item.addEventListener('click', () => openCardZoom(card));
+      item.addEventListener('dragstart', (event) => {
+        event.dataTransfer.setData('text/plain', card.id);
+        event.dataTransfer.effectAllowed = 'copy';
+      });
+      list.appendChild(item);
+    });
 }
+
+// 左: デッキに入れたカード(エーススペックの枠・アニマの枠・通常のカードの枠)
+function createDeckSlot(card, label, special) {
+  const slot = document.createElement('div');
+  slot.className = 'deck-slot' + (special ? ' special' : '') + (card ? ' filled' : '');
+  const frame = document.createElement('div');
+  frame.className = 'deck-slot-frame';
+  frame.textContent = card ? card.number : label;
+  const name = document.createElement('div');
+  name.className = 'deck-slot-name';
+  name.textContent = card ? card.name : '';
+  slot.append(frame, name);
+  if (card) {
+    frame.addEventListener('click', () => openCardZoom(card));
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'deck-slot-remove';
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', card.name + 'をデッキから外す');
+    remove.addEventListener('click', (event) => {
+      event.stopPropagation();
+      removeCardFromDeck(card.id);
+    });
+    slot.appendChild(remove);
+  }
+  return slot;
+}
+
+function renderDeckArea() {
+  const area = $('deckEditDeckArea');
+  area.textContent = '';
+  const cards = editingDeckCards
+    .map(id => CARDS.find(c => c.id === id))
+    .filter(card => !!card);
+  const ace = cards.find(c => getCardType(c) === 'ace');
+  const anima = cards.find(c => getCardType(c) === 'anima');
+  const normals = cards
+    .filter(c => getCardType(c) === 'normal')
+    .sort((a, b) => a.number - b.number);
+
+  const top = document.createElement('div');
+  top.className = 'deck-top-row';
+  const title = document.createElement('div');
+  title.className = 'deck-title';
+  title.textContent = 'デッキ';
+  const count = document.createElement('small');
+  count.textContent = (normals.length + (ace ? 1 : 0) + (anima ? 1 : 0)) + '/' + DECK_TOTAL + '枚';
+  title.appendChild(count);
+  top.append(createDeckSlot(ace, 'エース\nスペック', true), createDeckSlot(anima, 'アニマ', true), title);
+
+  const grid = document.createElement('div');
+  grid.className = 'deck-grid';
+  for (let i = 0; i < DECK_RULES.normalCount; i++) {
+    grid.appendChild(createDeckSlot(normals[i] || null, '通常', false));
+  }
+  area.append(top, grid);
+}
+
+// デッキにカードを入れる
+//   エーススペックとアニマは1枚ずつの枠。別のカードを入れたら入れ替わる
+//   通常のカードは、50枚まで、同名カードは4枚まで
+function addCardToDeck(card) {
+  const message = $('deckEditMessage');
+  if (!editingDeckLoaded) {
+    message.textContent = 'デッキを読み込み中です。少し待ってください。';
+    return;
+  }
+  const type = getCardType(card);
+  if (type === 'normal') {
+    const normalCount = editingDeckCards.filter(id => {
+      const c = CARDS.find(x => x.id === id);
+      return c && getCardType(c) === 'normal';
+    }).length;
+    if (normalCount >= DECK_RULES.normalCount) {
+      message.textContent = '通常のカードは' + DECK_RULES.normalCount + '枚までです。';
+      return;
+    }
+    if (countInDeck(card.id) >= DECK_RULES.maxCopies) {
+      message.textContent = '「' + card.name + '」は' + DECK_RULES.maxCopies + '枚までです。';
+      return;
+    }
+  } else {
+    editingDeckCards = editingDeckCards.filter(id => {
+      const c = CARDS.find(x => x.id === id);
+      return !(c && getCardType(c) === type);
+    });
+  }
+  editingDeckCards.push(card.id);
+  message.textContent = '';
+  renderDeckArea();
+  renderCardList();
+}
+
+function removeCardFromDeck(cardId) {
+  const index = editingDeckCards.indexOf(cardId);
+  if (index === -1) return;
+  editingDeckCards.splice(index, 1);
+  $('deckEditMessage').textContent = '';
+  renderDeckArea();
+  renderCardList();
+}
+
+// 左の枠に、右のカードをドラッグして落とすと、デッキに入る
+const deckDropArea = $('deckEditDeckArea');
+deckDropArea.addEventListener('dragover', (event) => {
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'copy';
+  deckDropArea.classList.add('dragover');
+});
+deckDropArea.addEventListener('dragleave', (event) => {
+  if (!deckDropArea.contains(event.relatedTarget)) deckDropArea.classList.remove('dragover');
+});
+deckDropArea.addEventListener('drop', (event) => {
+  event.preventDefault();
+  deckDropArea.classList.remove('dragover');
+  const card = CARDS.find(c => c.id === event.dataTransfer.getData('text/plain'));
+  if (card && isCardOwned(card)) addCardToDeck(card);
+});
 
 document.querySelectorAll('.deck-edit-btn').forEach(button => {
   button.addEventListener('click', async () => {
@@ -187,13 +350,16 @@ document.querySelectorAll('.deck-edit-btn').forEach(button => {
     saveButton.disabled = true;
     // 画面は先に開き、保存済みのデッキはあとから読み込む
     $('deckEditScreen').classList.remove('hidden');
+    renderDeckArea();
     renderCardList();
     try {
       const saved = await window.getDeck(deckId);
+      await refreshOwnedCards();
       if (editingDeckId !== deckId) return;
       editingDeckCards = saved;
       editingDeckLoaded = true;
       saveButton.disabled = false;
+      renderDeckArea();
       renderCardList();
     } catch (error) {
       console.error('デッキの読み込みに失敗しました:', error);
@@ -271,10 +437,12 @@ function renderZukan() {
     });
 }
 
-function openZukan() {
+async function openZukan() {
   $('zukanSearch').value = '';
   renderZukan();
   $('zukanScreen').classList.remove('hidden');
+  await refreshOwnedCards();
+  renderZukan();
 }
 
 let zoomedCard = null;

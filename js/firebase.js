@@ -323,6 +323,22 @@ window.setCurrentDeckId = async function(deckId) {
   }
 };
 
+// 持っているカードの id の一覧(未保存なら空配列、取得できないときは null)
+// Firebaseの players/{ユーザーID}/ownedCards に、id の配列、または {カードid: true} の形で入れておく
+window.getOwnedCardIds = async function() {
+  if (!currentUser) return null;
+  try {
+    const snapshot = await get(ref(database, 'players/' + currentUser.uid + '/ownedCards'));
+    if (!snapshot.exists()) return [];
+    const value = snapshot.val();
+    if (Array.isArray(value)) return value.filter((id) => typeof id === 'string');
+    return Object.keys(value).filter((id) => value[id]);
+  } catch (error) {
+    console.error('所持カードの取得エラー:', error);
+    return null;
+  }
+};
+
 // ===== Googleアカウントとの連携 =====
 
 // 連携の状態を返す。ログイン処理中なら null

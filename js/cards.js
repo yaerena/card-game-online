@@ -83,3 +83,10 @@ function getDeckStatus(cardIds) {
       ace === DECK_RULES.aceCount && anima === DECK_RULES.animaCount && normal === DECK_RULES.normalCount
   };
 }
+
+// カードの種類を返す: 'ace'(エーススペック) / 'anima'(アニマ) / 'normal'(ユニット・スペル・ウェポン)
+function getCardType(card) {
+  if (card.tags.includes('type_ace')) return 'ace';
+  if (card.tags.includes('type_anima')) return 'anima';
+  return 'normal';
+}
