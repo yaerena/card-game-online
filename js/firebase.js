@@ -1,7 +1,7 @@
   import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
   import { getAuth } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
   import { getDatabase, ref, set, get, update, remove, onValue, push, runTransaction } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
-  import { signInAnonymously } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+  import { signInAnonymously, GoogleAuthProvider, linkWithPopup } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
   
   const firebaseConfig = {
     apiKey: "AIzaSyCIsv4ovQIbBneCA7iWc9KU_mmgsy-hbf4",
@@ -18,7 +18,14 @@
   const auth = getAuth(firebaseApp);
   const $ = (id) => document.getElementById(id);
 
-signInAnonymously(auth)
+// すでにログイン済み(ゲスト、またはGoogleと連携済み)なら、そのアカウントのまま使う。
+// ログインしていないときだけ、新しいゲストアカウントを作る。
+// (毎回 signInAnonymously を呼ぶと、Googleと連携したあとのアカウントが、新しいゲストに置き換わってしまうため)
+(async () => {
+  await auth.authStateReady();
+  if (auth.currentUser) return { user: auth.currentUser };
+  return signInAnonymously(auth);
+})()
   .then(async (result) => {
     currentUser = result.user;
     console.log("ログイン成功:", result.user.uid);
@@ -313,6 +320,31 @@ window.setCurrentDeckId = async function(deckId) {
   } catch (error) {
     console.error('現在の編成の保存エラー:', error);
     return false;
+  }
+};
+
+// ===== Googleアカウントとの連携 =====
+
+// 連携の状態を返す。ログイン処理中なら null
+window.getAccountLinkInfo = function() {
+  const user = auth.currentUser;
+  if (!user) return null;
+  const google = user.providerData.find((info) => info.providerId === 'google.com');
+  return { linked: !!google, email: google ? google.email : null };
+};
+
+// いまのゲストアカウントを、Googleアカウントに結びつける
+// (ユーザーIDは変わらないので、石・デッキなどのデータはそのまま使える)
+// 結果は { ok: true } または { ok: false, reason: エラーコード }
+window.linkGoogleAccount = async function() {
+  const user = auth.currentUser;
+  if (!user) return { ok: false, reason: 'not-ready' };
+  try {
+    await linkWithPopup(user, new GoogleAuthProvider());
+    return { ok: true };
+  } catch (error) {
+    console.error('Googleアカウントの連携エラー:', error);
+    return { ok: false, reason: error.code || 'unknown' };
   }
 };
 

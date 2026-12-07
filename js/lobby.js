@@ -22,6 +22,7 @@ function openMyPage() {
   $('myPageMessage').textContent = '';
   renderProfile();
   selectAvatar(selectedAvatar);
+  updateAccountLinkView();
   $('myPage').classList.remove('hidden');
 }
 function closeMyPage() { $('myPage').classList.add('hidden'); }
@@ -466,4 +467,56 @@ function openTagFilter(target) {
 $('resetCardFilter').addEventListener('click', () => {
   tagFilters[tagFilterTarget].clear();
   onTagFilterChanged();
+});
+
+// ===== Googleアカウントとの連携(マイページ) =====
+const LINK_ERROR_MESSAGES = {
+  'auth/credential-already-in-use': 'このGoogleアカウントは、すでに別のデータと連携されています。',
+  'auth/email-already-in-use': 'このGoogleアカウントは、すでに別のデータと連携されています。',
+  'auth/popup-closed-by-user': '連携を中止しました。',
+  'auth/cancelled-popup-request': '連携を中止しました。',
+  'auth/popup-blocked': 'ポップアップがブロックされました。ブラウザの設定で許可してから、もう一度お試しください。',
+  'auth/operation-not-allowed': 'Googleでのログインが、まだ有効になっていません(Firebaseの設定が必要です)。',
+  'auth/unauthorized-domain': 'このサイトのドメインが、Firebaseの承認済みドメインに登録されていません。',
+  'not-ready': 'ログイン処理中です。少し待ってから、もう一度お試しください。'
+};
+
+// 連携の状態に合わせて、マイページの表示を更新する
+function updateAccountLinkView() {
+  const info = window.getAccountLinkInfo ? window.getAccountLinkInfo() : null;
+  const button = $('linkGoogleAccount');
+  const status = $('accountLinkStatus');
+  if (!info) {
+    status.textContent = 'ログイン処理中です…';
+    button.classList.remove('hidden');
+    button.disabled = true;
+    return;
+  }
+  if (info.linked) {
+    status.textContent = 'Googleアカウントと連携済み' + (info.email ? '(' + info.email + ')' : '');
+    button.classList.add('hidden');
+    $('accountLinkHelp').classList.add('hidden');
+    return;
+  }
+  status.textContent = 'ゲストアカウント(未連携)';
+  button.classList.remove('hidden');
+  button.disabled = false;
+  $('accountLinkHelp').classList.remove('hidden');
+}
+
+$('linkGoogleAccount').addEventListener('click', async () => {
+  const button = $('linkGoogleAccount');
+  const message = $('accountLinkMessage');
+  message.textContent = '';
+  message.classList.remove('success');
+  button.disabled = true;
+  const result = await window.linkGoogleAccount();
+  if (result.ok || result.reason === 'auth/provider-already-linked') {
+    updateAccountLinkView();
+    message.classList.add('success');
+    message.textContent = 'Googleアカウントと連携しました。';
+    return;
+  }
+  button.disabled = false;
+  message.textContent = LINK_ERROR_MESSAGES[result.reason] || '連携に失敗しました。もう一度お試しください。';
 });
