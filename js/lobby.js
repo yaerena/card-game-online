@@ -197,9 +197,7 @@ document.querySelectorAll('.deck-edit-btn').forEach(button => {
 
 $('cardSearch').addEventListener('input', renderCardList);
 
-$('openCardFilter').addEventListener('click', () => {
-  $('cardFilterModal').classList.remove('hidden');
-});
+$('openCardFilter').addEventListener('click', () => openTagFilter('deck'));
 
 ['closeCardFilter', 'applyCardFilter'].forEach(id => {
   $(id).addEventListener('click', () => {
@@ -245,6 +243,7 @@ function renderZukan() {
   CARDS.slice()
     .sort((a, b) => a.number - b.number)
     .filter(card => keyword === '' || getDisplayName(card).includes(keyword))
+    .filter(card => cardMatchesTags(card, tagFilters.zukan))
     .forEach(card => {
       const owned = isCardOwned(card);
       const item = document.createElement('button');
@@ -282,9 +281,7 @@ function closeCardZoom() {
 }
 
 $('zukanSearch').addEventListener('input', renderZukan);
-$('openZukanFilter').addEventListener('click', () => {
-  $('cardFilterModal').classList.remove('hidden');
-});
+$('openZukanFilter').addEventListener('click', () => openTagFilter('zukan'));
 $('closeZukan').addEventListener('click', () => {
   $('zukanScreen').classList.add('hidden');
 });
@@ -357,9 +354,7 @@ function renderExchangeList() {
   void keyword;
 }
 $('exchangeSearch').addEventListener('input', renderExchangeList);
-$('openExchangeFilter').addEventListener('click', () => {
-  $('cardFilterModal').classList.remove('hidden');
-});
+$('openExchangeFilter').addEventListener('click', () => openTagFilter('exchange'));
 
 // ===== 現在の編成(対戦で使うデッキを3つから選ぶ) =====
 let selectedCurrentDeckId = null;
@@ -404,4 +399,74 @@ document.querySelectorAll('.current-deck-option').forEach(button => {
 
 $('closeCurrentDeck').addEventListener('click', () => {
   $('currentDeckModal').classList.add('hidden');
+});
+
+// ===== タグでのしぼりこみ =====
+// 画面ごとに、選んでいるタグ(id)を覚えておく
+const tagFilters = { zukan: new Set(), deck: new Set(), exchange: new Set() };
+let tagFilterTarget = null; // しぼりこみ画面を開いた元の画面
+
+// 選んだタグに合うカードか
+//   同じグループの中はどれか1つでも持っていればOK(OR)、グループ同士はすべて満たす(AND)
+//   タグを選んでいるときは、持っていないカード(名前が？？？)は出さない(タグの内容が分からないように)
+function cardMatchesTags(card, selected) {
+  if (selected.size === 0) return true;
+  if (!isCardOwned(card)) return false;
+  return TAG_GROUPS.every(group => {
+    const chosen = group.tags.filter(tag => selected.has(tag.id));
+    return chosen.length === 0 || chosen.some(tag => card.tags.includes(tag.id));
+  });
+}
+
+const tagFilterRenderers = {
+  zukan: () => renderZukan(),
+  deck: () => renderCardList(),
+  exchange: () => renderExchangeList()
+};
+const tagFilterButtons = { zukan: 'openZukanFilter', deck: 'openCardFilter', exchange: 'openExchangeFilter' };
+
+// 選び直したら、元の画面の一覧を作り直し、三本線のボタンの色も更新する
+function onTagFilterChanged() {
+  tagFilterRenderers[tagFilterTarget]();
+  $(tagFilterButtons[tagFilterTarget]).classList.toggle('active', tagFilters[tagFilterTarget].size > 0);
+  renderTagFilterBody();
+}
+
+function renderTagFilterBody() {
+  const selected = tagFilters[tagFilterTarget];
+  const body = $('cardFilterBody');
+  body.textContent = '';
+  TAG_GROUPS.forEach(group => {
+    const section = document.createElement('div');
+    section.className = 'tag-group';
+    const label = document.createElement('div');
+    label.className = 'tag-group-label';
+    label.textContent = group.label;
+    const chips = document.createElement('div');
+    chips.className = 'tag-chips';
+    group.tags.forEach(tag => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'tag-chip' + (selected.has(tag.id) ? ' selected' : '');
+      chip.textContent = tag.label;
+      chip.addEventListener('click', () => {
+        if (selected.has(tag.id)) selected.delete(tag.id); else selected.add(tag.id);
+        onTagFilterChanged();
+      });
+      chips.appendChild(chip);
+    });
+    section.append(label, chips);
+    body.appendChild(section);
+  });
+}
+
+function openTagFilter(target) {
+  tagFilterTarget = target;
+  renderTagFilterBody();
+  $('cardFilterModal').classList.remove('hidden');
+}
+
+$('resetCardFilter').addEventListener('click', () => {
+  tagFilters[tagFilterTarget].clear();
+  onTagFilterChanged();
 });
