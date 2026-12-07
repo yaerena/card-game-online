@@ -165,6 +165,18 @@
 <!-- 開発用: テストプレイ用バトルフィールド(自分側のみ)。あとで消す -->
  <section id="battleScreen" class="hidden" aria-label="バトルフィールド(テスト)">
   <div class="battle-stage" id="battleStage">
+   <div class="battle-opp">
+    <div class="bf-board bf-opp-board">
+     <div class="bf-panel bf-life"><div class="bf-life-stack" id="oppLife"></div></div>
+     <div class="bf-panel bf-mana" id="oppMana"></div>
+     <div class="bf-standby" id="oppStandby"></div>
+     <div class="bf-attack" id="oppAttack"></div>
+     <div class="bf-panel bf-anima"><div class="bf-slot" id="oppAnima"></div></div>
+     <div class="bf-panel bf-grave"><div class="bf-pile" id="oppGravePile"></div></div>
+     <div class="bf-panel bf-deck"><div class="bf-pile" id="oppDeckPile"></div></div>
+    </div>
+    <div class="bf-hand" id="oppHand"></div>
+   </div>
    <div class="battle-own">
     <div class="bf-board">
     <div class="bf-panel bf-life"><div class="bf-life-stack" id="bfLife"></div><div class="bf-number small" id="bfLifeCount"></div></div>

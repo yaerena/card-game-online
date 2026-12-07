@@ -460,9 +460,10 @@ function updateCardZoomView(flipped) {
   }
 }
 
-function openCardZoom(card) {
-  const owned = isCardOwned(card);
-  const flippable = owned && !!card.back;
+// opts.reveal: 持っていなくても表を見せる(バトル用) / opts.noFlip: 押しても裏返さない(アニマは解放まで裏を見せない)
+function openCardZoom(card, opts = {}) {
+  const owned = opts.reveal || isCardOwned(card);
+  const flippable = owned && !!card.back && !opts.noFlip;
   const zoomCard = $('zoomCard');
   zoomedCard = card;
   zoomCard.className = 'zoom-card ' + (owned ? 'owned' : 'unowned') + (flippable ? ' flippable' : '');

@@ -689,7 +689,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 }
 .battle-enemy-note { position: absolute; top: 4cqw; left: 0; right: 0; text-align: center; font-size: 2cqw; color: rgba(255, 255, 255, 0.5); }
 /* 自分側: 画面の下半分。中の位置は、この枠の幅・高さに対する%で決めている(高さ=28cqw: 画面の半分以下) */
-.battle-own { position: absolute; left: 0; bottom: 0; width: 100%; height: 28cqw; font-size: 1.05cqw; }
+.battle-own { position: absolute; left: 0; bottom: 0; width: 100%; height: 28cqw; font-size: 1.05cqw; transform: scale(1.12); transform-origin: 50% 100%; }
 .battle-own > * { position: absolute; box-sizing: border-box; }
 .bf-panel {
   border: 0.2cqw solid #c9b27a;
@@ -705,12 +705,12 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-label { font-size: 1.05cqw; font-weight: 800; letter-spacing: 0.05em; }
 .bf-number.small { font-size: 1.6cqw; font-weight: 900; }
 /* 右: 墓地(上)とデッキ(下)。カードの山 */
-.bf-grave { left: 86.8%; top: 1%; width: 10.4%; height: 40%; padding-top: 0.6cqw; }
-.bf-deck { left: 86.8%; top: 43%; width: 10.4%; height: 56%; }
-.bf-anima { left: 76.4%; top: 62%; width: 9.2%; height: 36%; }
+.bf-grave { left: 82.5%; top: 1%; width: 10.4%; height: 40%; padding-top: 0.6cqw; }
+.bf-deck { left: 82.5%; top: 43%; width: 10.4%; height: 56%; }
+.bf-anima { left: 72%; top: 62%; width: 9.2%; height: 36%; }
 .bf-anima .bf-slot { width: 5.2cqw; }
-.bf-life { left: 4.5%; top: 18%; width: 14%; height: 34%; }
-.bf-mana { left: 4%; top: 56%; width: 21%; height: 42%; }
+.bf-life { left: 8.5%; top: 18%; width: 14%; height: 34%; }
+.bf-mana { left: 8%; top: 56%; width: 21%; height: 42%; }
 .bf-life-card {
   position: absolute;
   left: 0;
@@ -881,3 +881,24 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 }
 .bf-anima-number { font-size: 1.8cqw; font-weight: 900; }
 .bf-anima-name { font-size: 0.75cqw; color: #e8f1ff; }
+
+/* 相手側: 自分側を上下左右ひっくり返した配置で、少し小さく奥に置く */
+.battle-opp { position: absolute; left: 0; top: 0; width: 100%; height: 28cqw; font-size: 1.05cqw; transform: scale(0.78); transform-origin: 50% 0; }
+.battle-opp > * { position: absolute; box-sizing: border-box; }
+.bf-opp-board { transform-origin: 50% 100%; }
+.battle-opp .bf-life { left: 81.5%; top: 48%; width: 14%; height: 34%; }
+.battle-opp .bf-mana { left: 75%; top: 2%; width: 21%; height: 42%; }
+.battle-opp .bf-grave { left: 2.8%; top: 59%; width: 10.4%; height: 40%; cursor: default; }
+.battle-opp .bf-grave:hover { filter: none; }
+.battle-opp .bf-deck { left: 2.8%; top: 1%; width: 10.4%; height: 56%; cursor: default; }
+.battle-opp .bf-anima { left: 14.4%; top: 2%; width: 9.2%; height: 36%; }
+.battle-opp .bf-standby { top: 20%; }
+.battle-opp .bf-attack { top: 54%; }
+.battle-opp .bf-hand { left: 23.4%; top: 0; width: 53%; height: 20%; }
+.battle-opp .bf-hand-card { top: calc(-5.5cqw - var(--offset) * var(--offset) * 0.15cqw); transform: rotate(calc(var(--offset) * -3deg)); transform-origin: 50% -20%; cursor: default; }
+.battle-opp .bf-hand-card:hover { transform: rotate(calc(var(--offset) * -3deg)); }
+.bf-hand-card.back {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(200, 220, 255, 0.55) 0 8%, transparent 9%),
+    linear-gradient(160deg, #26468a, #0f2150);
+}

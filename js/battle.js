@@ -34,7 +34,7 @@
       el.innerHTML = '<span class="bf-hand-number"></span><span class="bf-hand-name"></span>';
       el.querySelector('.bf-hand-number').textContent = card.number;
       el.querySelector('.bf-hand-name').textContent = card.name;
-      el.addEventListener('click', () => openCardZoom(card));
+      el.addEventListener('click', () => openCardZoom(card, { reveal: true }));
       hand.appendChild(el);
     });
   }
@@ -72,8 +72,8 @@
   }
 
   // ライフ: 裏向きのカードを少しずつずらして並べる
-  function renderLife(count) {
-    const box = document.getElementById('bfLife');
+  function renderLife(count, boxId, countId) {
+    const box = document.getElementById(boxId);
     box.textContent = '';
     for (let i = 0; i < count; i++) {
       const card = document.createElement('div');
@@ -81,18 +81,18 @@
       card.style.setProperty('--i', i);
       box.appendChild(card);
     }
-    document.getElementById('bfLifeCount').textContent = count;
+    if (countId) document.getElementById(countId).textContent = count;
   }
 
   // マナゾーン: 表向きで重ねて置く。使用済み(横向き)/未使用(縦向き)はクリックで切り替え(テスト用)
   let manaCards = [];
   const MANA_PER_ROW = 6;
-  function renderMana() {
-    const zone = document.getElementById('bfMana');
+  // マナゾーンを描く。toggle=true: クリックで使用済み/未使用を切り替え(自分側のテスト用)、false: クリックで拡大
+  function renderManaZone(zone, list, toggle) {
     zone.textContent = '';
     const row = document.createElement('div');
     row.className = 'bf-mana-row';
-    manaCards.forEach((mana, i) => {
+    list.forEach((mana, i) => {
       const el = document.createElement('button');
       el.type = 'button';
       el.className = 'bf-mana-card' + (mana.tapped ? ' tapped' : '');
@@ -101,10 +101,15 @@
       el.style.top = (0.3 + Math.floor(i / MANA_PER_ROW) * 5.6) + 'cqw';
       el.textContent = mana.card.number;
       el.title = mana.card.name + (mana.tapped ? '(使用済み)' : '(未使用)');
-      el.addEventListener('click', () => { mana.tapped = !mana.tapped; renderMana(); });
+      el.addEventListener('click', toggle
+        ? () => { mana.tapped = !mana.tapped; renderMana(); }
+        : () => openCardZoom(mana.card, { reveal: true, noFlip: true }));
       row.appendChild(el);
     });
     zone.appendChild(row);
+  }
+  function renderMana() {
+    renderManaZone(document.getElementById('bfMana'), manaCards, true);
   }
 
   // 墓地一覧
@@ -131,7 +136,7 @@
       name.className = 'zukan-name';
       name.textContent = card.name;
       item.append(face, name);
-      item.addEventListener('click', () => openCardZoom(card));
+      item.addEventListener('click', () => openCardZoom(card, { reveal: true }));
       list.appendChild(item);
     });
     document.getElementById('graveModal').classList.remove('hidden');
@@ -158,18 +163,77 @@
     name.textContent = card.name;
     zone.append(number, name);
     zone.title = card.name;
-    zone.onclick = () => openCardZoom(card);
+    zone.onclick = () => openCardZoom(card, { reveal: true, noFlip: true }); // アニマは解放まで裏を見せない
+  }
+
+  // ===== 相手側(テスト用の見た目) =====
+  // 見えるのは、ライフ・マナ・手札の「枚数の見た目」と、場に出ているカード。
+  // 山札と墓地の枚数は見えないように、山の厚みは枚数に関係なく同じにする。
+  const OPP_LIFE = 8;
+  const OPP_HAND = 6;
+  const OPP_PILE_LOOK = 20;
+
+  function makeFieldCard(card) {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'bf-slot filled';
+    el.innerHTML = '<span class="bf-anima-number"></span><span class="bf-anima-name"></span>';
+    el.querySelector('.bf-anima-number').textContent = card.number;
+    el.querySelector('.bf-anima-name').textContent = card.name;
+    el.addEventListener('click', () => openCardZoom(card, { reveal: true, noFlip: true }));
+    return el;
+  }
+
+  function renderOpponent() {
+    const sorted = CARDS.slice().sort((a, b) => a.number - b.number);
+    const normals = sorted.filter(c => getCardType(c) === 'normal');
+    const animas = sorted.filter(c => getCardType(c) === 'anima');
+
+    renderLife(OPP_LIFE, 'oppLife', null);
+    renderManaZone(document.getElementById('oppMana'),
+      sorted.slice(3, 8).map((card, i) => ({ card, tapped: i < 3 })), false);
+    renderPile(document.getElementById('oppDeckPile'), OPP_PILE_LOOK);
+    renderPile(document.getElementById('oppGravePile'), OPP_PILE_LOOK);
+
+    makeSlots(document.getElementById('oppAttack'), ATTACK_SLOTS);
+    makeSlots(document.getElementById('oppStandby'), STANDBY_SLOTS);
+    const place = (boxId, cards) => {
+      const slots = document.getElementById(boxId).children;
+      cards.forEach((card, i) => slots[i].replaceWith(makeFieldCard(card)));
+    };
+    place('oppAttack', normals.slice(0, 2));
+    place('oppStandby', normals.slice(2, 5));
+
+    const anima = document.getElementById('oppAnima');
+    anima.textContent = '';
+    const oppAnima = animas[animas.length > 1 ? 1 : 0];
+    if (oppAnima) {
+      const filled = makeFieldCard(oppAnima);
+      anima.replaceWith(filled);
+      filled.id = 'oppAnima';
+    }
+
+    const hand = document.getElementById('oppHand');
+    hand.textContent = '';
+    const mid = (OPP_HAND - 1) / 2;
+    for (let i = 0; i < OPP_HAND; i++) {
+      const back = document.createElement('div');
+      back.className = 'bf-hand-card back';
+      back.style.setProperty('--offset', i - mid);
+      hand.appendChild(back);
+    }
   }
 
   function openBattle() {
     makeSlots(document.getElementById('bfAttack'), ATTACK_SLOTS);
     makeSlots(document.getElementById('bfStandby'), STANDBY_SLOTS);
     renderHand();
-    renderLife(LIFE_COUNT);
+    renderLife(LIFE_COUNT, 'bfLife', 'bfLifeCount');
     manaCards = CARDS.slice().sort((a, b) => a.number - b.number).slice(0, MANA_COUNT)
       .map((card, i) => ({ card, tapped: i < MANA_USED }));
     renderMana();
     renderAnima();
+    renderOpponent();
     closeGrave();
     renderPile(document.getElementById('bfDeckPile'), DECK_COUNT);
     document.getElementById('bfDeck').textContent = '残り' + DECK_COUNT + '枚';
@@ -189,9 +253,14 @@
   document.getElementById('graveModal').addEventListener('click', (event) => {
     if (event.target.id === 'graveModal') closeGrave();
   });
+  // Escキー: 拡大表示が開いていれば拡大だけ閉じ(lobby.js側の処理)、墓地一覧が開いていれば一覧を閉じ、
+  // どちらもなければバトル画面を閉じる。lobby.jsの処理より先に、拡大表示の状態を覚えておく
+  let zoomWasOpen = false;
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || screen.classList.contains('hidden')) return;
-    if (!document.getElementById('cardZoom').classList.contains('hidden')) return;
+    zoomWasOpen = !document.getElementById('cardZoom').classList.contains('hidden');
+  }, true);
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || screen.classList.contains('hidden') || zoomWasOpen) return;
     if (!document.getElementById('graveModal').classList.contains('hidden')) closeGrave();
     else closeBattle();
   });
