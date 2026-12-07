@@ -277,14 +277,48 @@ function openZukan() {
   $('zukanScreen').classList.remove('hidden');
 }
 
+let zoomedCard = null;
+
+// 拡大したカードの表示を、表・裏に合わせて更新する
+//   アニマ(持っているもの)だけ、押すと表と裏が回転して切り替わる
+//   持っていないカードは、種類が分からないよう、どれも回転しない
+function updateCardZoomView(flipped) {
+  const zoomCard = $('zoomCard');
+  zoomCard.classList.toggle('flipped', flipped);
+  const face = flipped ? zoomedCard.back : zoomedCard;
+  $('zoomName').textContent = isCardOwned(zoomedCard) ? face.name : UNKNOWN_NAME;
+  if (zoomCard.classList.contains('flippable')) {
+    $('zoomHint').textContent = (flipped ? '裏(オリジン)' : '表(ユニット)') + '　押すと裏返ります';
+  }
+}
+
 function openCardZoom(card) {
   const owned = isCardOwned(card);
+  const flippable = owned && !!card.back;
   const zoomCard = $('zoomCard');
-  zoomCard.className = 'zoom-card ' + (owned ? 'owned' : 'unowned');
-  zoomCard.textContent = owned ? card.number : '';
-  $('zoomName').textContent = getDisplayName(card);
+  zoomedCard = card;
+  zoomCard.className = 'zoom-card ' + (owned ? 'owned' : 'unowned') + (flippable ? ' flippable' : '');
+  zoomCard.setAttribute('role', flippable ? 'button' : 'img');
+  zoomCard.tabIndex = flippable ? 0 : -1;
+  $('zoomFront').textContent = owned ? card.number : '';
+  $('zoomBack').textContent = flippable ? 'オリジン' : '';
+  $('zoomHint').textContent = '';
+  updateCardZoomView(false);
   $('cardZoom').classList.remove('hidden');
 }
+
+// アニマの拡大表示を押したら、表と裏を切り替える
+function flipZoomedCard() {
+  if (!$('zoomCard').classList.contains('flippable')) return;
+  updateCardZoomView(!$('zoomCard').classList.contains('flipped'));
+}
+$('zoomCard').addEventListener('click', flipZoomedCard);
+$('zoomCard').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    flipZoomedCard();
+  }
+});
 
 function closeCardZoom() {
   $('cardZoom').classList.add('hidden');

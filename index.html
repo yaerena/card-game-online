@@ -94,7 +94,13 @@
 
  <section id="cardZoom" class="card-zoom hidden" aria-modal="true" role="dialog" aria-label="カードの拡大表示">
   <div class="zoom-wrap">
-   <div class="zoom-card" id="zoomCard"></div>
+   <div class="zoom-card" id="zoomCard">
+    <div class="zoom-card-inner">
+     <div class="zoom-face zoom-front" id="zoomFront"></div>
+     <div class="zoom-face zoom-back" id="zoomBack"></div>
+    </div>
+   </div>
+   <div class="zoom-hint" id="zoomHint"></div>
    <div class="zoom-name" id="zoomName"></div>
   </div>
  </section>

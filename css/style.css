@@ -385,9 +385,24 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .card-zoom.hidden { display: none; }
 .zoom-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .zoom-card {
-  box-sizing: border-box;
+  position: relative;
   height: min(78vh, 126vw);
   aspect-ratio: 5 / 7;
+  perspective: 1400px;
+  cursor: default;
+}
+.zoom-card.flippable { cursor: pointer; }
+.zoom-card-inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.6s ease;
+}
+.zoom-card.flipped .zoom-card-inner { transform: rotateY(180deg); }
+.zoom-face {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -396,10 +411,14 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   box-shadow: 0 10px 40px #000a;
   font-size: 2rem;
   font-weight: 850;
-  cursor: default;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
-.zoom-card.unowned { background: linear-gradient(160deg, #1a1a22, #050508); border-color: #6b6b78; }
-.zoom-card.owned { background: linear-gradient(160deg, #2a4d8f, #0f1f45); color: #f4d99a; }
+.zoom-back { transform: rotateY(180deg); }
+.zoom-card.unowned .zoom-face { background: linear-gradient(160deg, #1a1a22, #050508); border-color: #6b6b78; }
+.zoom-card.owned .zoom-front { background: linear-gradient(160deg, #2a4d8f, #0f1f45); color: #f4d99a; }
+.zoom-card.owned .zoom-back { background: linear-gradient(160deg, #7a2f2f, #2a0f1a); color: #f4d99a; }
+.zoom-hint { min-height: 1.2em; color: #a9c1e1; font-size: 0.9rem; cursor: default; }
 .zoom-name { color: #fff; font-size: 1.4rem; font-weight: 850; cursor: default; }
 
 /* ===== ショップ画面 ===== */

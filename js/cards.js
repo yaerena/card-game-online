@@ -17,6 +17,7 @@ const TAG_GROUPS = [
 //   number : 図鑑などに表示する順番(小さい順)。いつでも付け替えてよい。
 //   name   : カードの名前
 //   tags   : 付いているタグの id の一覧(TAG_GROUPS のタグ。複数付けてよい)
+//   back   : アニマだけが持つ。裏(オリジン)の面の情報(name など)
 // 仮のカードです。本物のカードを追加するときは、この一覧を書き換えます。
 const TYPE_IDS = TAG_GROUPS.find(g => g.id === 'type').tags.map(t => t.id);
 const COLOR_IDS = TAG_GROUPS.find(g => g.id === 'color').tags.map(t => t.id);
@@ -36,6 +37,12 @@ for (let n = 1; n <= 10; n++) {
     ]
   });
 }
+// アニマは表と裏(オリジン)の2つの面を持つ。裏の面の情報は back に持たせる(仮)
+CARDS.forEach(card => {
+  if (card.tags.includes('type_anima')) {
+    card.back = { name: card.name + '(オリジン)' };
+  }
+});
 
 // 持っているカードの id の一覧(まだ誰も持っていないので空)
 // 今後、Firebaseに保存した所持カードを読み込んでここに入れる予定
