@@ -688,8 +688,8 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
     linear-gradient(180deg, #5d84c4 0%, #3b5fa3 45%, #1d3a75 100%);
 }
 .battle-enemy-note { position: absolute; top: 4cqw; left: 0; right: 0; text-align: center; font-size: 2cqw; color: rgba(255, 255, 255, 0.5); }
-/* 自分側: 画面の下半分。中の位置は、この枠の幅・高さに対する%で決めている(高さ=35cqw) */
-.battle-own { position: absolute; left: 0; bottom: 0; width: 100%; height: 35cqw; font-size: 1.05cqw; }
+/* 自分側: 画面の下半分。中の位置は、この枠の幅・高さに対する%で決めている(高さ=28cqw: 画面の半分以下) */
+.battle-own { position: absolute; left: 0; bottom: 0; width: 100%; height: 28cqw; font-size: 1.05cqw; }
 .battle-own > * { position: absolute; box-sizing: border-box; }
 .bf-panel {
   border: 0.2cqw solid #c9b27a;
@@ -705,10 +705,11 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-label { font-size: 1.05cqw; font-weight: 800; letter-spacing: 0.05em; }
 .bf-number.small { font-size: 1.6cqw; font-weight: 900; }
 /* 右: 墓地(上)とデッキ(下)。カードの山 */
-.bf-grave { left: 88.5%; top: 2%; width: 10.4%; height: 38%; padding-top: 0.6cqw; }
-.bf-deck { left: 88.5%; top: 43%; width: 10.4%; height: 53%; }
-.bf-anima { left: 78.4%; top: 58%; width: 9.2%; height: 35%; }
-.bf-life { left: 1.3%; top: 30%; width: 14%; height: 34%; }
+.bf-grave { left: 88.5%; top: 1%; width: 10.4%; height: 40%; padding-top: 0.6cqw; }
+.bf-deck { left: 88.5%; top: 43%; width: 10.4%; height: 56%; }
+.bf-anima { left: 78.4%; top: 62%; width: 9.2%; height: 36%; }
+.bf-anima .bf-slot { width: 5.2cqw; }
+.bf-life { left: 1.3%; top: 42%; width: 14%; height: 36%; }
 .bf-pile { position: relative; flex-shrink: 0; width: 5.6cqw; height: 7.84cqw; margin-top: 3.6cqw; }
 .bf-pile-card, .bf-life-card {
   position: absolute;
@@ -743,8 +744,8 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-standby-label { left: 50%; top: 31.5%; }
 .bf-hand-label { left: 50%; top: 63.5%; z-index: 3; }
 /* ライン: カードを縦にしたときの形(5:7) */
-.bf-attack { left: 50%; top: 3%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, 6.6cqw); gap: 1.2cqw; }
-.bf-standby { left: 50%; top: 33%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(5, 6.6cqw); gap: 1.2cqw; }
+.bf-attack { left: 50%; top: 2%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, 6.6cqw); gap: 1.2cqw; }
+.bf-standby { left: 50%; top: 38%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(5, 6.6cqw); gap: 1.2cqw; }
 .bf-slot {
   display: flex;
   align-items: center;
@@ -757,12 +758,12 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   box-shadow: 0 0 0.8cqw rgba(140, 190, 255, 0.5), inset 0 0 0.8cqw rgba(190, 215, 255, 0.35);
 }
 .bf-compass { width: 2cqw; height: 2cqw; border: 0.12cqw solid rgba(220, 235, 255, 0.5); border-radius: 50%; }
-.bf-hand { left: 23.4%; top: 67%; width: 53%; height: 33%; z-index: 2; }
+.bf-hand { left: 23.4%; top: 72%; width: 53%; height: 28%; z-index: 2; }
 .bf-hand-card {
   position: absolute;
-  left: calc(50% + var(--offset) * 6.6cqw - 4.4cqw);
+  left: calc(50% + var(--offset) * 5.4cqw - 3.6cqw);
   top: calc(var(--offset) * var(--offset) * 0.15cqw);
-  width: 8.8cqw;
+  width: 7.2cqw;
   aspect-ratio: 5 / 7;
   padding: 0;
   border: 0.2cqw solid #c9b27a;
@@ -776,7 +777,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   transition: transform 0.15s, top 0.15s;
 }
 .bf-hand-card:hover { transform: rotate(0deg) translateY(-2.5cqw) scale(1.08); z-index: 5; }
-.bf-hand-number { display: block; font-size: 2.2cqw; font-weight: 900; margin-top: 2.4cqw; }
-.bf-hand-name { display: block; font-size: 0.9cqw; color: #e8f1ff; }
+.bf-hand-number { display: block; font-size: 1.8cqw; font-weight: 900; margin-top: 1.4cqw; }
+.bf-hand-name { display: block; font-size: 0.75cqw; color: #e8f1ff; }
 .battle-exit { position: absolute; right: 16px; top: 16px; width: auto; padding: 8px 18px; z-index: 5; }
 .bf-grave .bf-pile { margin-top: 0.8cqw; }
