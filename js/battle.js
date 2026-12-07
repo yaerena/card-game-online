@@ -6,7 +6,7 @@
   const STANDBY_SLOTS = 5;
   const LIFE_COUNT = 10;
   const DECK_COUNT = 40;
-  const MANA_COUNT = 6; // マナゾーンの見た目を確認するための仮の枚数
+  const MANA_COUNT = 9; // マナゾーンの見た目を確認するための仮の枚数
   const MANA_USED = 2; // そのうち使用済み(横向き)の枚数
   const GRAVE_COUNT = 3; // 山の見た目を確認するための仮の枚数
   const HAND_SIZE = 7;
@@ -39,24 +39,36 @@
     });
   }
 
-  // カードを裏向きに積んだ山。一番上のカードと、その下に見える側面(1枚ぶんが1本の線)で厚みを出す
+  // カードを裏向きに積んだ山。本物の立体(直方体)として作り、枚数ぶんの厚みを持たせる
+  const PILE_W = 5.6;      // カードの幅(cqw)
+  const PILE_H = 7.84;     // カードの高さ(cqw)
+  const PILE_STEP = 0.16;  // 1枚ぶんの厚み(cqw)
+  const PILE_TILT = 42;    // 手前に傾ける角度
   function renderPile(container, count) {
     container.textContent = '';
-    const thickness = count * 0.1;
-    container.style.setProperty('--th', thickness + 'cqw');
-    container.style.marginBottom = thickness + 'cqw';
+    const thickness = count * PILE_STEP;
+    const rad = PILE_TILT * Math.PI / 180;
+    const total = PILE_H * Math.cos(rad) + thickness * Math.sin(rad);
+    container.style.height = total + 'cqw';
+    container.style.setProperty('--w', PILE_W + 'cqw');
+    container.style.setProperty('--h', PILE_H + 'cqw');
+    container.style.setProperty('--t', thickness + 'cqw');
+    container.style.setProperty('--step', PILE_STEP + 'cqw');
     if (count <= 0) {
       const empty = document.createElement('div');
       empty.className = 'bf-pile-empty';
       container.appendChild(empty);
       return;
     }
-    const side = document.createElement('div');
-    side.className = 'bf-pile-side';
-    side.style.height = (thickness + 0.4) + 'cqw';
-    const top = document.createElement('div');
-    top.className = 'bf-pile-card';
-    container.append(side, top);
+    const box = document.createElement('div');
+    box.className = 'bf-box';
+    box.style.transform = 'rotateX(' + PILE_TILT + 'deg) rotateY(-16deg)';
+    ['top', 'front', 'back', 'left', 'right'].forEach(name => {
+      const face = document.createElement('div');
+      face.className = 'bf-face bf-face-' + name;
+      box.appendChild(face);
+    });
+    container.appendChild(box);
   }
 
   // ライフ: 裏向きのカードを少しずつずらして並べる
@@ -74,17 +86,19 @@
 
   // マナゾーン: 表向きで重ねて置く。使用済み(横向き)/未使用(縦向き)はクリックで切り替え(テスト用)
   let manaCards = [];
+  const MANA_PER_ROW = 6;
   function renderMana() {
     const zone = document.getElementById('bfMana');
     zone.textContent = '';
     const row = document.createElement('div');
     row.className = 'bf-mana-row';
-    const step = manaCards.length > 1 ? Math.min(3, 15 / (manaCards.length - 1)) : 0;
     manaCards.forEach((mana, i) => {
       const el = document.createElement('button');
       el.type = 'button';
       el.className = 'bf-mana-card' + (mana.tapped ? ' tapped' : '');
-      el.style.left = 'calc(' + (1.2 + i * step) + 'cqw + 0.6cqw)';
+      // 横が詰まったら、2列目(手前側)に並べる
+      el.style.left = (1.6 + (i % MANA_PER_ROW) * 2.6) + 'cqw';
+      el.style.top = (0.3 + Math.floor(i / MANA_PER_ROW) * 5.6) + 'cqw';
       el.textContent = mana.card.number;
       el.title = mana.card.name + (mana.tapped ? '(使用済み)' : '(未使用)');
       el.addEventListener('click', () => { mana.tapped = !mana.tapped; renderMana(); });
