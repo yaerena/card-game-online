@@ -62,7 +62,7 @@
     }
     const box = document.createElement('div');
     box.className = 'bf-box';
-    box.style.transform = 'rotateX(' + PILE_TILT + 'deg) rotateY(-16deg)';
+    box.style.transform = 'rotateX(' + PILE_TILT + 'deg)';
     ['top', 'front', 'back', 'left', 'right'].forEach(name => {
       const face = document.createElement('div');
       face.className = 'bf-face bf-face-' + name;
@@ -140,6 +140,27 @@
     document.getElementById('graveModal').classList.add('hidden');
   }
 
+  // アニマゾーン: アニマのカードを1枚置く(テスト用に、図鑑にあるアニマのカードを使う)
+  function renderAnima() {
+    const zone = document.getElementById('bfAnima');
+    zone.textContent = '';
+    const card = CARDS.find(c => getCardType(c) === 'anima');
+    zone.classList.toggle('filled', !!card);
+    if (!card) {
+      zone.innerHTML = '<span class="bf-compass"></span>';
+      return;
+    }
+    const number = document.createElement('span');
+    number.className = 'bf-anima-number';
+    number.textContent = card.number;
+    const name = document.createElement('span');
+    name.className = 'bf-anima-name';
+    name.textContent = card.name;
+    zone.append(number, name);
+    zone.title = card.name;
+    zone.onclick = () => openCardZoom(card);
+  }
+
   function openBattle() {
     makeSlots(document.getElementById('bfAttack'), ATTACK_SLOTS);
     makeSlots(document.getElementById('bfStandby'), STANDBY_SLOTS);
@@ -148,6 +169,7 @@
     manaCards = CARDS.slice().sort((a, b) => a.number - b.number).slice(0, MANA_COUNT)
       .map((card, i) => ({ card, tapped: i < MANA_USED }));
     renderMana();
+    renderAnima();
     closeGrave();
     renderPile(document.getElementById('bfDeckPile'), DECK_COUNT);
     document.getElementById('bfDeck').textContent = '残り' + DECK_COUNT + '枚';

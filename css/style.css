@@ -869,3 +869,15 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-face-left { transform: translateX(calc(var(--w) / -2)) rotateY(-90deg); filter: brightness(0.6); }
 .bf-mana-row { height: 11.4cqw; }
 .bf-mana-card { width: 3.8cqw; height: 5.3cqw; font-size: 1.3cqw; }
+
+/* アニマゾーンに置かれたアニマのカード */
+.bf-slot.filled {
+  flex-direction: column;
+  gap: 0.3cqw;
+  border-color: #c9b27a;
+  background: linear-gradient(160deg, #2c4f96, #0f2150);
+  color: #f4d99a;
+  cursor: pointer;
+}
+.bf-anima-number { font-size: 1.8cqw; font-weight: 900; }
+.bf-anima-name { font-size: 0.75cqw; color: #e8f1ff; }
