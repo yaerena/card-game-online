@@ -5,9 +5,9 @@
 // ここは仮のタグです。本物のタグに書き換えてください。
 const TAG_GROUPS = [
   { id: 'type',   label: '種類',   tags: [{ id: 'type_1',   label: '種類1' },   { id: 'type_2',   label: '種類2' },   { id: 'type_3',   label: '種類3' }] },
-  { id: 'color',  label: '色',     tags: [{ id: 'color_1',  label: '色1' },     { id: 'color_2',  label: '色2' },     { id: 'color_3',  label: '色3' }] },
+  { id: 'color',  label: '色',     tags: [{ id: 'color_none', label: '無色' }, { id: 'color_white', label: '白' }, { id: 'color_black', label: '黒' }, { id: 'color_red', label: '赤' }, { id: 'color_blue', label: '青' }, { id: 'color_yellow', label: '黄' }, { id: 'color_green', label: '緑' }] },
   { id: 'race',   label: '種族',   tags: [{ id: 'race_1',   label: '種族1' },   { id: 'race_2',   label: '種族2' },   { id: 'race_3',   label: '種族3' }] },
-  { id: 'cost',   label: 'コスト', tags: [{ id: 'cost_1',   label: 'コスト1' }, { id: 'cost_2',   label: 'コスト2' }, { id: 'cost_3',   label: 'コスト3' }] },
+  { id: 'cost',   label: 'コスト', tags: [{ id: 'cost_1', label: '1' }, { id: 'cost_2', label: '2' }, { id: 'cost_3', label: '3' }, { id: 'cost_4', label: '4' }, { id: 'cost_5', label: '5' }, { id: 'cost_6plus', label: '6以上' }] },
   { id: 'effect', label: '効果',   tags: [{ id: 'effect_1', label: '効果1' },   { id: 'effect_2', label: '効果2' },   { id: 'effect_3', label: '効果3' }] }
 ];
 
@@ -18,6 +18,8 @@ const TAG_GROUPS = [
 //   name   : カードの名前
 //   tags   : 付いているタグの id の一覧(TAG_GROUPS のタグ。複数付けてよい)
 // 仮のカードです。本物のカードを追加するときは、この一覧を書き換えます。
+const COLOR_IDS = TAG_GROUPS.find(g => g.id === 'color').tags.map(t => t.id);
+const COST_IDS = TAG_GROUPS.find(g => g.id === 'cost').tags.map(t => t.id);
 const CARDS = [];
 for (let n = 1; n <= 10; n++) {
   CARDS.push({
@@ -26,9 +28,9 @@ for (let n = 1; n <= 10; n++) {
     name: 'カード' + String(n).padStart(3, '0'),
     tags: [
       'type_' + ((n % 3) + 1),
-      'color_' + (((n + 1) % 3) + 1),
+      COLOR_IDS[n % COLOR_IDS.length],
       'race_' + (((n + 2) % 3) + 1),
-      'cost_' + ((n % 3) + 1),
+      COST_IDS[n % COST_IDS.length],
       'effect_' + (((n * 2) % 3) + 1)
     ]
   });
