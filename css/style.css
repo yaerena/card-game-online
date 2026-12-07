@@ -781,3 +781,15 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-hand-name { display: block; font-size: 0.75cqw; color: #e8f1ff; }
 .battle-exit { position: absolute; right: 16px; top: 16px; width: auto; padding: 8px 18px; z-index: 5; }
 .bf-grave .bf-pile { margin-top: 0.8cqw; }
+
+/* 盤面(手札以外)を、斜め横から見たように傾ける */
+.bf-board {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 60%;
+  transform: translateY(1.2cqw) perspective(120cqw) rotateX(24deg) rotateY(-7deg);
+  transform-style: preserve-3d;
+}
+.bf-board > * { position: absolute; box-sizing: border-box; }
