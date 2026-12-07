@@ -743,13 +743,13 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-standby-label { left: 50%; top: 31.5%; }
 .bf-hand-label { left: 50%; top: 63.5%; z-index: 3; }
 /* ライン: カードを縦にしたときの形(5:7) */
-.bf-attack { left: 50%; top: 7.5%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, 5.2cqw); gap: 1cqw; }
-.bf-standby { left: 50%; top: 38%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(5, 5.2cqw); gap: 1cqw; }
+.bf-attack { left: 50%; top: 3%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, 6.6cqw); gap: 1.2cqw; }
+.bf-standby { left: 50%; top: 33%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(5, 6.6cqw); gap: 1.2cqw; }
 .bf-slot {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 5.2cqw;
+  width: 6.6cqw;
   aspect-ratio: 5 / 7;
   border: 0.2cqw solid rgba(190, 215, 255, 0.85);
   border-radius: 0.6cqw;
