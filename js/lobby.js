@@ -407,15 +407,12 @@ const tagFilters = { zukan: new Set(), deck: new Set(), exchange: new Set() };
 let tagFilterTarget = null; // しぼりこみ画面を開いた元の画面
 
 // 選んだタグに合うカードか
-//   同じグループの中はどれか1つでも持っていればOK(OR)、グループ同士はすべて満たす(AND)
+//   選んだタグをすべて持っているカードだけを出す(AND。同じグループの中でも同じ)
 //   タグを選んでいるときは、持っていないカード(名前が？？？)は出さない(タグの内容が分からないように)
 function cardMatchesTags(card, selected) {
   if (selected.size === 0) return true;
   if (!isCardOwned(card)) return false;
-  return TAG_GROUPS.every(group => {
-    const chosen = group.tags.filter(tag => selected.has(tag.id));
-    return chosen.length === 0 || chosen.some(tag => card.tags.includes(tag.id));
-  });
+  return [...selected].every(tagId => card.tags.includes(tagId));
 }
 
 const tagFilterRenderers = {
