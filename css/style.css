@@ -663,3 +663,120 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .owned-card { cursor: grab; }
 .owned-card:active { cursor: grabbing; }
 .deck-copy-info { font-size: 0.72rem; color: #f4d99a; min-height: 1em; }
+
+/* ===== テストプレイ用バトルフィールド(開発用・あとで消す) ===== */
+#battleScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  background: #050c1c;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.battle-stage {
+  position: relative;
+  width: min(100vw, calc(100vh * 16 / 9));
+  aspect-ratio: 16 / 9;
+  container-type: size;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(160, 200, 255, 0.55), transparent 60%),
+    radial-gradient(ellipse at 85% 55%, rgba(120, 170, 255, 0.35), transparent 40%),
+    linear-gradient(180deg, #5d84c4 0%, #3b5fa3 45%, #1d3a75 100%);
+}
+.battle-enemy-note { position: absolute; top: 4cqw; left: 0; right: 0; text-align: center; font-size: 2cqw; color: rgba(255, 255, 255, 0.5); }
+/* 自分側: 画面の下半分(構図の画像と同じ縦横比) */
+.battle-own { position: absolute; left: 0; bottom: 0; width: 100%; aspect-ratio: 1365 / 402; font-size: 1.05cqw; }
+.battle-own > * { position: absolute; box-sizing: border-box; }
+.bf-panel {
+  border: 0.2cqw solid #c9b27a;
+  border-radius: 0.8cqw;
+  background: linear-gradient(160deg, rgba(20, 42, 92, 0.92), rgba(8, 20, 52, 0.94));
+  box-shadow: 0 0 1cqw rgba(120, 170, 255, 0.45), inset 0 0 0.6cqw rgba(160, 200, 255, 0.3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4cqw;
+}
+.bf-label { font-size: 1.05cqw; font-weight: 800; letter-spacing: 0.05em; }
+.bf-number { font-size: 3.2cqw; font-weight: 900; }
+.bf-number.small { font-size: 1.8cqw; }
+.bf-grave { left: 1.3%; top: 5.5%; width: 10.8%; height: 23.5%; }
+.bf-ether { left: 1.3%; top: 31.6%; width: 12.6%; height: 20.6%; }
+.bf-life { left: 1.3%; top: 54%; width: 13.2%; height: 23.4%; }
+.bf-bp { left: 78.9%; top: 66.7%; width: 8.9%; height: 21.6%; }
+.bf-deck { left: 88.5%; top: 43.5%; width: 10.4%; height: 44.8%; }
+.bf-cardback {
+  width: 55%;
+  aspect-ratio: 5 / 7;
+  border: 0.15cqw solid #c9b27a;
+  border-radius: 0.5cqw;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(200, 220, 255, 0.55) 0 8%, transparent 9%),
+    linear-gradient(160deg, #26468a, #0f2150);
+}
+.bf-cardback.small { width: 34%; }
+.bf-ether-body, .bf-life-body { display: flex; align-items: center; gap: 0.6cqw; }
+.bf-ether-slots { display: grid; grid-template-columns: repeat(3, auto); gap: 0.25cqw; }
+.bf-crystal {
+  display: inline-block;
+  clip-path: polygon(50% 0, 100% 35%, 80% 100%, 20% 100%, 0 35%);
+  background: linear-gradient(160deg, #cfe6ff, #4f8fe8 55%, #1d4aa8);
+}
+.bf-crystal.big { width: 3.2cqw; height: 3.8cqw; }
+.bf-crystal.small { width: 1.5cqw; height: 1.8cqw; background: #2a3a5c; }
+.bf-crystal.small.on { background: linear-gradient(160deg, #cfe6ff, #4f8fe8 55%, #1d4aa8); }
+.bf-line-label {
+  padding: 0.2cqw 1.6cqw;
+  border: 0.15cqw solid #c9b27a;
+  border-radius: 0.5cqw;
+  background: rgba(10, 24, 60, 0.92);
+  font-size: 1.15cqw;
+  font-weight: 800;
+  text-align: center;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.bf-attack-label { left: 50%; top: 0.5%; }
+.bf-standby-label { left: 50%; top: 28.5%; }
+.bf-hand-label { left: 50%; top: 63.5%; z-index: 3; }
+.bf-attack { left: 32.2%; top: 8.7%; width: 35.5%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2%; }
+.bf-standby { left: 22.2%; top: 36%; width: 56%; display: grid; grid-template-columns: repeat(5, 1fr); gap: 1%; }
+.bf-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 158 / 70;
+  border: 0.2cqw solid rgba(190, 215, 255, 0.85);
+  border-radius: 0.6cqw;
+  background: rgba(40, 80, 160, 0.38);
+  box-shadow: 0 0 0.8cqw rgba(140, 190, 255, 0.5), inset 0 0 0.8cqw rgba(190, 215, 255, 0.35);
+}
+.bf-standby .bf-slot { aspect-ratio: 158 / 90; }
+.bf-compass { width: 2.2cqw; height: 2.2cqw; border: 0.12cqw solid rgba(220, 235, 255, 0.5); border-radius: 50%; }
+.bf-hand { left: 23.4%; top: 67%; width: 53%; height: 33%; z-index: 2; }
+.bf-hand-card {
+  position: absolute;
+  left: calc(50% + var(--offset) * 6.6cqw - 4.4cqw);
+  top: calc(var(--offset) * var(--offset) * 0.15cqw);
+  width: 8.8cqw;
+  aspect-ratio: 5 / 7;
+  padding: 0;
+  border: 0.2cqw solid #c9b27a;
+  border-radius: 0.8cqw;
+  background: linear-gradient(160deg, #2a4d8f, #0f1f45);
+  color: #f4d99a;
+  font: inherit;
+  cursor: pointer;
+  transform: rotate(calc(var(--offset) * 3deg));
+  transform-origin: 50% 120%;
+  transition: transform 0.15s, top 0.15s;
+}
+.bf-hand-card:hover { transform: rotate(0deg) translateY(-2.5cqw) scale(1.08); z-index: 5; }
+.bf-hand-number { display: block; font-size: 2.2cqw; font-weight: 900; margin-top: 2.4cqw; }
+.bf-hand-name { display: block; font-size: 0.9cqw; color: #e8f1ff; }
+.battle-exit { position: absolute; right: 16px; top: 16px; width: auto; padding: 8px 18px; z-index: 5; }
+#battleScreen.hidden { display: none; }

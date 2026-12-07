@@ -24,6 +24,7 @@
   <button class="menu-btn primary" id="battleButton">⚔　対戦　›</button>
   <button class="menu-btn secondary" data-placeholder="編成">▤　編成　›</button>
   <button class="menu-btn secondary" data-placeholder="図鑑">▥　図鑑　›</button>
+  <button class="menu-btn secondary" id="testBattleButton">⚑　テストバトル　›</button><!-- 開発用: あとで消す -->
   <div class="small-row">
    <button class="menu-btn mission" data-placeholder="ミッション">▧ ミッション</button>
    <button class="menu-btn shop" data-placeholder="ショップ">🛒 ショップ</button>
@@ -161,6 +162,27 @@
   </div>
  </section>
 
+<!-- 開発用: テストプレイ用バトルフィールド(自分側のみ)。あとで消す -->
+ <section id="battleScreen" class="hidden" aria-label="バトルフィールド(テスト)">
+  <div class="battle-stage" id="battleStage">
+   <div class="battle-enemy-note">相手側(未作成)</div>
+   <div class="battle-own">
+    <div class="bf-panel bf-grave" id="bfGrave"><div class="bf-label">自分の墓地</div><div class="bf-cardback small"></div></div>
+    <div class="bf-panel bf-ether" id="bfEther"><div class="bf-label">自分のエーテル</div><div class="bf-ether-body"><div class="bf-crystal big"></div><div class="bf-ether-slots" id="bfEtherSlots"></div></div></div>
+    <div class="bf-panel bf-life"><div class="bf-label">自分のライフ</div><div class="bf-life-body"><div class="bf-crystal big"></div><div class="bf-number" id="bfLife">10</div></div></div>
+    <div class="bf-line-label bf-attack-label">アタックライン(自分)</div>
+    <div class="bf-attack" id="bfAttack"></div>
+    <div class="bf-line-label bf-standby-label">スタンバイライン(自分)</div>
+    <div class="bf-standby" id="bfStandby"></div>
+    <div class="bf-line-label bf-hand-label">自分の手札</div>
+    <div class="bf-hand" id="bfHand"></div>
+    <div class="bf-panel bf-bp"><div class="bf-label">自分のBP</div><div class="bf-number" id="bfBp">0</div></div>
+    <div class="bf-panel bf-deck"><div class="bf-label">自分のデッキ</div><div class="bf-cardback"></div><div class="bf-number small" id="bfDeck">40</div></div>
+   </div>
+  </div>
+  <button type="button" class="menu-btn back battle-exit" id="exitBattle">‹　ロビーへ戻る</button>
+ </section>
+
  <nav class="right-panel hidden" id="battleMenu" aria-label="対戦メニュー">
   <h2 class="menu-title">対戦メニュー</h2>
   <button class="menu-btn primary" data-placeholder="ルームマッチ">⚔　ルームマッチ　›</button>
@@ -292,6 +314,7 @@
  <script type="module" src="./js/firebase.js"></script>
 <script src="./js/cards.js"></script>
 <script src="./js/lobby.js"></script>
+<script src="./js/battle.js"></script>
 </body>
 </html>
 
