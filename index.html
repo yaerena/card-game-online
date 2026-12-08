@@ -165,6 +165,7 @@
 <!-- 開発用: テストプレイ用バトルフィールド(自分側のみ)。あとで消す -->
  <section id="battleScreen" class="hidden" aria-label="バトルフィールド(テスト)">
   <div class="battle-stage" id="battleStage">
+   <div class="bf-overlay hidden" id="bfOverlay"></div><!-- 開始演出(山札の準備・引き直しの確認・コイントス・先攻後攻)用 -->
    <div class="battle-opp">
     <div class="bf-board bf-opp-board">
      <div class="bf-panel bf-life"><div class="bf-life-stack" id="oppLife"></div></div>
@@ -199,6 +200,7 @@
   <div class="battle-dev"><!-- 開発用: 演出を試すボタン。あとで消す -->
    <button type="button" class="menu-btn back" id="devShuffle">山札をシャッフル</button>
    <button type="button" class="menu-btn back" id="devDraw">1枚ドロー</button>
+   <button type="button" class="menu-btn back" id="devStart">ゲーム開始の流れ</button>
   </div>
   <button type="button" class="menu-btn back battle-exit" id="exitBattle">‹　ロビーへ戻る</button>
  </section>

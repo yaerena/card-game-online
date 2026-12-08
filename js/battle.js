@@ -144,6 +144,7 @@
 
   // マナゾーン: 表向きで重ねて置く。使用済み(横向き)/未使用(縦向き)はクリックで切り替え(テスト用)
   let manaCards = [];
+  let gameActive = false; // 「ゲーム開始の流れ」を動かしている間は true(墓地などの仮データを出さない)
   const MANA_PER_ROW = 6;
   // マナゾーンを描く。toggle=true: クリックで使用済み/未使用を切り替え(自分側のテスト用)、false: クリックで拡大
   function renderManaZone(zone, list, toggle) {
@@ -171,7 +172,7 @@
   }
 
   // 墓地一覧
-  const graveCards = () => CARDS.slice().sort((a, b) => a.number - b.number).slice(0, GRAVE_COUNT);
+  const graveCards = () => gameActive ? [] : CARDS.slice().sort((a, b) => a.number - b.number).slice(0, GRAVE_COUNT);
   function openGrave() {
     const cards = graveCards();
     document.getElementById('graveModalTitle').textContent = '墓地(' + cards.length + '枚)';
@@ -203,16 +204,18 @@
     document.getElementById('graveModal').classList.add('hidden');
   }
 
-  // アニマゾーン: アニマのカードを1枚置く(テスト用に、図鑑にあるアニマのカードを使う)
-  function renderAnima() {
-    const zone = document.getElementById('bfAnima');
+  // アニマゾーン: アニマのカードを1枚置く。faceDown=true の間は、ゲーム開始まで裏向きで置いておく
+  const animaOf = (n) => { const l = CARDS.filter(c => getCardType(c) === 'anima'); return l[Math.min(n, l.length - 1)]; };
+  function fillAnimaSlot(zone, card, faceDown) {
     zone.textContent = '';
-    const card = CARDS.find(c => getCardType(c) === 'anima');
+    zone.onclick = null;
     zone.classList.toggle('filled', !!card);
+    zone.classList.toggle('facedown', !!card && faceDown);
     if (!card) {
       zone.innerHTML = '<span class="bf-compass"></span>';
       return;
     }
+    if (faceDown) { zone.title = 'アニマ(裏向き)'; return; }
     const number = document.createElement('span');
     number.className = 'bf-anima-number';
     number.textContent = card.number;
@@ -222,6 +225,9 @@
     zone.append(number, name);
     zone.title = card.name;
     zone.onclick = () => openCardZoom(card, { reveal: true, noFlip: true }); // アニマは解放まで裏を見せない
+  }
+  function renderAnima(faceDown) {
+    fillAnimaSlot(document.getElementById('bfAnima'), animaOf(0), !!faceDown);
   }
 
   // ===== 相手側(テスト用の見た目) =====
@@ -271,10 +277,13 @@
       filled.id = 'oppAnima';
     }
 
+    renderOppHand(OPP_HAND);
+  }
+  function renderOppHand(count) {
     const hand = document.getElementById('oppHand');
     hand.textContent = '';
-    const mid = (OPP_HAND - 1) / 2;
-    for (let i = 0; i < OPP_HAND; i++) {
+    const mid = (count - 1) / 2;
+    for (let i = 0; i < count; i++) {
       const back = document.createElement('div');
       back.className = 'bf-hand-card back';
       back.style.setProperty('--offset', i - mid);
@@ -295,20 +304,19 @@
   function updateDevButtons() {
     document.getElementById('devShuffle').disabled = busy || deckCount < 2;
     document.getElementById('devDraw').disabled = busy || deckCount < 1 || handCards.length >= MAX_HAND;
+    document.getElementById('devStart').disabled = busy;
   }
 
   // シャッフル(ヒンドゥーシャッフル・縦): 山札の下から少しずつ(数枚〜十枚ほど)のかたまりを、横ではなく
   // 手前(画面の下)へ引き抜き、持ち上げて、残りの山の一番上へ重ねる。これを何度もくり返す
-  async function shuffleDeck() {
-    if (busy || deckCount < 2) return;
-    busy = true;
-    updateDevButtons();
-    const box = document.querySelector('#bfDeckPile .bf-box');
+  async function shuffleAnim(pileId, dir) {
+    const box = document.querySelector('#' + pileId + ' .bf-box');
+    if (!box) return;
     const cards = Array.from(box.children);   // 下のカードから順
     const n = cards.length;
     const STEPS = 6;        // かたまりを引き抜いて重ねる回数
     const STEP_MS = 300;    // 1回あたりの時間(短いほど速い)
-    const OUT_Y = 4.6;      // 引き抜くときに、手前(画面の下)へずらす距離(cqw)
+    const OUT_Y = 4.6 * dir;      // 引き抜くときに、手前(画面の下)へずらす距離(cqw)
     const total = STEPS * STEP_MS;
     const zOf = (i) => (i - (n - 1) / 2) * PILE_STEP;
     const tf = (y, z, rot, x) => 'translateX(' + (x || 0) + 'cqw) translateY(' + y + 'cqw) translateZ(' + z + 'cqw) rotateZ(' + (rot || 0) + 'deg)';
@@ -350,18 +358,20 @@
     });
     await Promise.all(anims.map(a => a.finished.catch(() => null)));
     anims.forEach(a => a.cancel());
+  }
+  async function shuffleDeck() {
+    if (busy || deckCount < 2) return;
+    busy = true;
+    updateDevButtons();
+    await shuffleAnim('bfDeckPile', 1);
     busy = false;
     updateDevButtons();
   }
 
   // ドロー: 山札の一番上のカードが、裏向きで持ち上がり、くるっと表に返りながら手札へ飛んでいく
-  async function drawCard() {
-    if (busy || deckCount < 1 || handCards.length >= MAX_HAND) return;
-    busy = true;
+  async function drawCardAnim(card, ms) {
     const pile = document.getElementById('bfDeckPile');
     const startRect = pile.querySelector('.bf-face-top').getBoundingClientRect();
-    const pool = CARDS.filter(c => getCardType(c) === 'normal');
-    const card = pool[Math.floor(Math.random() * pool.length)];
     deckCount--;
     handCards.push(card);
     updateDeck();
@@ -405,15 +415,237 @@
       // 画面の下端まで来たら、止まらずにそのまま、めくりながら手札へ入る
       { transform: P + 'translate(' + sx + 'px,' + slideY + 'px) scale(1) rotate(0deg) rotateX(0deg)', offset: 0.4, easing: 'cubic-bezier(0.3, 0.2, 0.2, 1)' },
       { transform: P + 'translate(0px,0px) scale(1) rotate(' + rot + 'deg) rotateX(-180deg)', offset: 1 }
-    ], { duration: 900, fill: 'forwards' });
+    ], { duration: ms || 900, fill: 'forwards' });
     await anim.finished.catch(() => null);
     fly.remove();
     newEl.style.visibility = '';
+  }
+  async function drawCard() {
+    if (busy || deckCount < 1 || handCards.length >= MAX_HAND) return;
+    busy = true;
+    const pool = CARDS.filter(c => getCardType(c) === 'normal');
+    await drawCardAnim(pool[Math.floor(Math.random() * pool.length)], 900);
+    busy = false;
+    updateDevButtons();
+  }
+
+
+  // ===== ゲーム開始の流れ =====
+  // ①お互い同時に、アニマを抜いた51枚をシャッフルして山札へ → 上から10枚をライフ、1枚をマナへ
+  // ②残りの山札の上から5枚を手札に引く → 「このまま/引き直す(1回だけ)」を選ぶ
+  // ③お互いの準備が終わったらコイントス(先攻/後攻は投げる前に決まっていて、先攻は表・後攻は裏が出る)
+  // ④先攻/後攻の表示 → 対戦開始 → アニマゾーンのアニマを表向きで公開
+  // ※ いまは相手側を、この画面の中で自動で動かしています(通信でつなぐのは、あとで)
+  let runId = 0;
+  const CANCEL = { cancelled: true };
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const overlayEl = () => document.getElementById('bfOverlay');
+  function hideOverlay() { const o = overlayEl(); o.classList.add('hidden'); o.textContent = ''; }
+  function shuffled(list) {
+    const a = list.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  // 仮のデッキ(アニマを抜いた51枚。図鑑のカードを繰り返して並べる)
+  function buildTestDeck() {
+    const pool = CARDS.filter(c => getCardType(c) !== 'anima');
+    const list = [];
+    for (let i = 0; i < 51; i++) list.push(pool[i % pool.length]);
+    return list;
+  }
+  async function showBanner(text, ms, big) {
+    const o = overlayEl();
+    o.textContent = '';
+    const b = document.createElement('div');
+    b.className = 'bf-banner' + (big ? ' big' : '');
+    b.textContent = text;
+    o.appendChild(b);
+    o.classList.remove('hidden');
+    await sleep(ms);
+    hideOverlay();
+  }
+  function showWait(text) {
+    const o = overlayEl();
+    o.textContent = '';
+    const w = document.createElement('div');
+    w.className = 'bf-wait';
+    w.textContent = text;
+    o.appendChild(w);
+    o.classList.remove('hidden');
+  }
+  // 手札を引き直すか聞く。引き直すなら true
+  function askMulligan() {
+    return new Promise(resolve => {
+      const o = overlayEl();
+      o.textContent = '';
+      const box = document.createElement('div');
+      box.className = 'bf-ask';
+      box.innerHTML = '<div class="bf-ask-title">この手札で始めますか?</div>' +
+        '<div class="bf-ask-note">引き直しは1度だけ。手札5枚を山札に戻してシャッフルし、5枚引き直します。</div>' +
+        '<div class="bf-ask-buttons"></div>';
+      const buttons = box.querySelector('.bf-ask-buttons');
+      [['このままにする', false], ['引き直す', true]].forEach(([label, value]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'menu-btn back';
+        btn.textContent = label;
+        btn.addEventListener('click', () => { hideOverlay(); resolve(value); });
+        buttons.appendChild(btn);
+      });
+      o.appendChild(box);
+      o.classList.remove('hidden');
+    });
+  }
+  // コイントス。先攻なら必ず表、後攻なら必ず裏が出る
+  async function tossCoin(heads) {
+    const o = overlayEl();
+    o.textContent = '';
+    const wrap = document.createElement('div');
+    wrap.className = 'bf-coin-wrap';
+    wrap.innerHTML = '<div class="bf-coin"><div class="bf-coin-face">表</div><div class="bf-coin-face tails">裏</div></div>';
+    const label = document.createElement('div');
+    label.className = 'bf-coin-label';
+    label.style.visibility = 'hidden';
+    label.textContent = heads ? '表' : '裏';
+    o.append(wrap, label);
+    o.classList.remove('hidden');
+    const coin = wrap.firstElementChild;
+    const end = 360 * 5 + (heads ? 0 : 180);
+    const anim = coin.animate([
+      { transform: 'translateY(0) rotateY(0deg)', easing: 'ease-out' },
+      { transform: 'translateY(-8cqw) rotateY(' + (end * 0.5) + 'deg)', offset: 0.45, easing: 'ease-in' },
+      { transform: 'translateY(0) rotateY(' + end + 'deg)' }
+    ], { duration: 2000, fill: 'forwards' });
+    await anim.finished.catch(() => null);
+    label.style.visibility = '';
+    await sleep(1100);
+    hideOverlay();
+  }
+  // アニマを、裏向きから表向きへめくって公開する
+  async function revealAnima(zone, card) {
+    const half = { duration: 260, fill: 'forwards' };
+    await zone.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(90deg)' }], { ...half, easing: 'ease-in' }).finished.catch(() => null);
+    fillAnimaSlot(zone, card, false);
+    const back = zone.animate([{ transform: 'rotateY(-90deg)' }, { transform: 'rotateY(0deg)' }], { ...half, easing: 'ease-out' });
+    await back.finished.catch(() => null);
+    back.cancel();
+  }
+
+  async function startGame() {
+    if (busy) return;
+    const run = ++runId;
+    const S = async (p) => { const v = await p; if (run !== runId) throw CANCEL; return v; };
+    busy = true;
+    gameActive = true;
+    hideOverlay();
+    const iAmFirst = Math.random() < 0.5;   // コインを投げる前に、先攻/後攻はもう決まっている
+
+    // 盤面を空にして、お互いのアニマを裏向きで置く
+    handCards = [];
+    field.attack = new Array(ATTACK_SLOTS).fill(null);
+    field.standby = new Array(STANDBY_SLOTS).fill(null);
+    manaCards = [];
+    closeGrave();
+    renderHand(); renderField(); renderMana();
+    renderLife(0, 'bfLife', 'bfLifeCount');
+    renderPile(document.getElementById('bfGravePile'), 0);
+    document.getElementById('bfGrave').textContent = 0;
+    renderAnima(true);
+    renderLife(0, 'oppLife', null);
+    renderManaZone(document.getElementById('oppMana'), [], false);
+    makeSlots(document.getElementById('oppAttack'), ATTACK_SLOTS);
+    makeSlots(document.getElementById('oppStandby'), STANDBY_SLOTS);
+    renderPile(document.getElementById('oppGravePile'), 0);
+    renderPile(document.getElementById('oppDeckPile'), OPP_PILE_LOOK);
+    renderOppHand(0);
+    fillAnimaSlot(document.getElementById('oppAnima'), animaOf(1), true);
+    let ownDeck = buildTestDeck();
+    let oppDeck = buildTestDeck();
+    deckCount = ownDeck.length;
+    updateDeck();
+    updateDevButtons();
+
+    const drawOwn = async (n) => {
+      for (let i = 0; i < n; i++) {
+        await S(drawCardAnim(ownDeck.shift(), 520));
+        await S(sleep(50));
+      }
+    };
+    const setupOwn = async () => {
+      await S(shuffleAnim('bfDeckPile', 1));
+      ownDeck = shuffled(ownDeck);
+      for (let i = 1; i <= LIFE_COUNT; i++) {          // 山札の上からライフへ10枚
+        ownDeck.shift(); deckCount--; updateDeck();
+        renderLife(i, 'bfLife', 'bfLifeCount');
+        await S(sleep(110));
+      }
+      manaCards.push({ card: ownDeck.shift(), tapped: false });   // マナへ1枚
+      deckCount--; updateDeck(); renderMana();
+      await S(sleep(350));
+      await drawOwn(5);                                 // 手札へ5枚
+    };
+    const flowOwn = async () => {
+      await setupOwn();
+      await S(sleep(300));
+      if (await S(askMulligan())) {                     // 引き直すのは1度だけ
+        ownDeck = ownDeck.concat(handCards);
+        deckCount += handCards.length;
+        handCards = [];
+        renderHand(); updateDeck();
+        await S(sleep(250));
+        await S(shuffleAnim('bfDeckPile', 1));
+        ownDeck = shuffled(ownDeck);
+        await drawOwn(5);
+      }
+      showWait('相手の準備を待っています…');
+    };
+
+    let oppHandN = 0;
+    const drawOpp = async (n) => {
+      for (let i = 0; i < n; i++) { oppHandN++; renderOppHand(oppHandN); await S(sleep(570)); }
+    };
+    const flowOpp = async () => {
+      await S(shuffleAnim('oppDeckPile', -1));
+      oppDeck = shuffled(oppDeck);
+      for (let i = 1; i <= LIFE_COUNT; i++) { renderLife(i, 'oppLife', null); await S(sleep(110)); }
+      renderManaZone(document.getElementById('oppMana'), [{ card: oppDeck.shift(), tapped: false }], false);
+      await S(sleep(350));
+      await drawOpp(5);
+      await S(sleep(1800 + Math.random() * 3000));      // 相手が手札を見て考えている間
+      if (Math.random() < 0.3) {                        // 相手も、引き直すことがある
+        oppHandN = 0; renderOppHand(0);
+        await S(sleep(250));
+        await S(shuffleAnim('oppDeckPile', -1));
+        await drawOpp(5);
+      }
+    };
+
+    try {
+      await Promise.all([flowOwn(), flowOpp()]);        // お互いの準備が終わるのを待つ
+      hideOverlay();
+      await S(sleep(400));
+      await S(tossCoin(iAmFirst));
+      await S(showBanner(iAmFirst ? 'あなたは先攻です' : 'あなたは後攻です', 1800));
+      await S(showBanner('対戦開始!', 1300, true));
+      await S(Promise.all([
+        revealAnima(document.getElementById('bfAnima'), animaOf(0)),
+        revealAnima(document.getElementById('oppAnima'), animaOf(1))
+      ]));
+    } catch (e) {
+      if (e !== CANCEL) throw e;
+      return;                                           // 途中で画面を閉じた/やり直した
+    }
     busy = false;
     updateDevButtons();
   }
 
   function openBattle() {
+    runId++;
+    gameActive = false;
+    hideOverlay();
     const normals = CARDS.slice().sort((a, b) => a.number - b.number).filter(c => getCardType(c) === 'normal');
     handCards = normals.slice(0, HAND_SIZE);
     field.attack = new Array(ATTACK_SLOTS).fill(null);
@@ -424,7 +656,7 @@
     manaCards = CARDS.slice().sort((a, b) => a.number - b.number).slice(0, MANA_COUNT)
       .map((card, i) => ({ card, tapped: i < MANA_USED }));
     renderMana();
-    renderAnima();
+    renderAnima(false);
     renderOpponent();
     closeGrave();
     deckCount = DECK_COUNT;
@@ -437,6 +669,11 @@
   }
 
   function closeBattle() {
+    runId++;               // 動いている開始の流れがあれば止める
+    hideOverlay();
+    document.querySelectorAll('#battleStage .bf-fly').forEach(e => e.remove());
+    busy = false;
+    updateDevButtons();
     screen.classList.add('hidden');
   }
 
@@ -444,6 +681,7 @@
   document.getElementById('exitBattle').addEventListener('click', closeBattle);
   document.getElementById('devShuffle').addEventListener('click', shuffleDeck);
   document.getElementById('devDraw').addEventListener('click', drawCard);
+  document.getElementById('devStart').addEventListener('click', startGame);
   document.querySelector('.bf-grave').addEventListener('click', openGrave);
   document.getElementById('closeGrave').addEventListener('click', closeGrave);
   document.getElementById('graveModal').addEventListener('click', (event) => {

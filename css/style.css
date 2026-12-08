@@ -949,3 +949,38 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
     linear-gradient(160deg, #2c4f96, #0f2150);
 }
 .bf-fly-front { transform: rotateX(180deg); background: linear-gradient(160deg, #2a4d8f, #0f1f45); color: #f4d99a; text-align: center; }
+
+/* ===== ゲーム開始の演出(準備・引き直しの確認・コイントス・先攻後攻) ===== */
+.bf-overlay { position: absolute; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqw; pointer-events: none; }
+.bf-overlay.hidden { display: none; }
+.bf-overlay > * { pointer-events: auto; }
+.bf-banner {
+  font-size: 4cqw; font-weight: 900; color: #f4d99a; letter-spacing: 0.08em;
+  text-shadow: 0 0 1.2cqw rgba(244, 217, 154, 0.6), 0 0.2cqw 0.4cqw #000;
+  padding: 1.2cqw 6cqw; background: rgba(8, 18, 45, 0.85);
+  border-top: 1px solid #c9b27a; border-bottom: 1px solid #c9b27a;
+  animation: bf-banner-in 0.35s ease-out;
+}
+.bf-banner.big { font-size: 6.5cqw; letter-spacing: 0.2em; }
+@keyframes bf-banner-in { from { opacity: 0; transform: scale(1.25); } to { opacity: 1; transform: scale(1); } }
+.bf-ask { background: rgba(8, 18, 45, 0.93); border: 1px solid #c9b27a; border-radius: 1cqw; padding: 2cqw 3.2cqw; text-align: center; color: #fff; }
+.bf-ask-title { font-size: 1.9cqw; font-weight: 800; margin-bottom: 0.6cqw; }
+.bf-ask-note { font-size: 1.1cqw; color: #c8d8f5; margin-bottom: 1.4cqw; }
+.bf-ask-buttons { display: flex; gap: 1.5cqw; justify-content: center; }
+.bf-ask .menu-btn { width: auto; padding: 0.7cqw 2.2cqw; font-size: 1.3cqw; margin: 0; }
+.bf-wait { font-size: 1.6cqw; font-weight: 700; color: #f4d99a; background: rgba(8, 18, 45, 0.85); padding: 0.8cqw 2.4cqw; border-radius: 99px; border: 1px solid #c9b27a; }
+.bf-coin-wrap { perspective: 90cqw; }
+.bf-coin { width: 11cqw; height: 11cqw; position: relative; transform-style: preserve-3d; }
+.bf-coin-face {
+  position: absolute; inset: 0; border-radius: 50%; backface-visibility: hidden;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 5.4cqw; font-weight: 900; color: #5a3b00;
+  background: radial-gradient(circle at 35% 30%, #fff1b8, #e0b445 55%, #a67816);
+  border: 0.5cqw solid #c9962b; box-shadow: 0 0 2cqw rgba(244, 217, 154, 0.5);
+}
+.bf-coin-face.tails { transform: rotateY(180deg); background: radial-gradient(circle at 35% 30%, #e8eefc, #a9b8d6 55%, #6f7f9f); border-color: #8392b2; color: #26324f; }
+.bf-coin-label { font-size: 2.6cqw; font-weight: 900; color: #f4d99a; text-shadow: 0 0.2cqw 0.4cqw #000; }
+.bf-slot.filled.facedown {
+  background: radial-gradient(circle at 50% 50%, rgba(200, 220, 255, 0.55) 0 8%, transparent 9%), linear-gradient(160deg, #26468a, #0f2150);
+  cursor: default;
+}
