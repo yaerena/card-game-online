@@ -26,6 +26,7 @@
   let handCards = [];
   const field = { attack: [], standby: [] };
   const draggedFrom = { cardId: null };
+  let summonStyle = 'grand'; // 召喚の演出: 'grand'(大きめ・ゆっくり) / 'light'(前の控えめな演出)。見比べ用
 
   function renderHand() {
     const hand = document.getElementById('bfHand');
@@ -79,6 +80,7 @@
           // 召喚した直後のカードは、枠の少し上に浮かんでから、場にふわっと降りる演出をつける
           if (justSummoned && justSummoned.zone === zone && justSummoned.index === index) {
             el.classList.add('summoning');
+            if (summonStyle === 'light') el.classList.add('light');
             el.addEventListener('animationend', () => el.classList.remove('summoning'), { once: true });
           }
           box.appendChild(el);
@@ -306,6 +308,10 @@
 
   document.getElementById('testBattleButton').addEventListener('click', openBattle);
   document.getElementById('exitBattle').addEventListener('click', closeBattle);
+  document.getElementById('summonStyleToggle').addEventListener('click', (event) => {
+    summonStyle = summonStyle === 'grand' ? 'light' : 'grand';
+    event.currentTarget.textContent = '召喚の演出: ' + (summonStyle === 'grand' ? '大きめ' : '前の演出');
+  });
   document.querySelector('.bf-grave').addEventListener('click', openGrave);
   document.getElementById('closeGrave').addEventListener('click', closeGrave);
   document.getElementById('graveModal').addEventListener('click', (event) => {
