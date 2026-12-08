@@ -306,29 +306,31 @@
     const box = document.querySelector('#bfDeckPile .bf-box');
     const cards = Array.from(box.children);   // 下のカードから順
     const n = cards.length;
-    const STEPS = 6;        // かたまりを引き抜いて重ねる回数
-    const STEP_MS = 250;    // 1回あたりの時間(短いほど速い)
+    const STEPS = 8;        // かたまりを引き抜いて重ねる回数
+    const STEP_MS = 300;    // 1回あたりの時間(短いほど速い)
     const OUT_Y = 4.6;      // 引き抜くときに、手前(画面の下)へずらす距離(cqw)
     const total = STEPS * STEP_MS;
     const zOf = (i) => (i - (n - 1) / 2) * PILE_STEP;
-    const tf = (y, z, rot) => 'translateY(' + y + 'cqw) translateZ(' + z + 'cqw) rotateZ(' + (rot || 0) + 'deg)';
+    const tf = (y, z, rot, x) => 'translateX(' + (x || 0) + 'cqw) translateY(' + y + 'cqw) translateZ(' + z + 'cqw) rotateZ(' + (rot || 0) + 'deg)';
 
     let order = cards.map((_, i) => i);   // いまの山の並び(下から)。中身は cards の番号
     const frames = cards.map((_, i) => [{ offset: 0, transform: tf(0, zOf(i), 0) }]);
     const at = (t) => t / total;
     for (let step = 0; step < STEPS; step++) {
       const t0 = step * STEP_MS;
-      const m = Math.max(2, Math.min(n - 1, 3 + Math.floor(Math.random() * Math.max(1, Math.round(n / 4)))));
+      const m = Math.max(2, Math.min(n - 1, Math.round(n * (0.35 + Math.random() * 0.35))));   // 山の3〜7割ほどを一度に動かす
       const packet = order.slice(0, m);
       const rest = order.slice(m);
       const nextOrder = rest.concat(packet);
       packet.forEach((e, j) => {
         const f = frames[e];
-        const lag = j * 6;                                            // かたまりの中で、少しずつ遅れてついてくる
-        const tilt = (Math.random() * 2 - 1) * 2;
+        const lag = j * Math.min(6, 90 / m) ;                                            // かたまりの中で、少しずつ遅れてついてくる
+        const tilt = (Math.random() * 2 - 1) * 3;
+        const dy = OUT_Y * (0.6 + Math.random() * 0.8);   // カード1枚ずつ引き抜く距離が違い、1枚1枚が見える
+        const dx = (Math.random() * 2 - 1) * 0.9;
         f.push({ offset: at(t0), transform: tf(0, zOf(j), 0), easing: 'ease-out' });
-        f.push({ offset: at(t0 + 0.30 * STEP_MS + lag), transform: tf(OUT_Y, zOf(j), tilt), easing: 'ease-in-out' });
-        f.push({ offset: at(t0 + 0.62 * STEP_MS + lag), transform: tf(OUT_Y * 0.5, zOf(n - 1) + 2.4, tilt / 2), easing: 'ease-in' });
+        f.push({ offset: at(t0 + 0.30 * STEP_MS + lag), transform: tf(dy, zOf(j), tilt, dx), easing: 'ease-in-out' });
+        f.push({ offset: at(t0 + 0.62 * STEP_MS + lag), transform: tf(dy * 0.5, zOf(n - 1) + 2.4, tilt / 2, dx / 2), easing: 'ease-in' });
         f.push({ offset: at(t0 + STEP_MS), transform: tf(0, zOf(rest.length + j), 0) });
       });
       rest.forEach((e, r) => {
