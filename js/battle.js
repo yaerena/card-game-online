@@ -67,16 +67,22 @@
     draggedFrom.cardId = null;
     screen.classList.remove('bf-dropping');
     renderHand();
-    renderField();
+    renderField({ zone, index });
   }
 
-  function renderField() {
+  function renderField(justSummoned) {
     [['attack', 'bfAttack'], ['standby', 'bfStandby']].forEach(([zone, boxId]) => {
       const box = document.getElementById(boxId);
       box.textContent = '';
       field[zone].forEach((card, index) => {
         if (card) {
-          box.appendChild(makeFieldCard(card));
+          const el = makeFieldCard(card);
+          // 召喚した直後のカードは、枠の少し上に浮かんでから、場にふわっと降りる演出をつける
+          if (justSummoned && justSummoned.zone === zone && justSummoned.index === index) {
+            el.classList.add('summoning');
+            el.addEventListener('animationend', () => el.classList.remove('summoning'), { once: true });
+          }
+          box.appendChild(el);
           return;
         }
         const slot = document.createElement('div');

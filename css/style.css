@@ -912,3 +912,31 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 }
 .bf-slot.drop-target { background: rgba(244, 217, 154, 0.35); }
 .bf-hand-card { text-align: center; user-select: none; }
+
+/* 召喚の演出: 枠の上に浮かんで光り、ふわっと降りて場に着く */
+.bf-slot.summoning { position: relative; z-index: 6; animation: bf-summon 0.9s cubic-bezier(0.3, 0.7, 0.3, 1) both; }
+.bf-slot.summoning::after {
+  content: "";
+  position: absolute;
+  inset: -0.4cqw;
+  border-radius: 0.8cqw;
+  border: 0.2cqw solid #f4d99a;
+  opacity: 0;
+  animation: bf-summon-ring 0.9s ease-out both;
+  pointer-events: none;
+}
+@keyframes bf-summon {
+  0%   { transform: translateY(-5cqw) scale(1.35); opacity: 0; filter: brightness(2) drop-shadow(0 0 1.5cqw #f4d99a); }
+  35%  { transform: translateY(-3cqw) scale(1.25); opacity: 1; filter: brightness(1.6) drop-shadow(0 0 1.5cqw #f4d99a); }
+  60%  { transform: translateY(-3cqw) scale(1.25); opacity: 1; filter: brightness(1.5) drop-shadow(0 0 1.2cqw #f4d99a); }
+  82%  { transform: translateY(0.3cqw) scale(0.97); opacity: 1; filter: brightness(1.2); }
+  100% { transform: translateY(0) scale(1); opacity: 1; filter: none; }
+}
+@keyframes bf-summon-ring {
+  0%, 78% { opacity: 0; transform: scale(1); }
+  82%     { opacity: 1; transform: scale(1); }
+  100%    { opacity: 0; transform: scale(1.5); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bf-slot.summoning, .bf-slot.summoning::after { animation-duration: 0.01s; }
+}
