@@ -292,6 +292,7 @@
   }
   function updateDevButtons() {
     document.getElementById('devShuffle').disabled = busy || deckCount < 3;
+    document.getElementById('devShuffleRiffle').disabled = busy || deckCount < 2;
     document.getElementById('devDraw').disabled = busy || deckCount < 1 || handCards.length >= MAX_HAND;
   }
 
@@ -361,6 +362,68 @@
     const anims = cards.map((el, e) => {
       const f = frames[e].slice();
       f.push({ offset: 1, transform: tf(0, cur[e] * DZ) });
+      return el.animate(f, { duration: total, fill: 'forwards' });
+    });
+    await Promise.all(anims.map(a => a.finished.catch(() => null)));
+    box.remove();
+    realBox.style.visibility = '';
+    busy = false;
+    updateDevButtons();
+  }
+
+  // 前のシャッフル(見比べ用): 山が左右2つに分かれ、カードが交互に重なり合う(2回)
+  async function shuffleDeckRiffle() {
+    if (busy || deckCount < 2) return;
+    busy = true;
+    updateDevButtons();
+    const pile = document.getElementById('bfDeckPile');
+    const realBox = pile.querySelector('.bf-box');
+    const K = Math.min(12, deckCount - (deckCount % 2));
+    const half = K / 2;
+    const DZ = 0.22;
+    const SPLIT_X = 6.8;
+    const CYCLES = 2;
+    const CYCLE_MS = 1000;
+    const total = CYCLES * CYCLE_MS;
+
+    const box = document.createElement('div');
+    box.className = 'bf-box';
+    box.style.transform = realBox.style.transform;
+    const cards = [];
+    for (let k = 0; k < K; k++) {
+      const el = document.createElement('div');
+      el.className = 'bf-face bf-face-top bf-temp-card';
+      el.style.transform = 'translateZ(' + (k * DZ) + 'cqw)';
+      box.appendChild(el);
+      cards.push(el);
+    }
+    pile.appendChild(box);
+    realBox.style.visibility = 'hidden';
+
+    const tf = (x, z, rot) => 'translateX(' + x + 'cqw) translateZ(' + z + 'cqw) rotateZ(' + (rot || 0) + 'deg)';
+    let pos = cards.map((_, k) => k);
+    const frames = cards.map(() => []);
+    for (let c = 0; c < CYCLES; c++) {
+      const t0 = c * CYCLE_MS;
+      const nextPos = [];
+      cards.forEach((_, k) => {
+        const p = pos[k];
+        const left = p < half;
+        const inHalf = left ? p : p - half;
+        const merged = inHalf * 2 + (left ? 0 : 1); // 左右から交互に重なる
+        nextPos[k] = merged;
+        const split = tf(left ? -SPLIT_X : SPLIT_X, inHalf * DZ + 0.4, left ? -5 : 5);
+        const f = frames[k];
+        f.push({ offset: t0 / total, transform: tf(0, p * DZ), easing: 'ease-in-out' });
+        f.push({ offset: (t0 + 300) / total, transform: split });
+        f.push({ offset: (t0 + 400 + 40 * merged) / total, transform: split, easing: 'ease-in' });
+        f.push({ offset: (t0 + 400 + 40 * merged + 120) / total, transform: tf(0, merged * DZ) });
+      });
+      pos = nextPos;
+    }
+    const anims = cards.map((el, k) => {
+      const f = frames[k].slice();
+      f.push({ offset: 1, transform: tf(0, pos[k] * DZ) });
       return el.animate(f, { duration: total, fill: 'forwards' });
     });
     await Promise.all(anims.map(a => a.finished.catch(() => null)));
@@ -459,6 +522,7 @@
   document.getElementById('testBattleButton').addEventListener('click', openBattle);
   document.getElementById('exitBattle').addEventListener('click', closeBattle);
   document.getElementById('devShuffle').addEventListener('click', shuffleDeck);
+  document.getElementById('devShuffleRiffle').addEventListener('click', shuffleDeckRiffle);
   document.getElementById('devDraw').addEventListener('click', drawCard);
   document.querySelector('.bf-grave').addEventListener('click', openGrave);
   document.getElementById('closeGrave').addEventListener('click', closeGrave);
