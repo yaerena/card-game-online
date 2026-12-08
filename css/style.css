@@ -910,21 +910,6 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 
 /* 召喚の演出(ゆっくり・大きめ): 光の柱とともに大きく現れ、枠の上に浮かんで輝き、ゆっくり降りて着地し、衝撃の輪が広がる */
 .bf-slot.summoning { position: relative; z-index: 6; overflow: visible; animation: bf-summon 2.4s cubic-bezier(0.25, 0.6, 0.3, 1) both; }
-.bf-slot.summoning::before {
-  content: "";
-  position: absolute;
-  left: -10%;
-  right: -10%;
-  bottom: 92%;
-  height: 22cqw;
-  background: linear-gradient(to top, rgba(255, 236, 170, 0.85), rgba(244, 217, 154, 0.35) 50%, transparent);
-  clip-path: polygon(20% 100%, 80% 100%, 100% 0, 0 0);
-  filter: blur(0.4cqw);
-  opacity: 0;
-  z-index: -1;
-  pointer-events: none;
-  animation: bf-summon-beam 2.4s ease-out both;
-}
 @keyframes bf-summon {
   0%   { transform: translateY(-7cqw) scale(1.7); opacity: 0; filter: brightness(1.25); }
   12%  { transform: translateY(-6cqw) scale(1.6); opacity: 1; filter: brightness(1.2); }
@@ -933,13 +918,6 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   82%  { transform: translateY(0.4cqw) scale(0.96); opacity: 1; filter: brightness(1.2); }
   90%  { transform: translateY(-0.3cqw) scale(1.03); opacity: 1; filter: brightness(1.2); }
   100% { transform: translateY(0) scale(1); opacity: 1; filter: none; }
-}
-@keyframes bf-summon-beam {
-  0%   { opacity: 0; }
-  12%  { opacity: 1; }
-  55%  { opacity: 0.9; }
-  82%  { opacity: 0.5; }
-  100% { opacity: 0; }
 }
 
 /* ドラッグ中に指やマウスについてくるカード */
@@ -963,7 +941,6 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 /* 見比べ用: 前の(控えめで短い)召喚の演出 */
 .battle-style { position: absolute; left: 16px; top: 16px; width: auto; padding: 8px 18px; z-index: 5; }
 .bf-slot.summoning.light { animation: bf-summon-light 0.9s cubic-bezier(0.3, 0.7, 0.3, 1) both; }
-.bf-slot.summoning.light::before { display: none; }
 @keyframes bf-summon-light {
   0%   { transform: translateY(-5cqw) scale(1.35); opacity: 0; filter: brightness(1.2); }
   35%  { transform: translateY(-3cqw) scale(1.25); opacity: 1; filter: brightness(1.25); }
