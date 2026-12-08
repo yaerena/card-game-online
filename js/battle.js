@@ -297,48 +297,52 @@
     document.getElementById('devDraw').disabled = busy || deckCount < 1 || handCards.length >= MAX_HAND;
   }
 
-  // シャッフル: 山札のカード全体が、ひかえめに、ばばばっと小刻みに揺れながら、ランダムに入れ替わる
+  // シャッフル(ヒンドゥーシャッフル): 山札の下から少しずつ(数枚〜十枚ほど)のかたまりを横へ引き抜き、
+  // 持ち上げて、残りの山の一番上へ重ねる。これを何度もくり返す
   async function shuffleDeck() {
     if (busy || deckCount < 2) return;
     busy = true;
     updateDevButtons();
     const box = document.querySelector('#bfDeckPile .bf-box');
-    const cards = Array.from(box.children);
+    const cards = Array.from(box.children);   // 下のカードから順
     const n = cards.length;
-    const BURSTS = 7;       // 入れ替わる回数
-    const BURST_MS = 140;   // 1回あたりの時間
-    const SETTLE_MS = 160;  // 最後に山にそろう時間
-    const total = BURSTS * BURST_MS + SETTLE_MS;
-    const JITTER = 0.9;     // 横のずれの大きさ(cqw)。小さいほどひかえめ
-    const rand = (m) => (Math.random() * 2 - 1) * m;
+    const STEPS = 6;        // かたまりを引き抜いて重ねる回数
+    const STEP_MS = 440;    // 1回あたりの時間
+    const OUT_X = -6.6;     // 引き抜くときの横の距離(cqw)。マイナス=左(山札は画面の右端にあるため)
+    const total = STEPS * STEP_MS;
     const zOf = (i) => (i - (n - 1) / 2) * PILE_STEP;
-    const tf = (x, y, z, rot) => 'translateX(' + x + 'cqw) translateY(' + y + 'cqw) translateZ(' + z + 'cqw) rotateZ(' + rot + 'deg)';
+    const tf = (x, z, rot) => 'translateX(' + x + 'cqw) translateZ(' + z + 'cqw) rotateZ(' + (rot || 0) + 'deg)';
 
-    const frames = cards.map((_, i) => [{ offset: 0, transform: tf(0, 0, zOf(i), 0) }]);
-    for (let b = 0; b < BURSTS; b++) {
-      // 毎回、カードの重なる順番をランダムに入れ替える
-      const order = cards.map((_, i) => i);
-      for (let i = n - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [order[i], order[j]] = [order[j], order[i]];
-      }
-      cards.forEach((_, i) => {
-        frames[i].push({
-          offset: ((b + 1) * BURST_MS) / total,
-          transform: tf(rand(JITTER), rand(JITTER * 0.6), zOf(order[i]), rand(2.5)),
-          easing: 'ease-in-out'
-        });
+    let order = cards.map((_, i) => i);   // いまの山の並び(下から)。中身は cards の番号
+    const frames = cards.map((_, i) => [{ offset: 0, transform: tf(0, zOf(i), 0) }]);
+    const at = (t) => t / total;
+    for (let step = 0; step < STEPS; step++) {
+      const t0 = step * STEP_MS;
+      const m = Math.max(2, Math.min(n - 1, 3 + Math.floor(Math.random() * Math.max(1, Math.round(n / 4)))));
+      const packet = order.slice(0, m);
+      const rest = order.slice(m);
+      const nextOrder = rest.concat(packet);
+      packet.forEach((e, j) => {
+        const f = frames[e];
+        const lag = j * 6;                                            // かたまりの中で、少しずつ遅れてついてくる
+        const tilt = (Math.random() * 2 - 1) * 2;
+        f.push({ offset: at(t0), transform: tf(0, zOf(j), 0), easing: 'ease-out' });
+        f.push({ offset: at(t0 + 0.30 * STEP_MS + lag), transform: tf(OUT_X, zOf(j), tilt), easing: 'ease-in-out' });
+        f.push({ offset: at(t0 + 0.62 * STEP_MS + lag), transform: tf(OUT_X * 0.5, zOf(n - 1) + 2.4, tilt / 2), easing: 'ease-in' });
+        f.push({ offset: at(t0 + STEP_MS), transform: tf(0, zOf(rest.length + j), 0) });
       });
+      rest.forEach((e, r) => {
+        const f = frames[e];
+        f.push({ offset: at(t0), transform: tf(0, zOf(m + r), 0) });
+        f.push({ offset: at(t0 + 0.30 * STEP_MS), transform: tf(0, zOf(m + r), 0), easing: 'ease-in-out' });
+        f.push({ offset: at(t0 + 0.60 * STEP_MS), transform: tf(0, zOf(r), 0) });
+        f.push({ offset: at(t0 + STEP_MS), transform: tf(0, zOf(r), 0) });
+      });
+      order = nextOrder;
     }
-    // 最後は、ランダムに決まった順番のまま、まっすぐな山にそろう
-    const finalOrder = cards.map((_, i) => i);
-    for (let i = n - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [finalOrder[i], finalOrder[j]] = [finalOrder[j], finalOrder[i]];
-    }
-    const anims = cards.map((el, i) => {
-      const f = frames[i].slice();
-      f.push({ offset: 1, transform: tf(0, 0, zOf(finalOrder[i]), 0) });
+    const anims = cards.map((el, e) => {
+      const f = frames[e].slice();
+      f.push({ offset: 1, transform: tf(0, zOf(order.indexOf(e)), 0) });
       return el.animate(f, { duration: total, fill: 'forwards' });
     });
     await Promise.all(anims.map(a => a.finished.catch(() => null)));
