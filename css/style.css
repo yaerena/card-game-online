@@ -905,12 +905,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 
 /* 手札からのドラッグ&ドロップ(召喚) */
 .bf-hand-card.dragging { opacity: 0.45; }
-.bf-dropping #bfAttack .bf-slot:not(.filled),
-.bf-dropping #bfStandby .bf-slot:not(.filled) {
-  border-color: #f4d99a;
-  box-shadow: 0 0 1.2cqw rgba(244, 217, 154, 0.8), inset 0 0 0.8cqw rgba(244, 217, 154, 0.4);
-}
-.bf-slot.drop-target { background: rgba(244, 217, 154, 0.35); }
+.bf-slot.drop-target { background: rgba(244, 217, 154, 0.3); }
 .bf-hand-card { text-align: center; user-select: none; }
 
 /* 召喚の演出(ゆっくり・大きめ): 光の柱とともに大きく現れ、枠の上に浮かんで輝き、ゆっくり降りて着地し、衝撃の輪が広がる */
@@ -930,24 +925,13 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   pointer-events: none;
   animation: bf-summon-beam 2.4s ease-out both;
 }
-.bf-slot.summoning::after {
-  content: "";
-  position: absolute;
-  inset: -0.6cqw;
-  border-radius: 1cqw;
-  border: 0.35cqw solid #f4d99a;
-  box-shadow: 0 0 2cqw #f4d99a, inset 0 0 1.5cqw #f4d99a;
-  opacity: 0;
-  pointer-events: none;
-  animation: bf-summon-ring 2.4s ease-out both;
-}
 @keyframes bf-summon {
-  0%   { transform: translateY(-10cqw) scale(2.3); opacity: 0; filter: brightness(3) drop-shadow(0 0 3cqw #fff2c0); }
-  12%  { transform: translateY(-9cqw) scale(2.1); opacity: 1; filter: brightness(2.2) drop-shadow(0 0 3cqw #f4d99a); }
-  50%  { transform: translateY(-8cqw) scale(2) rotate(0deg); opacity: 1; filter: brightness(1.5) drop-shadow(0 0 2.4cqw #f4d99a); }
-  58%  { transform: translateY(-8.4cqw) scale(2.02); opacity: 1; filter: brightness(1.8) drop-shadow(0 0 3cqw #f4d99a); }
-  82%  { transform: translateY(0.6cqw) scale(0.94); opacity: 1; filter: brightness(1.5) drop-shadow(0 0 2cqw #f4d99a); }
-  90%  { transform: translateY(-0.5cqw) scale(1.04); opacity: 1; filter: brightness(1.2); }
+  0%   { transform: translateY(-7cqw) scale(1.7); opacity: 0; filter: brightness(2.6) drop-shadow(0 0 2cqw #fff2c0); }
+  12%  { transform: translateY(-6cqw) scale(1.6); opacity: 1; filter: brightness(2) drop-shadow(0 0 2cqw #f4d99a); }
+  50%  { transform: translateY(-5.5cqw) scale(1.55); opacity: 1; filter: brightness(1.4) drop-shadow(0 0 1.6cqw #f4d99a); }
+  58%  { transform: translateY(-5.8cqw) scale(1.57); opacity: 1; filter: brightness(1.6) drop-shadow(0 0 2cqw #f4d99a); }
+  82%  { transform: translateY(0.4cqw) scale(0.96); opacity: 1; filter: brightness(1.4) drop-shadow(0 0 1.4cqw #f4d99a); }
+  90%  { transform: translateY(-0.3cqw) scale(1.03); opacity: 1; filter: brightness(1.2); }
   100% { transform: translateY(0) scale(1); opacity: 1; filter: none; }
 }
 @keyframes bf-summon-beam {
@@ -956,11 +940,6 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   55%  { opacity: 0.9; }
   82%  { opacity: 0.5; }
   100% { opacity: 0; }
-}
-@keyframes bf-summon-ring {
-  0%, 80% { opacity: 0; transform: scale(1); }
-  83%     { opacity: 1; transform: scale(1); }
-  100%    { opacity: 0; transform: scale(2.4); }
 }
 
 /* ドラッグ中に指やマウスについてくるカード */
@@ -985,22 +964,10 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .battle-style { position: absolute; left: 16px; top: 16px; width: auto; padding: 8px 18px; z-index: 5; }
 .bf-slot.summoning.light { animation: bf-summon-light 0.9s cubic-bezier(0.3, 0.7, 0.3, 1) both; }
 .bf-slot.summoning.light::before { display: none; }
-.bf-slot.summoning.light::after {
-  inset: -0.4cqw;
-  border-radius: 0.8cqw;
-  border: 0.2cqw solid #f4d99a;
-  box-shadow: none;
-  animation: bf-summon-ring-light 0.9s ease-out both;
-}
 @keyframes bf-summon-light {
   0%   { transform: translateY(-5cqw) scale(1.35); opacity: 0; filter: brightness(2) drop-shadow(0 0 1.5cqw #f4d99a); }
   35%  { transform: translateY(-3cqw) scale(1.25); opacity: 1; filter: brightness(1.6) drop-shadow(0 0 1.5cqw #f4d99a); }
   60%  { transform: translateY(-3cqw) scale(1.25); opacity: 1; filter: brightness(1.5) drop-shadow(0 0 1.2cqw #f4d99a); }
   82%  { transform: translateY(0.3cqw) scale(0.97); opacity: 1; filter: brightness(1.2); }
   100% { transform: translateY(0) scale(1); opacity: 1; filter: none; }
-}
-@keyframes bf-summon-ring-light {
-  0%, 78% { opacity: 0; transform: scale(1); }
-  82%     { opacity: 1; transform: scale(1); }
-  100%    { opacity: 0; transform: scale(1.5); }
 }
