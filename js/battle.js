@@ -297,8 +297,8 @@
     document.getElementById('devDraw').disabled = busy || deckCount < 1 || handCards.length >= MAX_HAND;
   }
 
-  // シャッフル(ヒンドゥーシャッフル): 山札の下から少しずつ(数枚〜十枚ほど)のかたまりを横へ引き抜き、
-  // 持ち上げて、残りの山の一番上へ重ねる。これを何度もくり返す
+  // シャッフル(ヒンドゥーシャッフル・縦): 山札の下から少しずつ(数枚〜十枚ほど)のかたまりを、横ではなく
+  // 手前(画面の下)へ引き抜き、持ち上げて、残りの山の一番上へ重ねる。これを何度もくり返す
   async function shuffleDeck() {
     if (busy || deckCount < 2) return;
     busy = true;
@@ -307,11 +307,11 @@
     const cards = Array.from(box.children);   // 下のカードから順
     const n = cards.length;
     const STEPS = 6;        // かたまりを引き抜いて重ねる回数
-    const STEP_MS = 440;    // 1回あたりの時間
-    const OUT_X = -6.6;     // 引き抜くときの横の距離(cqw)。マイナス=左(山札は画面の右端にあるため)
+    const STEP_MS = 250;    // 1回あたりの時間(短いほど速い)
+    const OUT_Y = 4.6;      // 引き抜くときに、手前(画面の下)へずらす距離(cqw)
     const total = STEPS * STEP_MS;
     const zOf = (i) => (i - (n - 1) / 2) * PILE_STEP;
-    const tf = (x, z, rot) => 'translateX(' + x + 'cqw) translateZ(' + z + 'cqw) rotateZ(' + (rot || 0) + 'deg)';
+    const tf = (y, z, rot) => 'translateY(' + y + 'cqw) translateZ(' + z + 'cqw) rotateZ(' + (rot || 0) + 'deg)';
 
     let order = cards.map((_, i) => i);   // いまの山の並び(下から)。中身は cards の番号
     const frames = cards.map((_, i) => [{ offset: 0, transform: tf(0, zOf(i), 0) }]);
@@ -327,8 +327,8 @@
         const lag = j * 6;                                            // かたまりの中で、少しずつ遅れてついてくる
         const tilt = (Math.random() * 2 - 1) * 2;
         f.push({ offset: at(t0), transform: tf(0, zOf(j), 0), easing: 'ease-out' });
-        f.push({ offset: at(t0 + 0.30 * STEP_MS + lag), transform: tf(OUT_X, zOf(j), tilt), easing: 'ease-in-out' });
-        f.push({ offset: at(t0 + 0.62 * STEP_MS + lag), transform: tf(OUT_X * 0.5, zOf(n - 1) + 2.4, tilt / 2), easing: 'ease-in' });
+        f.push({ offset: at(t0 + 0.30 * STEP_MS + lag), transform: tf(OUT_Y, zOf(j), tilt), easing: 'ease-in-out' });
+        f.push({ offset: at(t0 + 0.62 * STEP_MS + lag), transform: tf(OUT_Y * 0.5, zOf(n - 1) + 2.4, tilt / 2), easing: 'ease-in' });
         f.push({ offset: at(t0 + STEP_MS), transform: tf(0, zOf(rest.length + j), 0) });
       });
       rest.forEach((e, r) => {
