@@ -1026,7 +1026,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 
 /* マナ: タップで操作するので、指でも動くようにする。コストに使ったマナは暗くしてロック */
 .bf-mana-card { touch-action: none; user-select: none; -webkit-user-select: none; }
-.bf-mana-card.locked { filter: brightness(0.4) saturate(0.6); cursor: default; }
+.bf-mana-card.locked { filter: brightness(0.55) saturate(0.7); cursor: default; }
 /* カードの左上のコスト番号 */
 .bf-cost {
   position: absolute; left: 0.2cqw; top: 0.2cqw; z-index: 2;
@@ -1038,3 +1038,10 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-slot.filled { position: relative; }
 /* 相手側のエーテルは、アニマの下側に反転して並べる */
 .bf-ether.opp { top: auto; bottom: -2.6cqw; }
+
+/* アタック: ヒット数の表示、ドラッグ先(相手のライフ・相手のユニット)の強調 */
+.bf-slot.filled { touch-action: none; user-select: none; -webkit-user-select: none; }
+.bf-hit { position: absolute; left: 0.2cqw; bottom: 0.2cqw; font-size: 0.9cqw; font-weight: 900; color: #ffd9d9; text-shadow: 0 0 0.3cqw #000; }
+.bf-life.attack-ready { box-shadow: 0 0 1.6cqw 0.4cqw rgba(255, 120, 120, 0.85); }
+.bf-life.drop-target { background: rgba(255, 140, 140, 0.3); }
+.bf-slot.filled.drop-target { box-shadow: 0 0 1.4cqw 0.4cqw rgba(255, 120, 120, 0.9); }

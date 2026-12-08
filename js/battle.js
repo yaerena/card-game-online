@@ -29,6 +29,8 @@
     if (!costTable.has(card.id)) costTable.set(card.id, 1 + Math.floor(Math.random() * 5));
     return costTable.get(card.id);
   }
+  // ヒット: ライフにアタックしたとき、相手のライフを減らす数。いまのカードにはまだ値がないので、すべて1にしてある
+  const cardHit = (card) => 1;
   // 色の決まり: コストを払うには、そのカードと同じ色のマナが最低1つ含まれていること。
   // いまはカードに色が付いていないので、決まりだけ入れてある(色が決まったら ENFORCE_COLOR を true にする)
   const ENFORCE_COLOR = false;
@@ -121,6 +123,7 @@
           const el = makeFieldCard(entry.card);
           el.classList.toggle('rested', entry.rested);
           // (テスト用)場のカードを右クリックすると、レスト/スタンドを切り替えられる。アタックを作るまでの仮の操作
+          setupAttackDrag(el, entry);
           el.addEventListener('contextmenu', (event) => {
             event.preventDefault();
             entry.rested = !entry.rested;
@@ -305,8 +308,10 @@
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'bf-slot filled';
-    el.innerHTML = '<span class="bf-cost"></span><span class="bf-anima-number"></span><span class="bf-anima-name"></span>';
+    el.innerHTML = '<span class="bf-cost"></span><span class="bf-hit"></span><span class="bf-anima-number"></span><span class="bf-anima-name"></span>';
     el.querySelector('.bf-cost').textContent = cardCost(card);
+    el.querySelector('.bf-hit').textContent = '⚔' + cardHit(card);
+    el.querySelector('.bf-hit').title = 'ヒット ' + cardHit(card);
     el.querySelector('.bf-anima-number').textContent = card.number;
     el.querySelector('.bf-anima-name').textContent = card.name;
     el.addEventListener('click', () => openCardZoom(card, { reveal: true, noFlip: true }));
@@ -318,6 +323,7 @@
     const normals = sorted.filter(c => getCardType(c) === 'normal');
     const animas = sorted.filter(c => getCardType(c) === 'anima');
 
+    oppLifeN = OPP_LIFE;
     renderLife(OPP_LIFE, 'oppLife', null);
     renderManaZone(document.getElementById('oppMana'),
       sorted.slice(3, 8).map((card, i) => ({ card, tapped: i < 3 })), false);
@@ -370,6 +376,7 @@
   const turn = { started: false, my: false, phase: null, drew: false, noDraw: false, placed: false };
   let ether = 0;
   let oppEther = 0;
+  let oppLifeN = 0;
   let etherCards = [];
   const ETHER_MAX = 5;
   const needDraw = () => gameActive && turn.my && turn.phase === 'stand' && !turn.drew && !turn.noDraw;
@@ -377,6 +384,7 @@
   // 召喚はメインフェイズに行う(ゲーム開始の流れの外のテストバトルでは、いつでもできる)
   const canSummon = () => !gameActive || (turn.my && turn.phase === 'main');
   const canTapMana = () => gameActive && turn.my && turn.phase === 'main';
+  const canAttack = (entry) => gameActive && turn.my && turn.phase === 'attack' && !entry.rested && !attacking;
   const canPlaceMana = () => gameActive && turn.my && turn.phase === 'stand' && !turn.placed && handCards.length > 0;
   const canEther = () => gameActive && turn.my && turn.phase === 'stand' && ether < ETHER_MAX;
   const PHASES = [['stand', 'スタンドフェイズ'], ['main', 'メインフェイズ'], ['attack', 'アタックフェイズ'], ['end', 'エンドフェイズ']];
@@ -642,6 +650,7 @@
     document.getElementById('bfGrave').textContent = 0;
     renderAnima(true);
     ether = 0; etherCards = []; renderEther(); turn.started = false; turn.my = false; turn.phase = null; turn.drew = false; turn.noDraw = false; turn.placed = false;
+    oppLifeN = 0;
     renderLife(0, 'oppLife', null);
     renderManaZone(document.getElementById('oppMana'), [], false);
     makeSlots(document.getElementById('oppAttack'), ATTACK_SLOTS);
@@ -698,7 +707,7 @@
     const flowOpp = async () => {
       await S(shuffleAnim('oppDeckPile', -1));
       oppDeck = shuffled(oppDeck);
-      for (let i = 1; i <= LIFE_COUNT; i++) { renderLife(i, 'oppLife', null); await S(sleep(110)); }
+      for (let i = 1; i <= LIFE_COUNT; i++) { oppLifeN = i; renderLife(i, 'oppLife', null); await S(sleep(110)); }
       renderManaZone(document.getElementById('oppMana'), [{ card: oppDeck.shift(), tapped: false }], false);
       await S(sleep(350));
       await drawOpp(5);
@@ -792,6 +801,64 @@
     flashTimer = setTimeout(() => { flash = null; updatePhaseUI(); }, 2800);
   }
 
+  // ===== アタックフェイズ =====
+  // 自分のスタンド状態のユニットを、相手のライフゾーン(ライフがヒットの数だけ減る)か相手のユニットへドラッグしてアタックする。
+  // アタックしたユニットはレスト(横向き)になる
+  let attacking = false;
+  function setupAttackDrag(el, entry) {
+    const lifePanel = document.getElementById('oppLifePanel');
+    setupPointerDrag(el, {
+      ghostParent: document.getElementById('battleStage'),
+      targetAt: (under) => canAttack(entry) ? (under.closest('#oppLifePanel') || under.closest('.battle-opp .bf-slot.filled')) : null,
+      onStart: () => { if (canAttack(entry)) { lifePanel.classList.add('attack-ready'); el.classList.add('dragging'); } },
+      onEnd: () => { lifePanel.classList.remove('attack-ready'); el.classList.remove('dragging'); },
+      onHover: (next, prev) => {
+        if (prev) prev.classList.remove('drop-target');
+        if (next) next.classList.add('drop-target');
+      },
+      onDrop: (target) => { target.classList.remove('drop-target'); doAttack(el, entry, target); }
+    });
+  }
+  async function doAttack(el, entry, target) {
+    if (!canAttack(entry)) return;
+    attacking = true;
+    const run = runId;
+    const a = el.getBoundingClientRect();
+    const t = target.getBoundingClientRect();
+    const dx = (t.left + t.width / 2 - (a.left + a.width / 2)) * 0.8;
+    const dy = (t.top + t.height / 2 - (a.top + a.height / 2)) * 0.8;
+    el.style.position = 'relative';
+    el.style.zIndex = 30;
+    // 相手へ突っ込んで、ぶつかったら戻る
+    await el.animate([
+      { transform: 'translate(0,0) scale(1)' },
+      { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1.15)', offset: 0.55, easing: 'ease-in' },
+      { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1.15)', offset: 0.62 },
+      { transform: 'translate(0,0) scale(1)' }
+    ], { duration: 520, easing: 'ease-out' }).finished.catch(() => null);
+    el.style.zIndex = '';
+    if (run !== runId) { attacking = false; return; }
+    entry.rested = true;
+    el.classList.add('rested');
+    if (target.id === 'oppLifePanel') {
+      const hit = Math.min(cardHit(entry.card), oppLifeN);
+      const cards = Array.from(document.querySelectorAll('#oppLife .bf-life-card')).slice(oppLifeN - hit);
+      await Promise.all(cards.map(c => c.animate([
+        { transform: getComputedStyle(c).transform, opacity: 1, filter: 'brightness(1.8)' },
+        { transform: 'translateY(2cqw) scale(1.3)', opacity: 0, filter: 'brightness(2.5)' }
+      ], { duration: 500, fill: 'forwards' }).finished.catch(() => null)));
+      if (run === runId) {
+        oppLifeN -= hit;
+        renderLife(oppLifeN, 'oppLife', null);
+        flashNote('ライフに' + hit + 'ヒット! 相手のライフ ' + oppLifeN);
+      }
+    } else {
+      flashNote('ユニットにアタック(ユニット同士の戦闘の結果は、まだ決まっていません)');
+    }
+    attacking = false;
+    updatePhaseUI();
+  }
+
   let nextResolve = null;
   function updatePhaseUI() {
     const bar = document.getElementById('bfPhase');
@@ -815,6 +882,8 @@
       if (turn.noDraw) note.textContent = '先攻1ターン目はドローできません';
       else if (blocked) note.textContent = '山札に触れて1枚ドローしてください';
       else note.textContent = '手札→マナゾーン(1枚まで) / マナ→アニマでエーテル';
+    } else if (turn.phase === 'attack') {
+      note.textContent = 'ユニットを相手のライフか相手のユニットへドラッグでアタック';
     } else if (turn.phase === 'main') {
       note.textContent = 'マナをタップでレスト(使えるコスト ' + restedMana().length + ')→手札を場へドラッグして召喚';
     } else {
