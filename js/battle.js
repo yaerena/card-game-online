@@ -44,14 +44,17 @@
       // 手札のカードを、空いている場へドラッグすると召喚できる(マウス・タッチ画面どちらでも)
       setupPointerDrag(el, {
         ghostParent: document.getElementById('battleStage'),
-        targetAt: (under) => under.closest('.bf-slot[data-zone]:not(.filled)'),
-        onStart: () => { draggedFrom.cardId = card.id; screen.classList.add('bf-dropping'); el.classList.add('dragging'); },
-        onEnd: () => { screen.classList.remove('bf-dropping'); el.classList.remove('dragging'); },
+        targetAt: (under) => (canPlaceMana() && under.closest('#bfMana')) || under.closest('.bf-slot[data-zone]:not(.filled)'),
+        onStart: () => {
+          draggedFrom.cardId = card.id; screen.classList.add('bf-dropping'); el.classList.add('dragging');
+          if (canPlaceMana()) document.getElementById('bfMana').classList.add('mana-ready');
+        },
+        onEnd: () => { screen.classList.remove('bf-dropping'); el.classList.remove('dragging'); document.getElementById('bfMana').classList.remove('mana-ready'); },
         onHover: (next, prev) => {
           if (prev) prev.classList.remove('drop-target');
           if (next) next.classList.add('drop-target');
         },
-        onDrop: (slot) => summon(slot.dataset.zone, Number(slot.dataset.index))
+        onDrop: (target) => target.id === 'bfMana' ? placeMana(card) : summon(target.dataset.zone, Number(target.dataset.index))
       });
       hand.appendChild(el);
     });
@@ -147,7 +150,7 @@
   let gameActive = false; // 「ゲーム開始の流れ」を動かしている間は true(墓地などの仮データを出さない)
   const MANA_PER_ROW = 6;
   // マナゾーンを描く。toggle=true: クリックで使用済み/未使用を切り替え(自分側のテスト用)、false: クリックで拡大
-  function renderManaZone(zone, list, toggle) {
+  function renderManaZone(zone, list, toggle, onCharge) {
     zone.textContent = '';
     const row = document.createElement('div');
     row.className = 'bf-mana-row';
@@ -163,12 +166,27 @@
       el.addEventListener('click', toggle
         ? () => { mana.tapped = !mana.tapped; renderMana(); }
         : () => openCardZoom(mana.card, { reveal: true, noFlip: true }));
+      // 自分のマナは、スタンドフェイズにアニマの上へドラッグして離すと、エーテルとして溜められる
+      if (onCharge) {
+        const panel = document.getElementById('bfAnimaPanel');
+        setupPointerDrag(el, {
+          ghostParent: document.getElementById('battleStage'),
+          targetAt: (under) => canEther() ? under.closest('#bfAnimaPanel') : null,
+          onStart: () => { if (canEther()) panel.classList.add('ether-ready'); },
+          onEnd: () => panel.classList.remove('ether-ready'),
+          onHover: (next, prev) => {
+            if (prev) prev.classList.remove('drop-target');
+            if (next) next.classList.add('drop-target');
+          },
+          onDrop: () => chargeEther(mana)
+        });
+      }
       row.appendChild(el);
     });
     zone.appendChild(row);
   }
   function renderMana() {
-    renderManaZone(document.getElementById('bfMana'), manaCards, true);
+    renderManaZone(document.getElementById('bfMana'), manaCards, !gameActive, gameActive);
   }
 
   // 墓地一覧
@@ -301,10 +319,21 @@
     renderPile(document.getElementById('bfDeckPile'), deckCount);
     document.getElementById('bfDeck').textContent = '残り' + deckCount + '枚';
   }
-  const canDraw = () => !busy && deckCount >= 1 && handCards.length < MAX_HAND;
+  // ターンの状態(ゲーム開始の流れの中でだけ使う)。ドローは、スタンドフェイズに1回だけ、山札に触れて行う
+  const turn = { started: false, my: false, phase: null, drew: false, noDraw: false, placed: false };
+  let ether = 0;
+  let etherCards = [];
+  const ETHER_MAX = 5;
+  const needDraw = () => gameActive && turn.my && turn.phase === 'stand' && !turn.drew && !turn.noDraw;
+  const canDraw = () => !busy && deckCount >= 1 && handCards.length < MAX_HAND && (!gameActive || needDraw());
+  const canPlaceMana = () => gameActive && turn.my && turn.phase === 'stand' && !turn.placed && handCards.length > 0;
+  const canEther = () => gameActive && turn.my && turn.phase === 'stand' && ether < ETHER_MAX;
+  const PHASES = [['stand', 'スタンドフェイズ'], ['main', 'メインフェイズ'], ['attack', 'アタックフェイズ'], ['end', 'エンドフェイズ']];
   function updateDevButtons() {
-    document.getElementById('devShuffle').disabled = busy || deckCount < 2;
+    document.getElementById('devShuffle').disabled = busy || deckCount < 2 || gameActive;
     document.getElementById('bfDeckZone').classList.toggle('can-draw', canDraw());
+    document.getElementById('bfDeckZone').classList.toggle('draw-hint', canDraw() && needDraw());
+    updatePhaseUI();
     document.getElementById('devStart').disabled = busy;
   }
 
@@ -422,10 +451,14 @@
     newEl.style.visibility = '';
   }
   async function drawCard() {
-    if (busy || deckCount < 1 || handCards.length >= MAX_HAND) return;
+    if (!canDraw()) return;
     busy = true;
+    updateDevButtons();
     const pool = CARDS.filter(c => getCardType(c) === 'normal');
-    await drawCardAnim(pool[Math.floor(Math.random() * pool.length)], 900);
+    const run = runId;
+    await drawCardAnim(gameActive ? ownDeck.shift() : pool[Math.floor(Math.random() * pool.length)], 900);
+    if (run !== runId) return;
+    if (gameActive) turn.drew = true;
     busy = false;
     updateDevButtons();
   }
@@ -438,6 +471,8 @@
   // ④先攻/後攻の表示 → 対戦開始 → アニマゾーンのアニマを表向きで公開
   // ※ いまは相手側を、この画面の中で自動で動かしています(通信でつなぐのは、あとで)
   let runId = 0;
+  let ownDeck = [];
+  let oppHandN = 0;
   const CANCEL = { cancelled: true };
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const overlayEl = () => document.getElementById('bfOverlay');
@@ -555,6 +590,7 @@
     renderPile(document.getElementById('bfGravePile'), 0);
     document.getElementById('bfGrave').textContent = 0;
     renderAnima(true);
+    ether = 0; etherCards = []; renderEther(); turn.started = false; turn.my = false; turn.phase = null; turn.drew = false; turn.noDraw = false; turn.placed = false;
     renderLife(0, 'oppLife', null);
     renderManaZone(document.getElementById('oppMana'), [], false);
     makeSlots(document.getElementById('oppAttack'), ATTACK_SLOTS);
@@ -563,7 +599,7 @@
     renderPile(document.getElementById('oppDeckPile'), OPP_PILE_LOOK);
     renderOppHand(0);
     fillAnimaSlot(document.getElementById('oppAnima'), animaOf(1), true);
-    let ownDeck = buildTestDeck();
+    ownDeck = buildTestDeck();
     let oppDeck = buildTestDeck();
     deckCount = ownDeck.length;
     updateDeck();
@@ -604,7 +640,7 @@
       showWait('相手の準備を待っています…');
     };
 
-    let oppHandN = 0;
+    oppHandN = 0;
     const drawOpp = async (n) => {
       for (let i = 0; i < n; i++) { oppHandN++; renderOppHand(oppHandN); await S(sleep(570)); }
     };
@@ -641,11 +677,117 @@
     }
     busy = false;
     updateDevButtons();
+    try {
+      await turnLoop(S, iAmFirst);
+    } catch (e) {
+      if (e !== CANCEL) throw e;
+    }
+  }
+
+  // ===== ターンの流れ: スタンド → メイン → アタック → エンド =====
+  // いま作ってあるのはスタンドフェイズだけ。メイン以降は、フェイズを進めるだけの状態
+  function renderEther(poppedIndex) {
+    [['bfEther', ether], ['oppEther', 0]].forEach(([id, lit]) => {
+      const box = document.getElementById(id);
+      box.textContent = '';
+      for (let i = 0; i < ETHER_MAX; i++) {
+        const dot = document.createElement('span');
+        const a = (-48 + i * 24) * Math.PI / 180;      // 弧を描いて5つ並べる
+        dot.className = 'bf-ether-dot' + (i < lit ? ' lit' : '') + (i === poppedIndex ? ' pop' : '');
+        dot.style.setProperty('--x', (4.4 * Math.sin(a)).toFixed(2));
+        dot.style.setProperty('--y', (4.4 * (1 - Math.cos(a)) * 1.3).toFixed(2));
+        box.appendChild(dot);
+      }
+    });
+  }
+  function chargeEther(mana) {
+    if (!canEther() || !manaCards.includes(mana)) return;
+    manaCards = manaCards.filter(m => m !== mana);
+    etherCards.push(mana.card);
+    ether++;
+    renderMana();
+    renderEther(ether - 1);
+  }
+  function placeMana(card) {
+    if (!canPlaceMana() || !handCards.includes(card)) return;
+    handCards = handCards.filter(c => c !== card);
+    manaCards.push({ card, tapped: false });         // スタンド状態で置く
+    turn.placed = true;
+    draggedFrom.cardId = null;
+    renderHand();
+    renderMana();
+    const last = document.querySelector('#bfMana .bf-mana-card:last-child');
+    if (last) last.classList.add('pop');
+    updateDevButtons();
+  }
+
+  let nextResolve = null;
+  function updatePhaseUI() {
+    const bar = document.getElementById('bfPhase');
+    bar.classList.toggle('hidden', !(gameActive && turn.started));
+    if (!gameActive || !turn.started) return;
+    const list = document.getElementById('bfPhaseList');
+    if (!list.children.length) PHASES.forEach(([key, label]) => { const s = document.createElement('span'); s.dataset.phase = key; s.textContent = label; list.appendChild(s); });
+    Array.from(list.children).forEach(s => s.classList.toggle('current', turn.my && s.dataset.phase === turn.phase));
+    const note = document.getElementById('bfPhaseNote');
+    const btn = document.getElementById('bfPhaseNext');
+    if (!turn.my) {
+      note.textContent = '相手のターン';
+      btn.disabled = true;
+      return;
+    }
+    const labels = { stand: 'メインフェイズへ', main: 'アタックフェイズへ', attack: 'エンドフェイズへ', end: 'ターンを終える' };
+    btn.textContent = labels[turn.phase] || '次のフェイズへ';
+    const blocked = needDraw() && deckCount >= 1 && handCards.length < MAX_HAND;
+    btn.disabled = blocked || !nextResolve;
+    if (turn.phase === 'stand') {
+      if (turn.noDraw) note.textContent = '先攻1ターン目はドローできません';
+      else if (blocked) note.textContent = '山札に触れて1枚ドローしてください';
+      else note.textContent = '手札→マナゾーン(1枚まで) / マナ→アニマでエーテル';
+    } else {
+      note.textContent = '';
+    }
+  }
+  const waitNext = () => new Promise(resolve => { nextResolve = resolve; updatePhaseUI(); });
+
+  async function myTurnFlow(S, noDraw) {
+    await S(showBanner('あなたのターン', 1300));
+    turn.my = true; turn.phase = 'stand'; turn.drew = false; turn.noDraw = noDraw; turn.placed = false;
+    // スタンドフェイズ: レスト状態のカードをすべてスタンドにする(いまはマナだけ。場のカードのレストはまだない)
+    manaCards.forEach(m => { m.tapped = false; });
+    renderMana();
+    updateDevButtons();
+    await S(waitNext());                       // ドロー・マナ・エーテルを済ませて「メインフェイズへ」
+    for (const phase of ['main', 'attack', 'end']) {
+      turn.phase = phase;
+      updateDevButtons();
+      await S(waitNext());
+    }
+    turn.my = false; turn.phase = null;
+    updateDevButtons();
+  }
+  async function oppTurnFlow(S, oppFirstTurn) {
+    turn.my = false; turn.phase = null;
+    updateDevButtons();
+    await S(showBanner('相手のターン', 1400));
+    if (!oppFirstTurn) { oppHandN++; renderOppHand(oppHandN); }   // 相手のターンは、まだ自動で進むだけ
+    await S(sleep(1500));
+  }
+  async function turnLoop(S, iAmFirst) {
+    turn.started = true;
+    let myTurn = iAmFirst, myNo = 0, oppNo = 0;
+    for (;;) {
+      if (myTurn) { myNo++; await myTurnFlow(S, iAmFirst && myNo === 1); }   // 先攻1ターン目だけ、ドローできない
+      else { oppNo++; await oppTurnFlow(S, !iAmFirst && oppNo === 1); }
+      myTurn = !myTurn;
+    }
   }
 
   function openBattle() {
     runId++;
     gameActive = false;
+    turn.started = false; turn.my = false; turn.phase = null; nextResolve = null;
+    ether = 0; etherCards = []; renderEther();
     hideOverlay();
     const normals = CARDS.slice().sort((a, b) => a.number - b.number).filter(c => getCardType(c) === 'normal');
     handCards = normals.slice(0, HAND_SIZE);
@@ -671,6 +813,7 @@
 
   function closeBattle() {
     runId++;               // 動いている開始の流れがあれば止める
+    nextResolve = null;
     hideOverlay();
     document.querySelectorAll('#battleStage .bf-fly').forEach(e => e.remove());
     busy = false;
@@ -683,6 +826,12 @@
   document.getElementById('devShuffle').addEventListener('click', shuffleDeck);
   document.getElementById('bfDeckZone').addEventListener('click', drawCard);   // ドローできるときは、山札に触れると1枚引く
   document.getElementById('devStart').addEventListener('click', startGame);
+  document.getElementById('bfPhaseNext').addEventListener('click', () => {
+    if (!nextResolve || document.getElementById('bfPhaseNext').disabled) return;
+    const go = nextResolve;
+    nextResolve = null;
+    go();
+  });
   document.querySelector('.bf-grave').addEventListener('click', openGrave);
   document.getElementById('closeGrave').addEventListener('click', closeGrave);
   document.getElementById('graveModal').addEventListener('click', (event) => {

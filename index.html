@@ -165,6 +165,11 @@
 <!-- 開発用: テストプレイ用バトルフィールド(自分側のみ)。あとで消す -->
  <section id="battleScreen" class="hidden" aria-label="バトルフィールド(テスト)">
   <div class="battle-stage" id="battleStage">
+   <div class="bf-phase hidden" id="bfPhase">
+    <div class="bf-phase-list" id="bfPhaseList"></div>
+    <div class="bf-phase-note" id="bfPhaseNote"></div>
+    <button type="button" class="menu-btn back bf-phase-next" id="bfPhaseNext">次のフェイズへ</button>
+   </div>
    <div class="bf-overlay hidden" id="bfOverlay"></div><!-- 開始演出(山札の準備・引き直しの確認・コイントス・先攻後攻)用 -->
    <div class="battle-opp">
     <div class="bf-board bf-opp-board">
@@ -172,7 +177,7 @@
      <div class="bf-panel bf-mana" id="oppMana"></div>
      <div class="bf-standby" id="oppStandby"></div>
      <div class="bf-attack" id="oppAttack"></div>
-     <div class="bf-panel bf-anima"><div class="bf-slot" id="oppAnima"></div></div>
+     <div class="bf-panel bf-anima"><div class="bf-slot" id="oppAnima"></div><div class="bf-ether" id="oppEther"></div></div>
      <div class="bf-panel bf-grave"><div class="bf-pile" id="oppGravePile"></div></div>
      <div class="bf-panel bf-deck"><div class="bf-pile" id="oppDeckPile"></div></div>
     </div>
@@ -184,9 +189,9 @@
     <div class="bf-panel bf-mana" id="bfMana"></div>
     <div class="bf-attack" id="bfAttack"></div>
     <div class="bf-standby" id="bfStandby"></div>
-    <div class="bf-panel bf-anima"><div class="bf-slot" id="bfAnima"><span class="bf-compass"></span></div></div>
+    <div class="bf-panel bf-anima" id="bfAnimaPanel"><div class="bf-slot" id="bfAnima"><span class="bf-compass"></span></div><div class="bf-ether" id="bfEther"></div></div>
     <div class="bf-panel bf-grave"><div class="bf-pile" id="bfGravePile"></div><div class="bf-number small" id="bfGrave"></div></div>
-    <div class="bf-panel bf-deck" id="bfDeckZone"><div class="bf-pile" id="bfDeckPile"></div><div class="bf-tip" id="bfDeck"></div></div>
+    <div class="bf-panel bf-deck" id="bfDeckZone"><div class="bf-pile" id="bfDeckPile"></div><div class="bf-tip" id="bfDeck"></div><div class="bf-draw-hint" id="bfDrawHint">山札に触れてドロー</div></div>
     </div>
     <div class="bf-hand" id="bfHand"></div>
    </div>
