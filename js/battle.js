@@ -306,7 +306,7 @@
     const box = document.querySelector('#bfDeckPile .bf-box');
     const cards = Array.from(box.children);   // 下のカードから順
     const n = cards.length;
-    const STEPS = 8;        // かたまりを引き抜いて重ねる回数
+    const STEPS = 6;        // かたまりを引き抜いて重ねる回数
     const STEP_MS = 300;    // 1回あたりの時間(短いほど速い)
     const OUT_Y = 4.6;      // 引き抜くときに、手前(画面の下)へずらす距離(cqw)
     const total = STEPS * STEP_MS;
