@@ -306,49 +306,43 @@
     const box = document.querySelector('#bfDeckPile .bf-box');
     const cards = Array.from(box.children);   // 下のカードから順
     const n = cards.length;
-    const STEPS = 11;       // かたまりを引き抜いて重ねる回数
-    const STEP_MS = 230;    // 1回あたりの時間(短いほど速い)
-    const OUT_Y = 4.8;      // 引き抜くときに、手前(画面の下)へずらす距離の目安(cqw)
+    const STEPS = 6;        // かたまりを引き抜いて重ねる回数
+    const STEP_MS = 250;    // 1回あたりの時間(短いほど速い)
+    const OUT_Y = 4.6;      // 引き抜くときに、手前(画面の下)へずらす距離(cqw)
     const total = STEPS * STEP_MS;
     const zOf = (i) => (i - (n - 1) / 2) * PILE_STEP;
-    const tf = (y, z, rot, x) => 'translateX(' + (x || 0) + 'cqw) translateY(' + y + 'cqw) translateZ(' + z + 'cqw) rotateZ(' + (rot || 0) + 'deg)';
-    const rnd = (a, b) => a + Math.random() * (b - a);
+    const tf = (y, z, rot) => 'translateY(' + y + 'cqw) translateZ(' + z + 'cqw) rotateZ(' + (rot || 0) + 'deg)';
 
     let order = cards.map((_, i) => i);   // いまの山の並び(下から)。中身は cards の番号
-    const frames = cards.map((_, i) => [{ offset: 0, transform: tf(0, zOf(i), 0, 0) }]);
+    const frames = cards.map((_, i) => [{ offset: 0, transform: tf(0, zOf(i), 0) }]);
     const at = (t) => t / total;
     for (let step = 0; step < STEPS; step++) {
       const t0 = step * STEP_MS;
-      const m = Math.max(2, Math.min(n - 1, Math.round(rnd(2, Math.max(3, n / 3)))));  // かたまりの大きさは毎回ばらばら
+      const m = Math.max(2, Math.min(n - 1, 3 + Math.floor(Math.random() * Math.max(1, Math.round(n / 4)))));
       const packet = order.slice(0, m);
       const rest = order.slice(m);
       const nextOrder = rest.concat(packet);
-      const pull = OUT_Y * rnd(0.7, 1.25);   // 引き抜く距離も毎回ばらばら
-      const sway = rnd(-0.8, 0.8);           // 横にも少しゆれる
       packet.forEach((e, j) => {
         const f = frames[e];
-        const lag = j * 9;                                            // かたまりの中のカードが、少しずつ遅れてばらけてついてくる
-        const fan = rnd(0.85, 1.15);                                  // カードごとに引き抜く距離が少し違う(扇のようにばらける)
-        const tilt = rnd(-3.5, 3.5);
-        f.push({ offset: at(t0), transform: tf(0, zOf(j), 0, 0), easing: 'ease-out' });
-        f.push({ offset: at(t0 + 0.30 * STEP_MS + lag), transform: tf(pull * fan, zOf(j), tilt, sway), easing: 'ease-in-out' });
-        f.push({ offset: at(t0 + 0.62 * STEP_MS + lag), transform: tf(pull * fan * 0.45, zOf(n - 1) + 2.6, tilt / 2, sway / 2), easing: 'ease-in' });
-        f.push({ offset: at(t0 + STEP_MS), transform: tf(0, zOf(rest.length + j), 0, 0) });
+        const lag = j * 6;                                            // かたまりの中で、少しずつ遅れてついてくる
+        const tilt = (Math.random() * 2 - 1) * 2;
+        f.push({ offset: at(t0), transform: tf(0, zOf(j), 0), easing: 'ease-out' });
+        f.push({ offset: at(t0 + 0.30 * STEP_MS + lag), transform: tf(OUT_Y, zOf(j), tilt), easing: 'ease-in-out' });
+        f.push({ offset: at(t0 + 0.62 * STEP_MS + lag), transform: tf(OUT_Y * 0.5, zOf(n - 1) + 2.4, tilt / 2), easing: 'ease-in' });
+        f.push({ offset: at(t0 + STEP_MS), transform: tf(0, zOf(rest.length + j), 0) });
       });
       rest.forEach((e, r) => {
         const f = frames[e];
-        // 残りの山は、かたまりが抜ける・乗るたびに、小さく揺れる
-        const bump = rnd(-0.25, 0.25);
-        f.push({ offset: at(t0), transform: tf(0, zOf(m + r), 0, 0) });
-        f.push({ offset: at(t0 + 0.30 * STEP_MS), transform: tf(bump, zOf(m + r), bump * 3, 0), easing: 'ease-in-out' });
-        f.push({ offset: at(t0 + 0.60 * STEP_MS), transform: tf(0, zOf(r), 0, 0) });
-        f.push({ offset: at(t0 + STEP_MS), transform: tf(-bump * 0.6, zOf(r), 0, 0) });
+        f.push({ offset: at(t0), transform: tf(0, zOf(m + r), 0) });
+        f.push({ offset: at(t0 + 0.30 * STEP_MS), transform: tf(0, zOf(m + r), 0), easing: 'ease-in-out' });
+        f.push({ offset: at(t0 + 0.60 * STEP_MS), transform: tf(0, zOf(r), 0) });
+        f.push({ offset: at(t0 + STEP_MS), transform: tf(0, zOf(r), 0) });
       });
       order = nextOrder;
     }
     const anims = cards.map((el, e) => {
       const f = frames[e].slice();
-      f.push({ offset: 1, transform: tf(0, zOf(order.indexOf(e)), 0, 0) });
+      f.push({ offset: 1, transform: tf(0, zOf(order.indexOf(e)), 0) });
       return el.animate(f, { duration: total, fill: 'forwards' });
     });
     await Promise.all(anims.map(a => a.finished.catch(() => null)));
