@@ -1045,3 +1045,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-life.attack-ready { box-shadow: 0 0 1.6cqw 0.4cqw rgba(255, 120, 120, 0.85); }
 .bf-life.drop-target { background: rgba(255, 140, 140, 0.3); }
 .bf-slot.filled.drop-target { box-shadow: 0 0 1.4cqw 0.4cqw rgba(255, 120, 120, 0.9); }
+
+/* ライフから手札に加わったカード */
+.bf-hand-card.arrive { animation: bf-arrive 0.55s ease-out; }
+@keyframes bf-arrive { from { translate: 0 -8cqw; opacity: 0; } to { translate: 0 0; opacity: 1; } }

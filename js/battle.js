@@ -239,7 +239,7 @@
   }
 
   // 墓地一覧
-  const graveCards = () => gameActive ? [] : CARDS.slice().sort((a, b) => a.number - b.number).slice(0, GRAVE_COUNT);
+  const graveCards = () => gameActive ? ownGrave.slice() : CARDS.slice().sort((a, b) => a.number - b.number).slice(0, GRAVE_COUNT);
   function openGrave() {
     const cards = graveCards();
     document.getElementById('graveModalTitle').textContent = '墓地(' + cards.length + '枚)';
@@ -377,6 +377,7 @@
   let ether = 0;
   let oppEther = 0;
   let oppLifeN = 0;
+  let ownLife = [], oppLife = [], ownGrave = [], oppGrave = [];   // ライフ・墓地にある実際のカード
   let etherCards = [];
   const ETHER_MAX = 5;
   const needDraw = () => gameActive && turn.my && turn.phase === 'stand' && !turn.drew && !turn.noDraw;
@@ -650,7 +651,7 @@
     document.getElementById('bfGrave').textContent = 0;
     renderAnima(true);
     ether = 0; etherCards = []; renderEther(); turn.started = false; turn.my = false; turn.phase = null; turn.drew = false; turn.noDraw = false; turn.placed = false;
-    oppLifeN = 0;
+    oppLifeN = 0; ownLife = []; oppLife = []; ownGrave = []; oppGrave = [];
     renderLife(0, 'oppLife', null);
     renderManaZone(document.getElementById('oppMana'), [], false);
     makeSlots(document.getElementById('oppAttack'), ATTACK_SLOTS);
@@ -675,7 +676,7 @@
       await S(shuffleAnim('bfDeckPile', 1));
       ownDeck = shuffled(ownDeck);
       for (let i = 1; i <= LIFE_COUNT; i++) {          // 山札の上からライフへ10枚
-        ownDeck.shift(); deckCount--; updateDeck();
+        ownLife.push(ownDeck.shift()); deckCount--; updateDeck();
         renderLife(i, 'bfLife', 'bfLifeCount');
         await S(sleep(110));
       }
@@ -707,7 +708,7 @@
     const flowOpp = async () => {
       await S(shuffleAnim('oppDeckPile', -1));
       oppDeck = shuffled(oppDeck);
-      for (let i = 1; i <= LIFE_COUNT; i++) { oppLifeN = i; renderLife(i, 'oppLife', null); await S(sleep(110)); }
+      for (let i = 1; i <= LIFE_COUNT; i++) { oppLife.push(oppDeck.shift()); oppLifeN = i; renderLife(i, 'oppLife', null); await S(sleep(110)); }
       renderManaZone(document.getElementById('oppMana'), [{ card: oppDeck.shift(), tapped: false }], false);
       await S(sleep(350));
       await drawOpp(5);
@@ -841,23 +842,95 @@
     entry.rested = true;
     el.classList.add('rested');
     if (target.id === 'oppLifePanel') {
-      const hit = Math.min(cardHit(entry.card), oppLifeN);
-      const cards = Array.from(document.querySelectorAll('#oppLife .bf-life-card')).slice(oppLifeN - hit);
-      await Promise.all(cards.map(c => c.animate([
-        { transform: getComputedStyle(c).transform, opacity: 1, filter: 'brightness(1.8)' },
-        { transform: 'translateY(2cqw) scale(1.3)', opacity: 0, filter: 'brightness(2.5)' }
-      ], { duration: 500, fill: 'forwards' }).finished.catch(() => null)));
-      if (run === runId) {
-        oppLifeN -= hit;
-        renderLife(oppLifeN, 'oppLife', null);
-        flashNote('ライフに' + hit + 'ヒット! 相手のライフ ' + oppLifeN);
-      }
+      await damageLife('opp', cardHit(entry.card), run);
     } else {
       flashNote('ユニットにアタック(ユニット同士の戦闘の結果は、まだ決まっていません)');
     }
     attacking = false;
     updatePhaseUI();
   }
+
+  // ===== ライフが減ったとき =====
+  // 減ったライフのカードは、トリガーがあるかをチェックする。
+  //  ・トリガーがない → 手札に加える
+  //  ・トリガーがある → 無償で発動するか、手札に加えるかを選ぶ(発動したカードは墓地へ)
+  // いまのカードにトリガーはないので、設定だけ入れてある。トリガーを持つカードは、カードのデータに trigger を付ける
+  // (cards.js の CARDS の各カードに trigger: { ... } を書き足す。効果の中身は、これから決める)
+  const hasTrigger = (card) => !!card.trigger;
+
+  function askTriggerChoice(card) {
+    return new Promise(resolve => {
+      const o = overlayEl();
+      o.textContent = '';
+      const box = document.createElement('div');
+      box.className = 'bf-ask';
+      box.innerHTML = '<div class="bf-ask-title"></div><div class="bf-ask-note">減ったライフのカードにトリガーがあります。</div><div class="bf-ask-buttons"></div>';
+      box.querySelector('.bf-ask-title').textContent = '「' + card.name + '」のトリガー';
+      const buttons = box.querySelector('.bf-ask-buttons');
+      [['無償で発動する', 'activate'], ['手札に加える', 'hand']].forEach(([label, value]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'menu-btn back';
+        btn.textContent = label;
+        btn.addEventListener('click', () => { hideOverlay(); resolve(value); });
+        buttons.appendChild(btn);
+      });
+      o.appendChild(box);
+      o.classList.remove('hidden');
+    });
+  }
+  function cardToHand(side, card) {
+    if (side === 'own') {
+      handCards.push(card);
+      renderHand();
+      const last = document.getElementById('bfHand').lastElementChild;
+      if (last) last.classList.add('arrive');
+    } else {
+      oppHandN++;
+      renderOppHand(oppHandN);
+    }
+    updateDevButtons();
+  }
+  function cardToGrave(side, card) {
+    if (side === 'own') {
+      ownGrave.push(card);
+      renderPile(document.getElementById('bfGravePile'), ownGrave.length);
+      document.getElementById('bfGrave').textContent = ownGrave.length;
+    } else {
+      oppGrave.push(card);
+      renderPile(document.getElementById('oppGravePile'), OPP_PILE_LOOK);   // 相手の墓地の枚数は見せない
+    }
+  }
+  // side のライフを hit 枚ぶん減らし、減ったカードを順に処理する
+  async function damageLife(side, hit, run) {
+    const life = side === 'own' ? ownLife : oppLife;
+    const boxId = side === 'own' ? 'bfLife' : 'oppLife';
+    const n = Math.min(hit, life.length);
+    if (n <= 0) return;
+    const els = Array.from(document.querySelectorAll('#' + boxId + ' .bf-life-card')).slice(life.length - n);
+    await Promise.all(els.map(c => c.animate([
+      { transform: getComputedStyle(c).transform, opacity: 1, filter: 'brightness(1.8)' },
+      { transform: 'translateY(' + (side === 'own' ? -2 : 2) + 'cqw) scale(1.3)', opacity: 0, filter: 'brightness(2.5)' }
+    ], { duration: 500, fill: 'forwards' }).finished.catch(() => null)));
+    if (run !== undefined && run !== runId) return;
+    const lost = life.splice(life.length - n, n);
+    if (side === 'own') renderLife(life.length, 'bfLife', 'bfLifeCount');
+    else { oppLifeN = life.length; renderLife(life.length, 'oppLife', null); }
+    for (const card of lost) {
+      if (!hasTrigger(card)) { cardToHand(side, card); continue; }
+      // 自分なら選ぶ。相手は(まだ操作できないので)自動で選ぶ
+      const choice = side === 'own' ? await askTriggerChoice(card) : (Math.random() < 0.5 ? 'activate' : 'hand');
+      if (run !== undefined && run !== runId) return;
+      if (choice === 'activate') {
+        cardToGrave(side, card);
+        await showBanner((side === 'own' ? '' : '相手が') + 'トリガー発動: ' + card.name, 1400);   // 効果の中身は、まだ決まっていない
+      } else {
+        cardToHand(side, card);
+      }
+    }
+    flashNote(side === 'own' ? 'ライフが' + n + '減りました' : 'ライフに' + n + 'ヒット! 相手のライフ ' + life.length);
+  }
+  window.battleDev = { damageLife: (side, hit) => damageLife(side, hit) };   // (テスト用。あとで消す)
 
   let nextResolve = null;
   function updatePhaseUI() {
