@@ -855,18 +855,6 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
     radial-gradient(circle at 50% 50%, rgba(200, 220, 255, 0.55) 0 8%, transparent 9%),
     linear-gradient(160deg, #2c4f96, #0f2150);
 }
-.bf-face-front, .bf-face-back {
-  width: var(--w); height: var(--t); left: calc(var(--w) / -2); top: calc(var(--t) / -2);
-  background: repeating-linear-gradient(180deg, #e8d7a3 0 calc(var(--step) / 2), #6b5a34 calc(var(--step) / 2) var(--step));
-}
-.bf-face-front { transform: translateY(calc(var(--h) / 2)) rotateX(-90deg); }
-.bf-face-back { transform: translateY(calc(var(--h) / -2)) rotateX(90deg); filter: brightness(0.7); }
-.bf-face-left, .bf-face-right {
-  width: var(--t); height: var(--h); left: calc(var(--t) / -2); top: calc(var(--h) / -2);
-  background: repeating-linear-gradient(90deg, #d2c08c 0 calc(var(--step) / 2), #5d4e2d calc(var(--step) / 2) var(--step));
-}
-.bf-face-right { transform: translateX(calc(var(--w) / 2)) rotateY(90deg); filter: brightness(0.8); }
-.bf-face-left { transform: translateX(calc(var(--w) / -2)) rotateY(-90deg); filter: brightness(0.6); }
 .bf-mana-row { height: 11.4cqw; }
 .bf-mana-card { width: 3.8cqw; height: 5.3cqw; font-size: 1.3cqw; }
 
@@ -945,7 +933,6 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .battle-dev .menu-btn { width: auto; padding: 8px 18px; }
 .battle-dev .menu-btn:disabled { opacity: 0.5; cursor: default; }
 /* シャッフル中に動かすカード */
-.bf-temp-card { backface-visibility: visible; }
 /* ドロー中に山札から手札へ飛ぶカード(裏→表にめくれる) */
 .bf-fly { position: absolute; z-index: 50; pointer-events: none; transform-style: preserve-3d; }
 .bf-fly > div {
