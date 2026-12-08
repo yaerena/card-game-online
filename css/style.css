@@ -796,6 +796,9 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 
 /* デッキにカーソルを合わせると、残り枚数を出す */
 .bf-deck { cursor: help; }
+/* ドローできるとき(自分の山札)は、触れると引ける */
+#bfDeckZone.can-draw { cursor: pointer; }
+#bfDeckZone.can-draw:hover .bf-pile { filter: drop-shadow(0 0 1cqw rgba(244, 217, 154, 0.85)); }
 .bf-tip {
   display: none;
   position: absolute;
@@ -978,7 +981,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   background: radial-gradient(circle at 35% 30%, #fff1b8, #e0b445 55%, #a67816);
   border: 0.5cqw solid #c9962b; box-shadow: 0 0 2cqw rgba(244, 217, 154, 0.5);
 }
-.bf-coin-face.tails { transform: rotateY(180deg); background: radial-gradient(circle at 35% 30%, #e8eefc, #a9b8d6 55%, #6f7f9f); border-color: #8392b2; color: #26324f; }
+.bf-coin-face.tails { transform: rotateX(180deg); background: radial-gradient(circle at 35% 30%, #e8eefc, #a9b8d6 55%, #6f7f9f); border-color: #8392b2; color: #26324f; }
 .bf-coin-label { font-size: 2.6cqw; font-weight: 900; color: #f4d99a; text-shadow: 0 0.2cqw 0.4cqw #000; }
 .bf-slot.filled.facedown {
   background: radial-gradient(circle at 50% 50%, rgba(200, 220, 255, 0.55) 0 8%, transparent 9%), linear-gradient(160deg, #26468a, #0f2150);

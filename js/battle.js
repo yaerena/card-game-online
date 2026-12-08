@@ -301,9 +301,10 @@
     renderPile(document.getElementById('bfDeckPile'), deckCount);
     document.getElementById('bfDeck').textContent = '残り' + deckCount + '枚';
   }
+  const canDraw = () => !busy && deckCount >= 1 && handCards.length < MAX_HAND;
   function updateDevButtons() {
     document.getElementById('devShuffle').disabled = busy || deckCount < 2;
-    document.getElementById('devDraw').disabled = busy || deckCount < 1 || handCards.length >= MAX_HAND;
+    document.getElementById('bfDeckZone').classList.toggle('can-draw', canDraw());
     document.getElementById('devStart').disabled = busy;
   }
 
@@ -515,9 +516,9 @@
     const coin = wrap.firstElementChild;
     const end = 360 * 5 + (heads ? 0 : 180);
     const anim = coin.animate([
-      { transform: 'translateY(0) rotateY(0deg)', easing: 'ease-out' },
-      { transform: 'translateY(-8cqw) rotateY(' + (end * 0.5) + 'deg)', offset: 0.45, easing: 'ease-in' },
-      { transform: 'translateY(0) rotateY(' + end + 'deg)' }
+      { transform: 'translateY(0) rotateX(0deg)', easing: 'ease-out' },
+      { transform: 'translateY(-8cqw) rotateX(' + (end * 0.5) + 'deg)', offset: 0.45, easing: 'ease-in' },
+      { transform: 'translateY(0) rotateX(' + end + 'deg)' }
     ], { duration: 2000, fill: 'forwards' });
     await anim.finished.catch(() => null);
     label.style.visibility = '';
@@ -680,7 +681,7 @@
   document.getElementById('testBattleButton').addEventListener('click', openBattle);
   document.getElementById('exitBattle').addEventListener('click', closeBattle);
   document.getElementById('devShuffle').addEventListener('click', shuffleDeck);
-  document.getElementById('devDraw').addEventListener('click', drawCard);
+  document.getElementById('bfDeckZone').addEventListener('click', drawCard);   // ドローできるときは、山札に触れると1枚引く
   document.getElementById('devStart').addEventListener('click', startGame);
   document.querySelector('.bf-grave').addEventListener('click', openGrave);
   document.getElementById('closeGrave').addEventListener('click', closeGrave);
