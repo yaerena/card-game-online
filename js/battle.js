@@ -322,12 +322,13 @@
       const packet = order.slice(0, m);
       const rest = order.slice(m);
       const nextOrder = rest.concat(packet);
+      const pTilt = (Math.random() * 2 - 1) * 2.5;      // 束ぜんたいで同じ傾き・同じ距離で動く
+      const pDy = OUT_Y * (0.8 + Math.random() * 0.4);
+      const pDx = (Math.random() * 2 - 1) * 0.6;
       packet.forEach((e, j) => {
         const f = frames[e];
-        const lag = j * Math.min(6, 90 / m) ;                                            // かたまりの中で、少しずつ遅れてついてくる
-        const tilt = (Math.random() * 2 - 1) * 3;
-        const dy = OUT_Y * (0.6 + Math.random() * 0.8);   // カード1枚ずつ引き抜く距離が違い、1枚1枚が見える
-        const dx = (Math.random() * 2 - 1) * 0.9;
+        const lag = j * 0.4;   // 束のまま、ほぼ同時に動く                                           // かたまりの中で、少しずつ遅れてついてくる
+        const tilt = pTilt, dy = pDy, dx = pDx;
         f.push({ offset: at(t0), transform: tf(0, zOf(j), 0), easing: 'ease-out' });
         f.push({ offset: at(t0 + 0.30 * STEP_MS + lag), transform: tf(dy, zOf(j), tilt, dx), easing: 'ease-in-out' });
         f.push({ offset: at(t0 + 0.62 * STEP_MS + lag), transform: tf(dy * 0.5, zOf(n - 1) + 2.4, tilt / 2, dx / 2), easing: 'ease-in' });
