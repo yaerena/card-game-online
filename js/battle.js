@@ -66,6 +66,7 @@
     draggedFrom.cardId = null;
     screen.classList.remove('bf-dropping');
     renderHand();
+    updateDevButtons();
     renderField({ zone, index });
   }
 
@@ -279,6 +280,137 @@
     }
   }
 
+  // ===== 山札の演出: シャッフル / ドロー =====
+  // (テスト用の「山札をシャッフル」「1枚ドロー」ボタンから動かす)
+  const MAX_HAND = 10;
+  let deckCount = DECK_COUNT;
+  let busy = false; // 演出中は、次の演出を始めない
+
+  function updateDeck() {
+    renderPile(document.getElementById('bfDeckPile'), deckCount);
+    document.getElementById('bfDeck').textContent = '残り' + deckCount + '枚';
+  }
+  function updateDevButtons() {
+    document.getElementById('devShuffle').disabled = busy || deckCount < 2;
+    document.getElementById('devDraw').disabled = busy || deckCount < 1 || handCards.length >= MAX_HAND;
+  }
+
+  // シャッフル: 山が左右2つに分かれ、カードが交互に重なり合う(2回)
+  async function shuffleDeck() {
+    if (busy || deckCount < 2) return;
+    busy = true;
+    updateDevButtons();
+    const pile = document.getElementById('bfDeckPile');
+    const realBox = pile.querySelector('.bf-box');
+    const K = Math.min(12, deckCount - (deckCount % 2));
+    const half = K / 2;
+    const DZ = 0.22;      // カード1枚ぶんの重なりの高さ(cqw)
+    const SPLIT_X = 6.8;  // 左右に分かれる距離(cqw)
+    const CYCLES = 2;
+    const CYCLE_MS = 1000;
+    const total = CYCLES * CYCLE_MS;
+
+    const box = document.createElement('div');
+    box.className = 'bf-box';
+    box.style.transform = realBox.style.transform;
+    const cards = [];
+    for (let k = 0; k < K; k++) {
+      const el = document.createElement('div');
+      el.className = 'bf-face bf-face-top bf-temp-card';
+      el.style.transform = 'translateZ(' + (k * DZ) + 'cqw)';
+      box.appendChild(el);
+      cards.push(el);
+    }
+    pile.appendChild(box);
+    realBox.style.visibility = 'hidden';
+
+    const tf = (x, z, rot) => 'translateX(' + x + 'cqw) translateZ(' + z + 'cqw) rotateZ(' + (rot || 0) + 'deg)';
+    let pos = cards.map((_, k) => k);
+    const frames = cards.map(() => []);
+    for (let c = 0; c < CYCLES; c++) {
+      const t0 = c * CYCLE_MS;
+      const nextPos = [];
+      cards.forEach((_, k) => {
+        const p = pos[k];
+        const left = p < half;
+        const inHalf = left ? p : p - half;
+        const merged = inHalf * 2 + (left ? 0 : 1); // 左右から交互に重なる
+        nextPos[k] = merged;
+        const split = tf(left ? -SPLIT_X : SPLIT_X, inHalf * DZ + 0.4, left ? -5 : 5);
+        const f = frames[k];
+        f.push({ offset: t0 / total, transform: tf(0, p * DZ), easing: 'ease-in-out' });
+        f.push({ offset: (t0 + 300) / total, transform: split });
+        f.push({ offset: (t0 + 400 + 40 * merged) / total, transform: split, easing: 'ease-in' });
+        f.push({ offset: (t0 + 400 + 40 * merged + 120) / total, transform: tf(0, merged * DZ) });
+      });
+      pos = nextPos;
+    }
+    const anims = cards.map((el, k) => {
+      const f = frames[k].slice();
+      f.push({ offset: 1, transform: tf(0, pos[k] * DZ) });
+      f[0].offset = 0;
+      return el.animate(f, { duration: total, fill: 'forwards' });
+    });
+    await Promise.all(anims.map(a => a.finished.catch(() => null)));
+    box.remove();
+    realBox.style.visibility = '';
+    busy = false;
+    updateDevButtons();
+  }
+
+  // ドロー: 山札の一番上のカードが、裏向きで持ち上がり、くるっと表に返りながら手札へ飛んでいく
+  async function drawCard() {
+    if (busy || deckCount < 1 || handCards.length >= MAX_HAND) return;
+    busy = true;
+    const pile = document.getElementById('bfDeckPile');
+    const startRect = pile.querySelector('.bf-face-top').getBoundingClientRect();
+    const pool = CARDS.filter(c => getCardType(c) === 'normal');
+    const card = pool[Math.floor(Math.random() * pool.length)];
+    deckCount--;
+    handCards.push(card);
+    updateDeck();
+    renderHand();
+    updateDevButtons();
+
+    const hand = document.getElementById('bfHand');
+    const newEl = hand.lastElementChild;
+    newEl.style.visibility = 'hidden';
+    const stage = document.getElementById('battleStage');
+    const sr = stage.getBoundingClientRect();
+    const target = newEl.getBoundingClientRect();
+    const w = newEl.offsetWidth;
+    const h = newEl.offsetHeight;
+    const tx = target.left + target.width / 2;
+    const ty = target.top + target.height / 2;
+    const sx = startRect.left + startRect.width / 2 - tx;
+    const sy = startRect.top + startRect.height / 2 - ty;
+    const rot = parseFloat(newEl.style.getPropertyValue('--offset')) * 3;
+
+    const fly = document.createElement('div');
+    fly.className = 'bf-fly';
+    fly.style.width = w + 'px';
+    fly.style.height = h + 'px';
+    fly.style.left = (tx - sr.left - w / 2) + 'px';
+    fly.style.top = (ty - sr.top - h / 2) + 'px';
+    fly.innerHTML = '<div class="bf-fly-back"></div><div class="bf-fly-front"><span class="bf-hand-number"></span><span class="bf-hand-name"></span></div>';
+    fly.querySelector('.bf-hand-number').textContent = card.number;
+    fly.querySelector('.bf-hand-name').textContent = card.name;
+    stage.appendChild(fly);
+
+    const P = 'perspective(900px) ';
+    const anim = fly.animate([
+      { transform: P + 'translate(' + sx + 'px,' + sy + 'px) scale(' + (startRect.width / w) + ') rotateY(0deg)', offset: 0 },
+      { transform: P + 'translate(' + sx + 'px,' + (sy - h * 0.35) + 'px) scale(1.05) rotateY(0deg)', offset: 0.22 },
+      { transform: P + 'translate(' + (sx * 0.35) + 'px,' + (sy * 0.35 - h * 0.55) + 'px) scale(1.2) rotateY(90deg)', offset: 0.6 },
+      { transform: P + 'translate(0px,0px) scale(1) rotate(' + rot + 'deg) rotateY(180deg)', offset: 1 }
+    ], { duration: 900, easing: 'cubic-bezier(0.3, 0.6, 0.3, 1)', fill: 'forwards' });
+    await anim.finished.catch(() => null);
+    fly.remove();
+    newEl.style.visibility = '';
+    busy = false;
+    updateDevButtons();
+  }
+
   function openBattle() {
     const normals = CARDS.slice().sort((a, b) => a.number - b.number).filter(c => getCardType(c) === 'normal');
     handCards = normals.slice(0, HAND_SIZE);
@@ -293,8 +425,10 @@
     renderAnima();
     renderOpponent();
     closeGrave();
-    renderPile(document.getElementById('bfDeckPile'), DECK_COUNT);
-    document.getElementById('bfDeck').textContent = '残り' + DECK_COUNT + '枚';
+    deckCount = DECK_COUNT;
+    busy = false;
+    updateDeck();
+    updateDevButtons();
     renderPile(document.getElementById('bfGravePile'), GRAVE_COUNT);
     document.getElementById('bfGrave').textContent = GRAVE_COUNT;
     screen.classList.remove('hidden');
@@ -306,6 +440,8 @@
 
   document.getElementById('testBattleButton').addEventListener('click', openBattle);
   document.getElementById('exitBattle').addEventListener('click', closeBattle);
+  document.getElementById('devShuffle').addEventListener('click', shuffleDeck);
+  document.getElementById('devDraw').addEventListener('click', drawCard);
   document.querySelector('.bf-grave').addEventListener('click', openGrave);
   document.getElementById('closeGrave').addEventListener('click', closeGrave);
   document.getElementById('graveModal').addEventListener('click', (event) => {

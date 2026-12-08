@@ -939,3 +939,26 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   74%  { transform: translateY(0.3cqw) scale(0.97); opacity: 1; filter: brightness(1.1); }
   100% { transform: translateY(0) scale(1); opacity: 1; filter: none; }
 }
+
+/* 開発用: 演出を試すボタン */
+.battle-dev { position: absolute; left: 16px; top: 16px; z-index: 5; display: flex; gap: 8px; }
+.battle-dev .menu-btn { width: auto; padding: 8px 18px; }
+.battle-dev .menu-btn:disabled { opacity: 0.5; cursor: default; }
+/* シャッフル中に動かすカード */
+.bf-temp-card { backface-visibility: visible; }
+/* ドロー中に山札から手札へ飛ぶカード(裏→表にめくれる) */
+.bf-fly { position: absolute; z-index: 50; pointer-events: none; transform-style: preserve-3d; }
+.bf-fly > div {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border: 0.2cqw solid #c9b27a;
+  border-radius: 0.8cqw;
+  backface-visibility: hidden;
+}
+.bf-fly-back {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(200, 220, 255, 0.55) 0 8%, transparent 9%),
+    linear-gradient(160deg, #2c4f96, #0f2150);
+}
+.bf-fly-front { transform: rotateY(180deg); background: linear-gradient(160deg, #2a4d8f, #0f1f45); color: #f4d99a; text-align: center; }
