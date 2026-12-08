@@ -21,6 +21,33 @@
     }
   }
 
+  // ===== コスト =====
+  // いまのカードには、ためしに1〜5のコストをランダムに振る(読み込むたびに決まり、同じカードは同じコスト)。
+  // 本物のコストが決まったら、ここを差し替える
+  const costTable = new Map();
+  function cardCost(card) {
+    if (!costTable.has(card.id)) costTable.set(card.id, 1 + Math.floor(Math.random() * 5));
+    return costTable.get(card.id);
+  }
+  // 色の決まり: コストを払うには、そのカードと同じ色のマナが最低1つ含まれていること。
+  // いまはカードに色が付いていないので、決まりだけ入れてある(色が決まったら ENFORCE_COLOR を true にする)
+  const ENFORCE_COLOR = false;
+  const colorsOf = (card) => (card.tags || []).filter(t => t.indexOf('color_') === 0 && t !== 'color_none');
+  const sameColor = (card, manaCard) => colorsOf(card).some(c => colorsOf(manaCard).includes(c));
+  // レスト中のマナ(pending)から、コストぶんの払うマナを選ぶ。払えないときは null
+  function pickPayment(card, pending, cost) {
+    if (pending.length < cost) return null;
+    const picked = [];
+    if (ENFORCE_COLOR && colorsOf(card).length) {
+      const match = pending.find(m => sameColor(card, m.card));
+      if (!match) return null;
+      picked.push(match);
+    }
+    pending.forEach(m => { if (picked.length < cost && !picked.includes(m)) picked.push(m); });
+    return picked;
+  }
+  const restedMana = () => manaCards.filter(m => m.tapped && !m.locked);
+
   // 自分の手札と場(テスト用の状態)。手札のカードを空いている場へドラッグすると召喚できる
   // ※ コストの支払い・カードの種類による置ける場所の違いは、まだ決まっていないので見ていない
   let handCards = [];
@@ -37,7 +64,8 @@
       el.setAttribute('role', 'button');
       el.tabIndex = 0;
       el.style.setProperty('--offset', i - mid);
-      el.innerHTML = '<span class="bf-hand-number"></span><span class="bf-hand-name"></span>';
+      el.innerHTML = '<span class="bf-cost"></span><span class="bf-hand-number"></span><span class="bf-hand-name"></span>';
+      el.querySelector('.bf-cost').textContent = cardCost(card);
       el.querySelector('.bf-hand-number').textContent = card.number;
       el.querySelector('.bf-hand-name').textContent = card.name;
       el.addEventListener('click', () => openCardZoom(card, { reveal: true }));
@@ -64,6 +92,17 @@
   function summon(zone, index) {
     const card = handCards.find(c => c.id === draggedFrom.cardId);
     if (!card || field[zone][index] || !canSummon()) return;
+    if (gameActive) {
+      // メインフェイズ: レスト中のマナの数ぶんがコストになる。払うと、使ったマナを暗くしてロックする
+      const cost = cardCost(card);
+      const pending = restedMana();
+      if (pending.length < cost) { flashNote('コストが足りません(必要 ' + cost + ' / レスト中のマナ ' + pending.length + ')'); return; }
+      const pay = pickPayment(card, pending, cost);
+      if (!pay) { flashNote('このカードと同じ色のマナが、コストに必要です'); return; }
+      pay.forEach(m => { m.locked = true; });
+      flash = null;
+      renderMana();
+    }
     handCards = handCards.filter(c => c !== card);
     field[zone][index] = { card, rested: false };   // 場のカードは、レスト/スタンドの状態を持つ
     draggedFrom.cardId = null;
@@ -157,20 +196,20 @@
   let gameActive = false; // 「ゲーム開始の流れ」を動かしている間は true(墓地などの仮データを出さない)
   const MANA_PER_ROW = 6;
   // マナゾーンを描く。toggle=true: クリックで使用済み/未使用を切り替え(自分側のテスト用)、false: クリックで拡大
-  function renderManaZone(zone, list, toggle, onCharge) {
+  function renderManaZone(zone, list, toggle, onCharge, onTap) {
     zone.textContent = '';
     const row = document.createElement('div');
     row.className = 'bf-mana-row';
     list.forEach((mana, i) => {
       const el = document.createElement('button');
       el.type = 'button';
-      el.className = 'bf-mana-card' + (mana.tapped ? ' tapped' : '');
+      el.className = 'bf-mana-card' + (mana.tapped ? ' tapped' : '') + (mana.locked ? ' locked' : '');
       // 横が詰まったら、2列目(手前側)に並べる
       el.style.left = (1.6 + (i % MANA_PER_ROW) * 2.6) + 'cqw';
       el.style.top = (0.3 + Math.floor(i / MANA_PER_ROW) * 5.6) + 'cqw';
       el.textContent = mana.card.number;
-      el.title = mana.card.name + (mana.tapped ? '(使用済み)' : '(未使用)');
-      el.addEventListener('click', toggle
+      el.title = mana.card.name + (mana.locked ? '(コストに使用済み)' : mana.tapped ? '(レスト)' : '(スタンド)');
+      el.addEventListener('click', onTap ? () => onTap(mana) : toggle
         ? () => { mana.tapped = !mana.tapped; renderMana(); }
         : () => openCardZoom(mana.card, { reveal: true, noFlip: true }));
       // 自分のマナは、スタンドフェイズにアニマの上へドラッグして離すと、エーテルとして溜められる
@@ -193,7 +232,7 @@
     zone.appendChild(row);
   }
   function renderMana() {
-    renderManaZone(document.getElementById('bfMana'), manaCards, !gameActive, gameActive);
+    renderManaZone(document.getElementById('bfMana'), manaCards, !gameActive, gameActive, gameActive ? tapMana : null);
   }
 
   // 墓地一覧
@@ -266,7 +305,8 @@
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'bf-slot filled';
-    el.innerHTML = '<span class="bf-anima-number"></span><span class="bf-anima-name"></span>';
+    el.innerHTML = '<span class="bf-cost"></span><span class="bf-anima-number"></span><span class="bf-anima-name"></span>';
+    el.querySelector('.bf-cost').textContent = cardCost(card);
     el.querySelector('.bf-anima-number').textContent = card.number;
     el.querySelector('.bf-anima-name').textContent = card.name;
     el.addEventListener('click', () => openCardZoom(card, { reveal: true, noFlip: true }));
@@ -329,12 +369,14 @@
   // ターンの状態(ゲーム開始の流れの中でだけ使う)。ドローは、スタンドフェイズに1回だけ、山札に触れて行う
   const turn = { started: false, my: false, phase: null, drew: false, noDraw: false, placed: false };
   let ether = 0;
+  let oppEther = 0;
   let etherCards = [];
   const ETHER_MAX = 5;
   const needDraw = () => gameActive && turn.my && turn.phase === 'stand' && !turn.drew && !turn.noDraw;
   const canDraw = () => !busy && deckCount >= 1 && handCards.length < MAX_HAND && (!gameActive || needDraw());
   // 召喚はメインフェイズに行う(ゲーム開始の流れの外のテストバトルでは、いつでもできる)
   const canSummon = () => !gameActive || (turn.my && turn.phase === 'main');
+  const canTapMana = () => gameActive && turn.my && turn.phase === 'main';
   const canPlaceMana = () => gameActive && turn.my && turn.phase === 'stand' && !turn.placed && handCards.length > 0;
   const canEther = () => gameActive && turn.my && turn.phase === 'stand' && ether < ETHER_MAX;
   const PHASES = [['stand', 'スタンドフェイズ'], ['main', 'メインフェイズ'], ['attack', 'アタックフェイズ'], ['end', 'エンドフェイズ']];
@@ -437,7 +479,7 @@
     fly.style.height = h + 'px';
     fly.style.left = (tx - sr.left - w / 2) + 'px';
     fly.style.top = (ty - sr.top - h / 2) + 'px';
-    fly.innerHTML = '<div class="bf-fly-back"></div><div class="bf-fly-front"><span class="bf-hand-number"></span><span class="bf-hand-name"></span></div>';
+    fly.innerHTML = '<div class="bf-fly-back"></div><div class="bf-fly-front"><span class="bf-cost">' + cardCost(card) + '</span><span class="bf-hand-number"></span><span class="bf-hand-name"></span></div>';
     fly.querySelector('.bf-hand-number').textContent = card.number;
     fly.querySelector('.bf-hand-name').textContent = card.name;
     stage.appendChild(fly);
@@ -696,15 +738,17 @@
   // ===== ターンの流れ: スタンド → メイン → アタック → エンド =====
   // いま作ってあるのはスタンドフェイズだけ。メイン以降は、フェイズを進めるだけの状態
   function renderEther(poppedIndex) {
-    [['bfEther', ether], ['oppEther', 0]].forEach(([id, lit]) => {
+    [['bfEther', ether, false], ['oppEther', oppEther, true]].forEach(([id, lit, opp]) => {
       const box = document.getElementById(id);
       box.textContent = '';
       for (let i = 0; i < ETHER_MAX; i++) {
         const dot = document.createElement('span');
         const a = (-48 + i * 24) * Math.PI / 180;      // 弧を描いて5つ並べる
         dot.className = 'bf-ether-dot' + (i < lit ? ' lit' : '') + (i === poppedIndex ? ' pop' : '');
-        dot.style.setProperty('--x', (4.4 * Math.sin(a)).toFixed(2));
-        dot.style.setProperty('--y', (4.4 * (1 - Math.cos(a)) * 1.3).toFixed(2));
+        // 相手側は、相手から見て自分側と同じ構図になるよう、上下左右を反転する(点灯も相手の左から順)
+        const x = 4.4 * Math.sin(a), y = 4.4 * (1 - Math.cos(a)) * 1.3, yMax = 4.4 * (1 - Math.cos(48 * Math.PI / 180)) * 1.3;
+        dot.style.setProperty('--x', (opp ? -x : x).toFixed(2));
+        dot.style.setProperty('--y', (opp ? yMax - y : y).toFixed(2));
         box.appendChild(dot);
       }
     });
@@ -728,6 +772,24 @@
     const last = document.querySelector('#bfMana .bf-mana-card:last-child');
     if (last) last.classList.add('pop');
     updateDevButtons();
+  }
+
+  // メインフェイズ: マナをタップするとレスト(コストにするぶん)。まだ確定ではなく、使う前ならもう一度タップでスタンドに戻せる
+  function tapMana(mana) {
+    if (!canTapMana()) { openCardZoom(mana.card, { reveal: true, noFlip: true }); return; }
+    if (mana.locked) return;
+    flash = null;
+    mana.tapped = !mana.tapped;
+    renderMana();
+    updatePhaseUI();
+  }
+  let flash = null;
+  let flashTimer = null;
+  function flashNote(text) {
+    flash = text;
+    updatePhaseUI();
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => { flash = null; updatePhaseUI(); }, 2800);
   }
 
   let nextResolve = null;
@@ -754,10 +816,11 @@
       else if (blocked) note.textContent = '山札に触れて1枚ドローしてください';
       else note.textContent = '手札→マナゾーン(1枚まで) / マナ→アニマでエーテル';
     } else if (turn.phase === 'main') {
-      note.textContent = '手札のカードを場へドラッグして召喚';
+      note.textContent = 'マナをタップでレスト(使えるコスト ' + restedMana().length + ')→手札を場へドラッグして召喚';
     } else {
       note.textContent = '';
     }
+    if (flash) note.textContent = flash;
   }
   const waitNext = () => new Promise(resolve => { nextResolve = resolve; updatePhaseUI(); });
 
@@ -777,7 +840,7 @@
     await S(showBanner('あなたのターン', 1300));
     turn.my = true; turn.phase = 'stand'; turn.drew = false; turn.noDraw = noDraw; turn.placed = false;
     // スタンドフェイズ: レスト状態のカードをすべてスタンドにする(いまはマナだけ。場のカードのレストはまだない)
-    manaCards.forEach(m => { m.tapped = false; });
+    manaCards.forEach(m => { m.tapped = false; m.locked = false; });   // レストも、コストに使ってロックしたマナも、スタンドに戻る
     renderMana();
     untapField();
     updateDevButtons();
