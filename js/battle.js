@@ -44,7 +44,7 @@
       // 手札のカードを、空いている場へドラッグすると召喚できる(マウス・タッチ画面どちらでも)
       setupPointerDrag(el, {
         ghostParent: document.getElementById('battleStage'),
-        targetAt: (under) => (canPlaceMana() && under.closest('#bfMana')) || under.closest('.bf-slot[data-zone]:not(.filled)'),
+        targetAt: (under) => (canPlaceMana() && under.closest('#bfMana')) || (canSummon() ? under.closest('.bf-slot[data-zone]:not(.filled)') : null),
         onStart: () => {
           draggedFrom.cardId = card.id; screen.classList.add('bf-dropping'); el.classList.add('dragging');
           if (canPlaceMana()) document.getElementById('bfMana').classList.add('mana-ready');
@@ -63,9 +63,9 @@
   // 自分の場(アタックライン・スタンバイライン)を描く。空いている枠には、手札のカードを落とせる
   function summon(zone, index) {
     const card = handCards.find(c => c.id === draggedFrom.cardId);
-    if (!card || field[zone][index]) return;
+    if (!card || field[zone][index] || !canSummon()) return;
     handCards = handCards.filter(c => c !== card);
-    field[zone][index] = card;
+    field[zone][index] = { card, rested: false };   // 場のカードは、レスト/スタンドの状態を持つ
     draggedFrom.cardId = null;
     screen.classList.remove('bf-dropping');
     renderHand();
@@ -77,9 +77,16 @@
     [['attack', 'bfAttack'], ['standby', 'bfStandby']].forEach(([zone, boxId]) => {
       const box = document.getElementById(boxId);
       box.textContent = '';
-      field[zone].forEach((card, index) => {
-        if (card) {
-          const el = makeFieldCard(card);
+      field[zone].forEach((entry, index) => {
+        if (entry) {
+          const el = makeFieldCard(entry.card);
+          el.classList.toggle('rested', entry.rested);
+          // (テスト用)場のカードを右クリックすると、レスト/スタンドを切り替えられる。アタックを作るまでの仮の操作
+          el.addEventListener('contextmenu', (event) => {
+            event.preventDefault();
+            entry.rested = !entry.rested;
+            el.classList.toggle('rested', entry.rested);
+          });
           // 召喚した直後のカードは、枠の少し上に浮かんでから、場にふわっと降りる演出をつける
           if (justSummoned && justSummoned.zone === zone && justSummoned.index === index) {
             el.classList.add('summoning');
@@ -326,6 +333,8 @@
   const ETHER_MAX = 5;
   const needDraw = () => gameActive && turn.my && turn.phase === 'stand' && !turn.drew && !turn.noDraw;
   const canDraw = () => !busy && deckCount >= 1 && handCards.length < MAX_HAND && (!gameActive || needDraw());
+  // 召喚はメインフェイズに行う(ゲーム開始の流れの外のテストバトルでは、いつでもできる)
+  const canSummon = () => !gameActive || (turn.my && turn.phase === 'main');
   const canPlaceMana = () => gameActive && turn.my && turn.phase === 'stand' && !turn.placed && handCards.length > 0;
   const canEther = () => gameActive && turn.my && turn.phase === 'stand' && ether < ETHER_MAX;
   const PHASES = [['stand', 'スタンドフェイズ'], ['main', 'メインフェイズ'], ['attack', 'アタックフェイズ'], ['end', 'エンドフェイズ']];
@@ -744,11 +753,25 @@
       if (turn.noDraw) note.textContent = '先攻1ターン目はドローできません';
       else if (blocked) note.textContent = '山札に触れて1枚ドローしてください';
       else note.textContent = '手札→マナゾーン(1枚まで) / マナ→アニマでエーテル';
+    } else if (turn.phase === 'main') {
+      note.textContent = '手札のカードを場へドラッグして召喚';
     } else {
       note.textContent = '';
     }
   }
   const waitNext = () => new Promise(resolve => { nextResolve = resolve; updatePhaseUI(); });
+
+  // スタンドフェイズ: 場にあるレスト状態のカードも、すべてスタンド状態に戻す(横向き→縦向き)
+  function untapField() {
+    [['attack', 'bfAttack'], ['standby', 'bfStandby']].forEach(([zone, boxId]) => {
+      const box = document.getElementById(boxId);
+      field[zone].forEach((entry, index) => {
+        if (!entry || !entry.rested) return;
+        entry.rested = false;
+        if (box.children[index]) box.children[index].classList.remove('rested');
+      });
+    });
+  }
 
   async function myTurnFlow(S, noDraw) {
     await S(showBanner('あなたのターン', 1300));
@@ -756,6 +779,7 @@
     // スタンドフェイズ: レスト状態のカードをすべてスタンドにする(いまはマナだけ。場のカードのレストはまだない)
     manaCards.forEach(m => { m.tapped = false; });
     renderMana();
+    untapField();
     updateDevButtons();
     await S(waitNext());                       // ドロー・マナ・エーテルを済ませて「メインフェイズへ」
     for (const phase of ['main', 'attack', 'end']) {

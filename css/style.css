@@ -1019,3 +1019,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 #bfDeckZone.draw-hint { animation: bf-deck-glow 1.1s ease-in-out infinite; }
 @keyframes bf-hint-bob { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-0.7cqw); } }
 @keyframes bf-deck-glow { 0%, 100% { box-shadow: 0 0 0.6cqw rgba(244, 217, 154, 0.3); } 50% { box-shadow: 0 0 2.2cqw 0.6cqw rgba(244, 217, 154, 0.95); } }
+
+/* 場のカードのレスト(横向き)/スタンド(縦向き) */
+.bf-slot.filled { transition: transform 0.4s ease; }
+.bf-slot.filled.rested { transform: rotate(90deg); opacity: 0.85; }
