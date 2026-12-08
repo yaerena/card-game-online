@@ -961,4 +961,4 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
     radial-gradient(circle at 50% 50%, rgba(200, 220, 255, 0.55) 0 8%, transparent 9%),
     linear-gradient(160deg, #2c4f96, #0f2150);
 }
-.bf-fly-front { transform: rotateY(180deg); background: linear-gradient(160deg, #2a4d8f, #0f1f45); color: #f4d99a; text-align: center; }
+.bf-fly-front { transform: rotateX(180deg); background: linear-gradient(160deg, #2a4d8f, #0f1f45); color: #f4d99a; text-align: center; }
