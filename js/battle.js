@@ -373,10 +373,12 @@
     document.getElementById('bfDeck').textContent = '残り' + deckCount + '枚';
   }
   // ターンの状態(ゲーム開始の流れの中でだけ使う)。ドローは、スタンドフェイズに1回だけ、山札に触れて行う
-  const turn = { started: false, my: false, phase: null, drew: false, noDraw: false, placed: false };
+  const turn = { started: false, my: false, phase: null, oppPhase: null, drew: false, noDraw: false, placed: false };
   let ether = 0;
   let oppEther = 0;
   let oppLifeN = 0;
+  let oppDeck = [], oppHandCards = [], oppMana = [];   // 相手の山札・手札・マナ(実際のカード)
+  const oppField = { attack: [], standby: [] };           // 相手の場(自分の場と同じ形)
   let ownLife = [], oppLife = [], ownGrave = [], oppGrave = [];   // ライフ・墓地にある実際のカード
   let etherCards = [];
   const ETHER_MAX = 5;
@@ -650,8 +652,11 @@
     renderPile(document.getElementById('bfGravePile'), 0);
     document.getElementById('bfGrave').textContent = 0;
     renderAnima(true);
-    ether = 0; etherCards = []; renderEther(); turn.started = false; turn.my = false; turn.phase = null; turn.drew = false; turn.noDraw = false; turn.placed = false;
+    ether = 0; oppEther = 0; etherCards = []; renderEther(); turn.started = false; turn.my = false; turn.phase = null; turn.drew = false; turn.noDraw = false; turn.placed = false;
     oppLifeN = 0; ownLife = []; oppLife = []; ownGrave = []; oppGrave = [];
+    oppHandCards = []; oppMana = [];
+    oppField.attack = new Array(ATTACK_SLOTS).fill(null);
+    oppField.standby = new Array(STANDBY_SLOTS).fill(null);
     renderLife(0, 'oppLife', null);
     renderManaZone(document.getElementById('oppMana'), [], false);
     makeSlots(document.getElementById('oppAttack'), ATTACK_SLOTS);
@@ -661,7 +666,7 @@
     renderOppHand(0);
     fillAnimaSlot(document.getElementById('oppAnima'), animaOf(1), true);
     ownDeck = buildTestDeck();
-    let oppDeck = buildTestDeck();
+    oppDeck = buildTestDeck();
     deckCount = ownDeck.length;
     updateDeck();
     updateDevButtons();
@@ -703,20 +708,22 @@
 
     oppHandN = 0;
     const drawOpp = async (n) => {
-      for (let i = 0; i < n; i++) { oppHandN++; renderOppHand(oppHandN); await S(sleep(570)); }
+      for (let i = 0; i < n; i++) { oppHandCards.push(oppDeck.shift()); oppHandN = oppHandCards.length; renderOppHand(oppHandN); await S(sleep(570)); }
     };
     const flowOpp = async () => {
       await S(shuffleAnim('oppDeckPile', -1));
       oppDeck = shuffled(oppDeck);
       for (let i = 1; i <= LIFE_COUNT; i++) { oppLife.push(oppDeck.shift()); oppLifeN = i; renderLife(i, 'oppLife', null); await S(sleep(110)); }
-      renderManaZone(document.getElementById('oppMana'), [{ card: oppDeck.shift(), tapped: false }], false);
+      oppMana = [{ card: oppDeck.shift(), tapped: false, locked: false }];
+      renderOppMana();
       await S(sleep(350));
       await drawOpp(5);
       await S(sleep(1800 + Math.random() * 3000));      // 相手が手札を見て考えている間
       if (Math.random() < 0.3) {                        // 相手も、引き直すことがある
-        oppHandN = 0; renderOppHand(0);
+        oppDeck = oppDeck.concat(oppHandCards); oppHandCards = []; oppHandN = 0; renderOppHand(0);
         await S(sleep(250));
         await S(shuffleAnim('oppDeckPile', -1));
+        oppDeck = shuffled(oppDeck);
         await drawOpp(5);
       }
     };
@@ -747,14 +754,14 @@
 
   // ===== ターンの流れ: スタンド → メイン → アタック → エンド =====
   // いま作ってあるのはスタンドフェイズだけ。メイン以降は、フェイズを進めるだけの状態
-  function renderEther(poppedIndex) {
+  function renderEther(poppedIndex, oppPoppedIndex) {
     [['bfEther', ether, false], ['oppEther', oppEther, true]].forEach(([id, lit, opp]) => {
       const box = document.getElementById(id);
       box.textContent = '';
       for (let i = 0; i < ETHER_MAX; i++) {
         const dot = document.createElement('span');
         const a = (-48 + i * 24) * Math.PI / 180;      // 弧を描いて5つ並べる
-        dot.className = 'bf-ether-dot' + (i < lit ? ' lit' : '') + (i === poppedIndex ? ' pop' : '');
+        dot.className = 'bf-ether-dot' + (i < lit ? ' lit' : '') + (i === (opp ? oppPoppedIndex : poppedIndex) ? ' pop' : '');
         // 相手側は、相手から見て自分側と同じ構図になるよう、上下左右を反転する(点灯も相手の左から順)
         const x = 4.4 * Math.sin(a), y = 4.4 * (1 - Math.cos(a)) * 1.3, yMax = 4.4 * (1 - Math.cos(48 * Math.PI / 180)) * 1.3;
         dot.style.setProperty('--x', (opp ? -x : x).toFixed(2));
@@ -820,17 +827,14 @@
       onDrop: (target) => { target.classList.remove('drop-target'); doAttack(el, entry, target); }
     });
   }
-  async function doAttack(el, entry, target) {
-    if (!canAttack(entry)) return;
-    attacking = true;
-    const run = runId;
+  // ユニットが相手に向かって突っ込み、ぶつかったら戻る
+  async function lunge(el, target) {
     const a = el.getBoundingClientRect();
     const t = target.getBoundingClientRect();
     const dx = (t.left + t.width / 2 - (a.left + a.width / 2)) * 0.8;
     const dy = (t.top + t.height / 2 - (a.top + a.height / 2)) * 0.8;
     el.style.position = 'relative';
     el.style.zIndex = 30;
-    // 相手へ突っ込んで、ぶつかったら戻る
     await el.animate([
       { transform: 'translate(0,0) scale(1)' },
       { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1.15)', offset: 0.55, easing: 'ease-in' },
@@ -838,6 +842,12 @@
       { transform: 'translate(0,0) scale(1)' }
     ], { duration: 520, easing: 'ease-out' }).finished.catch(() => null);
     el.style.zIndex = '';
+  }
+  async function doAttack(el, entry, target) {
+    if (!canAttack(entry)) return;
+    attacking = true;
+    const run = runId;
+    await lunge(el, target);
     if (run !== runId) { attacking = false; return; }
     entry.rested = true;
     el.classList.add('rested');
@@ -886,7 +896,8 @@
       const last = document.getElementById('bfHand').lastElementChild;
       if (last) last.classList.add('arrive');
     } else {
-      oppHandN++;
+      oppHandCards.push(card);
+      oppHandN = oppHandCards.length;
       renderOppHand(oppHandN);
     }
     updateDevButtons();
@@ -939,11 +950,12 @@
     if (!gameActive || !turn.started) return;
     const list = document.getElementById('bfPhaseList');
     if (!list.children.length) PHASES.forEach(([key, label]) => { const s = document.createElement('span'); s.dataset.phase = key; s.textContent = label; list.appendChild(s); });
-    Array.from(list.children).forEach(s => s.classList.toggle('current', turn.my && s.dataset.phase === turn.phase));
+    Array.from(list.children).forEach(s => s.classList.toggle('current', s.dataset.phase === (turn.my ? turn.phase : turn.oppPhase)));
     const note = document.getElementById('bfPhaseNote');
     const btn = document.getElementById('bfPhaseNext');
     if (!turn.my) {
-      note.textContent = '相手のターン';
+      const label = (PHASES.find(([k]) => k === turn.oppPhase) || [])[1];
+      note.textContent = '相手のターン' + (label ? ': ' + label : '');
       btn.disabled = true;
       return;
     }
@@ -995,12 +1007,112 @@
     turn.my = false; turn.phase = null;
     updateDevButtons();
   }
+  // ===== 相手のターン(相手は、この画面の中で自動で動く) =====
+  // 相手の動き: スタンド(スタンド・ドロー・マナを置く・たまにエーテル)→ メイン(払えるカードを召喚)→
+  //             アタック(スタンド状態のユニットで、こちらのライフへアタック)→ エンド
+  function renderOppMana() {
+    renderManaZone(document.getElementById('oppMana'), oppMana, false);
+  }
+  function renderOppField(justSummoned) {
+    [['attack', 'oppAttack'], ['standby', 'oppStandby']].forEach(([zone, boxId]) => {
+      const box = document.getElementById(boxId);
+      box.textContent = '';
+      oppField[zone].forEach((entry, index) => {
+        if (entry) {
+          const el = makeFieldCard(entry.card);
+          el.classList.toggle('rested', entry.rested);
+          if (justSummoned && justSummoned.zone === zone && justSummoned.index === index) {
+            el.classList.add('summoning');
+            el.addEventListener('animationend', () => el.classList.remove('summoning'), { once: true });
+          }
+          box.appendChild(el);
+          return;
+        }
+        const slot = document.createElement('div');
+        slot.className = 'bf-slot';
+        slot.innerHTML = '<span class="bf-compass"></span>';
+        box.appendChild(slot);
+      });
+    });
+  }
   async function oppTurnFlow(S, oppFirstTurn) {
-    turn.my = false; turn.phase = null;
+    const run = runId;
+    const pause = (ms) => S(sleep(ms));
+    turn.my = false; turn.phase = null; turn.oppPhase = null;
     updateDevButtons();
-    await S(showBanner('相手のターン', 1400));
-    if (!oppFirstTurn) { oppHandN++; renderOppHand(oppHandN); }   // 相手のターンは、まだ自動で進むだけ
-    await S(sleep(1500));
+    await S(showBanner('相手のターン', 1300));
+
+    // スタンドフェイズ
+    turn.oppPhase = 'stand'; updatePhaseUI();
+    oppMana.forEach(m => { m.tapped = false; m.locked = false; });
+    ['attack', 'standby'].forEach(z => oppField[z].forEach(e => { if (e) e.rested = false; }));
+    renderOppMana(); renderOppField();
+    await pause(600);
+    if (!oppFirstTurn && oppDeck.length) {                         // 先攻1ターン目だけドローしない
+      oppHandCards.push(oppDeck.shift());
+      oppHandN = oppHandCards.length;
+      renderOppHand(oppHandN);
+      await pause(600);
+    }
+    if (oppHandCards.length && Math.random() < 0.8) {              // 手札から1枚、マナへ
+      const card = oppHandCards.splice(Math.floor(Math.random() * oppHandCards.length), 1)[0];
+      oppHandN = oppHandCards.length;
+      renderOppHand(oppHandN);
+      oppMana.push({ card, tapped: false, locked: false });
+      renderOppMana();
+      await pause(600);
+    }
+    if (oppMana.length > 1 && oppEther < ETHER_MAX && Math.random() < 0.35) {   // たまにマナをエーテルへ
+      oppMana.pop();
+      oppEther++;
+      renderOppMana();
+      renderEther(undefined, oppEther - 1);
+      await pause(800);
+    }
+
+    // メインフェイズ: 払えるコストのカードを召喚する
+    turn.oppPhase = 'main'; updatePhaseUI();
+    await pause(500);
+    for (;;) {
+      const free = oppMana.filter(m => !m.tapped && !m.locked);
+      const slot = ['attack', 'standby'].map(z => ({ zone: z, index: oppField[z].indexOf(null) })).find(s => s.index >= 0);
+      const options = oppHandCards.filter(c => cardCost(c) <= free.length);
+      if (!slot || !options.length) break;
+      const card = options[Math.floor(Math.random() * options.length)];
+      free.slice(0, cardCost(card)).forEach(m => { m.tapped = true; m.locked = true; });   // コストぶんのマナを横向きにして暗くする
+      renderOppMana();
+      await pause(500);
+      oppHandCards.splice(oppHandCards.indexOf(card), 1);
+      oppHandN = oppHandCards.length;
+      renderOppHand(oppHandN);
+      oppField[slot.zone][slot.index] = { card, rested: false };
+      renderOppField({ zone: slot.zone, index: slot.index });
+      await pause(1000);
+    }
+
+    // アタックフェイズ: スタンド状態のユニットで、こちらのライフへアタック
+    turn.oppPhase = 'attack'; updatePhaseUI();
+    await pause(500);
+    const lifePanel = document.querySelector('.bf-board:not(.bf-opp-board) .bf-life');
+    for (const zone of ['attack', 'standby']) {
+      const box = document.getElementById(zone === 'attack' ? 'oppAttack' : 'oppStandby');
+      for (let i = 0; i < oppField[zone].length; i++) {
+        const entry = oppField[zone][i];
+        if (!entry || entry.rested || !ownLife.length) continue;
+        const el = box.children[i];
+        await S(lunge(el, lifePanel));
+        entry.rested = true;
+        el.classList.add('rested');
+        await S(damageLife('own', cardHit(entry.card), run));
+        await pause(500);
+      }
+    }
+
+    // エンドフェイズ
+    turn.oppPhase = 'end'; updatePhaseUI();
+    await pause(700);
+    turn.oppPhase = null;
+    updatePhaseUI();
   }
   async function turnLoop(S, iAmFirst) {
     turn.started = true;
