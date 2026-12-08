@@ -409,16 +409,19 @@
     fly.querySelector('.bf-hand-name').textContent = card.name;
     stage.appendChild(fly);
 
-    // 裏向きのまま画面の下へスライド → 手札の前で、自分の側へめくって表にする(相手には見せない) → 手札へ
+    // 山札に置いてあるカードと同じ角度(傾き)で引き出し、裏向きのまま画面の下へスライド →
+    // 手前で自分の側へめくって表にする(相手には見せない) → 手札へ
     const P = 'perspective(900px) ';
+    // 山札の一番上のカードの見た目の縦横比から、いまの傾きの角度を求める
+    const ratio = Math.min(1, (startRect.height / startRect.width) / (h / w));
+    const tilt = Math.acos(ratio) * 180 / Math.PI;
     const slideY = Math.min(sy + h * 1.0, sr.bottom - ty + h * 0.15); // 画面の下端を越えない
     const anim = fly.animate([
-      { transform: P + 'translate(' + sx + 'px,' + sy + 'px) scale(' + (startRect.width / w) + ') rotate(0deg) rotateX(0deg)', offset: 0 },
-      { transform: P + 'translate(' + sx + 'px,' + slideY + 'px) scale(1) rotate(0deg) rotateX(0deg)', offset: 0.36 },
-      { transform: P + 'translate(' + sx + 'px,' + slideY + 'px) scale(1) rotate(0deg) rotateX(0deg)', offset: 0.46 },
-      { transform: P + 'translate(' + (sx * 0.6) + 'px,' + (slideY - h * 0.3) + 'px) scale(1.12) rotate(0deg) rotateX(-90deg)', offset: 0.7 },
+      { transform: P + 'translate(' + sx + 'px,' + sy + 'px) scale(' + (startRect.width / w) + ') rotate(0deg) rotateX(' + tilt + 'deg)', offset: 0, easing: 'cubic-bezier(0.4, 0, 0.7, 1)' },
+      { transform: P + 'translate(' + sx + 'px,' + slideY + 'px) scale(1) rotate(0deg) rotateX(0deg)', offset: 0.36, easing: 'linear' },
+      { transform: P + 'translate(' + (sx * 0.5) + 'px,' + (slideY - h * 0.28) + 'px) scale(1.1) rotate(0deg) rotateX(-90deg)', offset: 0.7, easing: 'cubic-bezier(0.2, 0.6, 0.3, 1)' },
       { transform: P + 'translate(0px,0px) scale(1) rotate(' + rot + 'deg) rotateX(-180deg)', offset: 1 }
-    ], { duration: 1400, easing: 'ease-in-out', fill: 'forwards' });
+    ], { duration: 850, fill: 'forwards' });
     await anim.finished.catch(() => null);
     fly.remove();
     newEl.style.visibility = '';
