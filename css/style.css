@@ -940,3 +940,21 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 @media (prefers-reduced-motion: reduce) {
   .bf-slot.summoning, .bf-slot.summoning::after { animation-duration: 0.01s; }
 }
+
+/* ドラッグ中に指やマウスについてくるカード */
+.drag-ghost {
+  z-index: 400;
+  pointer-events: none;
+  box-sizing: border-box;
+  border: 0.2cqw solid #f4d99a;
+  border-radius: 8px;
+  background: linear-gradient(160deg, #2a4d8f, #0f1f45);
+  color: #f4d99a;
+  text-align: center;
+  opacity: 0.92;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  transform: scale(1.06);
+  overflow: hidden;
+}
+.bf-hand-card { touch-action: none; -webkit-user-select: none; }
+.owned-card { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

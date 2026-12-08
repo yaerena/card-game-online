@@ -162,6 +162,103 @@ $('backToLobby').addEventListener('click', () => {
   $('mainMenu').classList.remove('hidden');
 });
 
+// ===== ドラッグ操作(マウス・タッチ画面・ペンで同じように動く) =====
+// el をドラッグして、落とせる場所(targetAt が返す要素)で離すと opts.onDrop(落とした場所) が呼ばれる。
+// ドラッグせずに離したときは、ふつうのクリックとして動く。
+//   opts.targetAt(指の下の要素) : 落とせる場所の要素を返す(なければ null)
+//   opts.onStart() / opts.onEnd() : ドラッグの開始・終了
+//   opts.onHover(場所, 前の場所) : 落とせる場所の上に来た・離れたとき
+//   opts.ghostParent : 動くカードの見た目を入れる親(省略時は body)
+//   opts.horizontalOnTouch : タッチでは、横方向に動かしたときだけドラッグにする(縦は一覧のスクロール)
+function setupPointerDrag(el, opts) {
+  const THRESHOLD = 8;
+  let start = null;
+  let dragging = false;
+  let ghost = null;
+  let target = null;
+  let swallowClick = false;
+
+  el.addEventListener('click', (event) => {
+    if (swallowClick) {
+      swallowClick = false;
+      event.stopImmediatePropagation();
+      event.preventDefault();
+    }
+  }, true);
+  el.addEventListener('contextmenu', (event) => event.preventDefault());
+
+  function moveGhost(event) {
+    if (!ghost) return;
+    const parent = ghost.parentElement;
+    const base = parent === document.body ? { left: 0, top: 0 } : parent.getBoundingClientRect();
+    ghost.style.left = (event.clientX - base.left - ghost.offsetWidth / 2) + 'px';
+    ghost.style.top = (event.clientY - base.top - ghost.offsetHeight / 2) + 'px';
+  }
+
+  function finish() {
+    if (ghost) ghost.remove();
+    ghost = null;
+    if (dragging && opts.onHover && target) opts.onHover(null, target);
+    target = null;
+    if (dragging && opts.onEnd) opts.onEnd();
+    dragging = false;
+    start = null;
+  }
+
+  el.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    start = { x: event.clientX, y: event.clientY, id: event.pointerId };
+    // 素早く動かしてカードの外に出ても、動きを追い続ける
+    try { el.setPointerCapture(event.pointerId); } catch (error) { /* 無視してよい */ }
+  });
+
+  el.addEventListener('pointermove', (event) => {
+    if (!start || event.pointerId !== start.id) return;
+    if (!dragging) {
+      const dx = event.clientX - start.x;
+      const dy = event.clientY - start.y;
+      if (Math.hypot(dx, dy) < THRESHOLD) return;
+      if (event.pointerType === 'touch' && opts.horizontalOnTouch && Math.abs(dy) > Math.abs(dx)) {
+        start = null;
+        return;
+      }
+      dragging = true;
+      const parent = opts.ghostParent || document.body;
+      ghost = document.createElement('div');
+      ghost.className = 'drag-ghost';
+      ghost.style.position = parent === document.body ? 'fixed' : 'absolute';
+      ghost.style.width = el.offsetWidth + 'px';
+      ghost.style.height = el.offsetHeight + 'px';
+      ghost.innerHTML = el.innerHTML;
+      ghost.dataset.from = el.className;
+      parent.appendChild(ghost);
+      if (opts.onStart) opts.onStart();
+    }
+    event.preventDefault();
+    moveGhost(event);
+    const under = document.elementFromPoint(event.clientX, event.clientY);
+    const next = under && opts.targetAt ? opts.targetAt(under) : null;
+    if (next !== target) {
+      if (opts.onHover) opts.onHover(next, target);
+      target = next;
+    }
+  });
+
+  el.addEventListener('pointerup', (event) => {
+    if (!start || event.pointerId !== start.id) return;
+    if (dragging) {
+      swallowClick = true;
+      setTimeout(() => { swallowClick = false; }, 0);
+      const dropped = target;
+      finish();
+      if (dropped && opts.onDrop) opts.onDrop(dropped);
+    } else {
+      start = null;
+    }
+  });
+  el.addEventListener('pointercancel', finish);
+}
+
 // ===== デッキ編集画面 =====
 let editingDeckId = null;
 let editingDeckCards = []; // デッキに入れたカード(カード実装後に使用)
@@ -193,7 +290,7 @@ function renderCardList() {
       const item = document.createElement('button');
       item.type = 'button';
       item.className = 'zukan-item owned-card';
-      item.draggable = true;
+      item.style.touchAction = 'pan-y'; // タッチでは、縦=一覧のスクロール、横=ドラッグ
       const face = document.createElement('div');
       face.className = 'card-face owned';
       face.textContent = card.number;
@@ -210,9 +307,15 @@ function renderCardList() {
       }
       item.append(face, name, info);
       item.addEventListener('click', () => openCardZoom(card));
-      item.addEventListener('dragstart', (event) => {
-        event.dataTransfer.setData('text/plain', card.id);
-        event.dataTransfer.effectAllowed = 'copy';
+      // ドラッグして左のデッキの枠に落とすと、デッキに入る
+      setupPointerDrag(item, {
+        horizontalOnTouch: true,
+        targetAt: (under) => under.closest('#deckEditDeckArea'),
+        onHover: (next, prev) => {
+          if (prev) prev.classList.remove('dragover');
+          if (next) next.classList.add('dragover');
+        },
+        onDrop: () => addCardToDeck(card)
       });
       list.appendChild(item);
     });
@@ -318,23 +421,6 @@ function removeCardFromDeck(cardId) {
   renderDeckArea();
   renderCardList();
 }
-
-// 左の枠に、右のカードをドラッグして落とすと、デッキに入る
-const deckDropArea = $('deckEditDeckArea');
-deckDropArea.addEventListener('dragover', (event) => {
-  event.preventDefault();
-  event.dataTransfer.dropEffect = 'copy';
-  deckDropArea.classList.add('dragover');
-});
-deckDropArea.addEventListener('dragleave', (event) => {
-  if (!deckDropArea.contains(event.relatedTarget)) deckDropArea.classList.remove('dragover');
-});
-deckDropArea.addEventListener('drop', (event) => {
-  event.preventDefault();
-  deckDropArea.classList.remove('dragover');
-  const card = CARDS.find(c => c.id === event.dataTransfer.getData('text/plain'));
-  if (card && isCardOwned(card)) addCardToDeck(card);
-});
 
 document.querySelectorAll('.deck-edit-btn').forEach(button => {
   button.addEventListener('click', async () => {

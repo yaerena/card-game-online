@@ -36,23 +36,22 @@
       el.className = 'bf-hand-card';
       el.setAttribute('role', 'button');
       el.tabIndex = 0;
-      el.draggable = true;
       el.style.setProperty('--offset', i - mid);
       el.innerHTML = '<span class="bf-hand-number"></span><span class="bf-hand-name"></span>';
       el.querySelector('.bf-hand-number').textContent = card.number;
       el.querySelector('.bf-hand-name').textContent = card.name;
       el.addEventListener('click', () => openCardZoom(card, { reveal: true }));
-      el.addEventListener('dragstart', (event) => {
-        draggedFrom.cardId = card.id;
-        event.dataTransfer.setData('text/plain', card.id);
-        event.dataTransfer.effectAllowed = 'move';
-        screen.classList.add('bf-dropping');
-        el.classList.add('dragging');
-      });
-      el.addEventListener('dragend', () => {
-        draggedFrom.cardId = null;
-        screen.classList.remove('bf-dropping');
-        el.classList.remove('dragging');
+      // 手札のカードを、空いている場へドラッグすると召喚できる(マウス・タッチ画面どちらでも)
+      setupPointerDrag(el, {
+        ghostParent: document.getElementById('battleStage'),
+        targetAt: (under) => under.closest('.bf-slot[data-zone]:not(.filled)'),
+        onStart: () => { draggedFrom.cardId = card.id; screen.classList.add('bf-dropping'); el.classList.add('dragging'); },
+        onEnd: () => { screen.classList.remove('bf-dropping'); el.classList.remove('dragging'); },
+        onHover: (next, prev) => {
+          if (prev) prev.classList.remove('drop-target');
+          if (next) next.classList.add('drop-target');
+        },
+        onDrop: (slot) => summon(slot.dataset.zone, Number(slot.dataset.index))
       });
       hand.appendChild(el);
     });
@@ -88,18 +87,8 @@
         const slot = document.createElement('div');
         slot.className = 'bf-slot';
         slot.innerHTML = '<span class="bf-compass"></span>';
-        slot.addEventListener('dragover', (event) => {
-          if (!draggedFrom.cardId) return;
-          event.preventDefault();
-          event.dataTransfer.dropEffect = 'move';
-          slot.classList.add('drop-target');
-        });
-        slot.addEventListener('dragleave', () => slot.classList.remove('drop-target'));
-        slot.addEventListener('drop', (event) => {
-          event.preventDefault();
-          slot.classList.remove('drop-target');
-          summon(zone, index);
-        });
+        slot.dataset.zone = zone;
+        slot.dataset.index = index;
         box.appendChild(slot);
       });
     });
