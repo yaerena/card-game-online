@@ -291,100 +291,24 @@
     document.getElementById('bfDeck').textContent = '残り' + deckCount + '枚';
   }
   function updateDevButtons() {
-    document.getElementById('devShuffle').disabled = busy || deckCount < 3;
-    document.getElementById('devShuffleRiffle').disabled = busy || deckCount < 2;
+    document.getElementById('devShuffle').disabled = busy || deckCount < 2;
     document.getElementById('devDraw').disabled = busy || deckCount < 1 || handCards.length >= MAX_HAND;
   }
 
-  // シャッフル(ヒンズーではなく「山分けシャッフル」): 山札の上から1枚ずつ、3つの山に順番に配って分け、
-  // 3つの山を重ねて1つの山に戻す。これを2回くり返す。カードを傷めずに相手のカードを切るときのやり方
+  // シャッフル: 山を二つに分けず、縦に積んだまま、中のカードを1枚ずつ横へ抜き出して一番上へ重ねる
+  // 動作をランダムな位置から何度もくり返す(山の中のカードの順番が、ばらばらに入れ替わる)
   async function shuffleDeck() {
-    if (busy || deckCount < 3) return;
-    busy = true;
-    updateDevButtons();
-    const pile = document.getElementById('bfDeckPile');
-    const realBox = pile.querySelector('.bf-box');
-    const PILES = 3;
-    const K = Math.min(12, deckCount - (deckCount % PILES)); // 動かすカードの枚数(見た目用)
-    const per = K / PILES;
-    const DZ = 0.22;                  // カード1枚ぶんの重なりの高さ(cqw)
-    const PX = [0, -7.2, -14.4];      // 3つの山の横の位置(cqw)。1つ目は元の山札の位置
-    const CYCLES = 2;
-    const CYCLE_MS = 1500;
-    const total = CYCLES * CYCLE_MS;
-
-    const box = document.createElement('div');
-    box.className = 'bf-box';
-    box.style.transform = realBox.style.transform;
-    const cards = [];
-    for (let k = 0; k < K; k++) {
-      const el = document.createElement('div');
-      el.className = 'bf-face bf-face-top bf-temp-card';
-      el.style.transform = 'translateZ(' + (k * DZ) + 'cqw)';
-      box.appendChild(el);
-      cards.push(el);
-    }
-    pile.appendChild(box);
-    realBox.style.visibility = 'hidden';
-
-    const tf = (x, z, rot) => 'translateX(' + x + 'cqw) translateZ(' + z + 'cqw) rotateZ(' + (rot || 0) + 'deg)';
-    let cur = cards.map((_, e) => e); // 各カードが、いま山の下から何枚目にいるか
-    const frames = cards.map(() => []);
-    for (let c = 0; c < CYCLES; c++) {
-      const t0 = c * CYCLE_MS;
-      const order = cards.map((_, e) => e).sort((a, b) => cur[b] - cur[a]); // 上のカードから順に
-      const next = [];
-      order.forEach((e, d) => {
-        const p = d % PILES;               // 何番目の山に置くか
-        const l = Math.floor(d / PILES);   // その山の下から何枚目か
-        const f = frames[e];
-        const stackT = tf(0, cur[e] * DZ);
-        const landT = tf(PX[p], l * DZ);
-        const dealAt = t0 + 40 * d;
-        f.push({ offset: t0 / total, transform: stackT });
-        f.push({ offset: dealAt / total, transform: stackT, easing: 'ease-out' });
-        f.push({ offset: (dealAt + 90) / total, transform: tf(PX[p] / 2, cur[e] * DZ / 2 + 2.2, p ? -3 : 0) });
-        f.push({ offset: (dealAt + 180) / total, transform: landT });
-        if (p === 0) {
-          next[e] = l;
-        } else {
-          // 配り終わったら、2つ目・3つ目の山を、順に1つ目の山の上へ重ねる
-          const gatherAt = t0 + 700 + p * 220 + 15 * l;
-          const newPos = p * per + l;
-          f.push({ offset: gatherAt / total, transform: landT, easing: 'ease-in-out' });
-          f.push({ offset: (gatherAt + 120) / total, transform: tf(PX[p] / 2, 3 + l * DZ, 0) });
-          f.push({ offset: (gatherAt + 250) / total, transform: tf(0, newPos * DZ) });
-          next[e] = newPos;
-        }
-      });
-      cur = next;
-    }
-    const anims = cards.map((el, e) => {
-      const f = frames[e].slice();
-      f.push({ offset: 1, transform: tf(0, cur[e] * DZ) });
-      return el.animate(f, { duration: total, fill: 'forwards' });
-    });
-    await Promise.all(anims.map(a => a.finished.catch(() => null)));
-    box.remove();
-    realBox.style.visibility = '';
-    busy = false;
-    updateDevButtons();
-  }
-
-  // 前のシャッフル(見比べ用): 山が左右2つに分かれ、カードが交互に重なり合う(2回)
-  async function shuffleDeckRiffle() {
     if (busy || deckCount < 2) return;
     busy = true;
     updateDevButtons();
     const pile = document.getElementById('bfDeckPile');
     const realBox = pile.querySelector('.bf-box');
-    const K = Math.min(12, deckCount - (deckCount % 2));
-    const half = K / 2;
-    const DZ = 0.22;
-    const SPLIT_X = 6.8;
-    const CYCLES = 2;
-    const CYCLE_MS = 1000;
-    const total = CYCLES * CYCLE_MS;
+    const K = Math.min(12, deckCount);   // 動かすカードの枚数(見た目用)
+    const DZ = 0.22;                     // カード1枚ぶんの重なりの高さ(cqw)
+    const OUT_X = 3.4;                   // 抜き出すときの横のずれ(cqw)
+    const STEPS = 10;                    // 抜き出す回数
+    const STEP_MS = 230;
+    const total = STEPS * STEP_MS;
 
     const box = document.createElement('div');
     box.className = 'bf-box';
@@ -401,29 +325,41 @@
     realBox.style.visibility = 'hidden';
 
     const tf = (x, z, rot) => 'translateX(' + x + 'cqw) translateZ(' + z + 'cqw) rotateZ(' + (rot || 0) + 'deg)';
-    let pos = cards.map((_, k) => k);
-    const frames = cards.map(() => []);
-    for (let c = 0; c < CYCLES; c++) {
-      const t0 = c * CYCLE_MS;
-      const nextPos = [];
-      cards.forEach((_, k) => {
-        const p = pos[k];
-        const left = p < half;
-        const inHalf = left ? p : p - half;
-        const merged = inHalf * 2 + (left ? 0 : 1); // 左右から交互に重なる
-        nextPos[k] = merged;
-        const split = tf(left ? -SPLIT_X : SPLIT_X, inHalf * DZ + 0.4, left ? -5 : 5);
-        const f = frames[k];
-        f.push({ offset: t0 / total, transform: tf(0, p * DZ), easing: 'ease-in-out' });
-        f.push({ offset: (t0 + 300) / total, transform: split });
-        f.push({ offset: (t0 + 400 + 40 * merged) / total, transform: split, easing: 'ease-in' });
-        f.push({ offset: (t0 + 400 + 40 * merged + 120) / total, transform: tf(0, merged * DZ) });
+    const pos = cards.map((_, e) => e);   // 各カードが、いま山の下から何枚目にいるか
+    const frames = cards.map((_, e) => [{ offset: 0, transform: tf(0, pos[e] * DZ) }]);
+    let lastPicked = -1;
+    for (let n = 0; n < STEPS; n++) {
+      const t0 = n * STEP_MS;
+      // 一番上以外の、ランダムな位置のカードを選ぶ(前回と同じ位置は避ける)
+      let q;
+      do { q = Math.floor(Math.random() * (K - 1)); } while (q === lastPicked && K > 2);
+      lastPicked = q;
+      const side = n % 2 === 0 ? 1 : -1;
+      const picked = pos.indexOf(q);
+      cards.forEach((_, e) => {
+        const f = frames[e];
+        const before = pos[e];
+        const cur = tf(0, before * DZ);
+        if (e === picked) {
+          f.push({ offset: t0 / total, transform: cur, easing: 'ease-out' });
+          f.push({ offset: (t0 + 0.30 * STEP_MS) / total, transform: tf(side * OUT_X, before * DZ + 0.3, side * 3), easing: 'ease-in-out' });
+          f.push({ offset: (t0 + 0.65 * STEP_MS) / total, transform: tf(side * OUT_X, (K - 1) * DZ + 1.2, side * 3), easing: 'ease-in' });
+          f.push({ offset: (t0 + STEP_MS) / total, transform: tf(0, (K - 1) * DZ) });
+        } else {
+          const after = before > q ? before - 1 : before; // 抜かれた分、上のカードは1枚ぶん下がる
+          f.push({ offset: t0 / total, transform: cur });
+          f.push({ offset: (t0 + 0.30 * STEP_MS) / total, transform: cur, easing: 'ease-in-out' });
+          f.push({ offset: (t0 + 0.65 * STEP_MS) / total, transform: tf(0, after * DZ) });
+        }
       });
-      pos = nextPos;
+      cards.forEach((_, e) => {
+        if (e === picked) pos[e] = K - 1;
+        else if (pos[e] > q) pos[e] -= 1;
+      });
     }
-    const anims = cards.map((el, k) => {
-      const f = frames[k].slice();
-      f.push({ offset: 1, transform: tf(0, pos[k] * DZ) });
+    const anims = cards.map((el, e) => {
+      const f = frames[e].slice();
+      f.push({ offset: 1, transform: tf(0, pos[e] * DZ) });
       return el.animate(f, { duration: total, fill: 'forwards' });
     });
     await Promise.all(anims.map(a => a.finished.catch(() => null)));
@@ -480,11 +416,11 @@
     const tilt = Math.acos(ratio) * 180 / Math.PI;
     const slideY = Math.min(sy + h * 1.0, sr.bottom - ty + h * 0.15); // 画面の下端を越えない
     const anim = fly.animate([
-      { transform: P + 'translate(' + sx + 'px,' + sy + 'px) scale(' + (startRect.width / w) + ') rotate(0deg) rotateX(' + tilt + 'deg)', offset: 0, easing: 'cubic-bezier(0.4, 0, 0.7, 1)' },
-      { transform: P + 'translate(' + sx + 'px,' + slideY + 'px) scale(1) rotate(0deg) rotateX(0deg)', offset: 0.36, easing: 'linear' },
-      { transform: P + 'translate(' + (sx * 0.5) + 'px,' + (slideY - h * 0.28) + 'px) scale(1.1) rotate(0deg) rotateX(-90deg)', offset: 0.7, easing: 'cubic-bezier(0.2, 0.6, 0.3, 1)' },
+      { transform: P + 'translate(' + sx + 'px,' + sy + 'px) scale(' + (startRect.width / w) + ') rotate(0deg) rotateX(' + tilt + 'deg)', offset: 0, easing: 'cubic-bezier(0.4, 0, 0.8, 0.9)' },
+      // 画面の下端まで来たら、止まらずにそのまま、めくりながら手札へ入る
+      { transform: P + 'translate(' + sx + 'px,' + slideY + 'px) scale(1) rotate(0deg) rotateX(0deg)', offset: 0.4, easing: 'cubic-bezier(0.3, 0.2, 0.2, 1)' },
       { transform: P + 'translate(0px,0px) scale(1) rotate(' + rot + 'deg) rotateX(-180deg)', offset: 1 }
-    ], { duration: 850, fill: 'forwards' });
+    ], { duration: 900, fill: 'forwards' });
     await anim.finished.catch(() => null);
     fly.remove();
     newEl.style.visibility = '';
@@ -522,7 +458,6 @@
   document.getElementById('testBattleButton').addEventListener('click', openBattle);
   document.getElementById('exitBattle').addEventListener('click', closeBattle);
   document.getElementById('devShuffle').addEventListener('click', shuffleDeck);
-  document.getElementById('devShuffleRiffle').addEventListener('click', shuffleDeckRiffle);
   document.getElementById('devDraw').addEventListener('click', drawCard);
   document.querySelector('.bf-grave').addEventListener('click', openGrave);
   document.getElementById('closeGrave').addEventListener('click', closeGrave);
