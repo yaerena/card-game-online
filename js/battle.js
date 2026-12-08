@@ -21,21 +21,81 @@
     }
   }
 
+  // 自分の手札と場(テスト用の状態)。手札のカードを空いている場へドラッグすると召喚できる
+  // ※ コストの支払い・カードの種類による置ける場所の違いは、まだ決まっていないので見ていない
+  let handCards = [];
+  const field = { attack: [], standby: [] };
+  const draggedFrom = { cardId: null };
+
   function renderHand() {
     const hand = document.getElementById('bfHand');
     hand.textContent = '';
-    const cards = CARDS.slice().sort((a, b) => a.number - b.number).slice(0, HAND_SIZE);
-    const mid = (cards.length - 1) / 2;
-    cards.forEach((card, i) => {
-      const el = document.createElement('button');
-      el.type = 'button';
+    const mid = (handCards.length - 1) / 2;
+    handCards.forEach((card, i) => {
+      const el = document.createElement('div');
       el.className = 'bf-hand-card';
+      el.setAttribute('role', 'button');
+      el.tabIndex = 0;
+      el.draggable = true;
       el.style.setProperty('--offset', i - mid);
       el.innerHTML = '<span class="bf-hand-number"></span><span class="bf-hand-name"></span>';
       el.querySelector('.bf-hand-number').textContent = card.number;
       el.querySelector('.bf-hand-name').textContent = card.name;
       el.addEventListener('click', () => openCardZoom(card, { reveal: true }));
+      el.addEventListener('dragstart', (event) => {
+        draggedFrom.cardId = card.id;
+        event.dataTransfer.setData('text/plain', card.id);
+        event.dataTransfer.effectAllowed = 'move';
+        screen.classList.add('bf-dropping');
+        el.classList.add('dragging');
+      });
+      el.addEventListener('dragend', () => {
+        draggedFrom.cardId = null;
+        screen.classList.remove('bf-dropping');
+        el.classList.remove('dragging');
+      });
       hand.appendChild(el);
+    });
+  }
+
+  // 自分の場(アタックライン・スタンバイライン)を描く。空いている枠には、手札のカードを落とせる
+  function summon(zone, index) {
+    const card = handCards.find(c => c.id === draggedFrom.cardId);
+    if (!card || field[zone][index]) return;
+    handCards = handCards.filter(c => c !== card);
+    field[zone][index] = card;
+    draggedFrom.cardId = null;
+    screen.classList.remove('bf-dropping');
+    renderHand();
+    renderField();
+  }
+
+  function renderField() {
+    [['attack', 'bfAttack'], ['standby', 'bfStandby']].forEach(([zone, boxId]) => {
+      const box = document.getElementById(boxId);
+      box.textContent = '';
+      field[zone].forEach((card, index) => {
+        if (card) {
+          box.appendChild(makeFieldCard(card));
+          return;
+        }
+        const slot = document.createElement('div');
+        slot.className = 'bf-slot';
+        slot.innerHTML = '<span class="bf-compass"></span>';
+        slot.addEventListener('dragover', (event) => {
+          if (!draggedFrom.cardId) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'move';
+          slot.classList.add('drop-target');
+        });
+        slot.addEventListener('dragleave', () => slot.classList.remove('drop-target'));
+        slot.addEventListener('drop', (event) => {
+          event.preventDefault();
+          slot.classList.remove('drop-target');
+          summon(zone, index);
+        });
+        box.appendChild(slot);
+      });
     });
   }
 
@@ -225,9 +285,12 @@
   }
 
   function openBattle() {
-    makeSlots(document.getElementById('bfAttack'), ATTACK_SLOTS);
-    makeSlots(document.getElementById('bfStandby'), STANDBY_SLOTS);
+    const normals = CARDS.slice().sort((a, b) => a.number - b.number).filter(c => getCardType(c) === 'normal');
+    handCards = normals.slice(0, HAND_SIZE);
+    field.attack = new Array(ATTACK_SLOTS).fill(null);
+    field.standby = new Array(STANDBY_SLOTS).fill(null);
     renderHand();
+    renderField();
     renderLife(LIFE_COUNT, 'bfLife', 'bfLifeCount');
     manaCards = CARDS.slice().sort((a, b) => a.number - b.number).slice(0, MANA_COUNT)
       .map((card, i) => ({ card, tapped: i < MANA_USED }));
