@@ -926,11 +926,11 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   animation: bf-summon-beam 2.4s ease-out both;
 }
 @keyframes bf-summon {
-  0%   { transform: translateY(-7cqw) scale(1.7); opacity: 0; filter: brightness(2.6) drop-shadow(0 0 2cqw #fff2c0); }
-  12%  { transform: translateY(-6cqw) scale(1.6); opacity: 1; filter: brightness(2) drop-shadow(0 0 2cqw #f4d99a); }
-  50%  { transform: translateY(-5.5cqw) scale(1.55); opacity: 1; filter: brightness(1.4) drop-shadow(0 0 1.6cqw #f4d99a); }
-  58%  { transform: translateY(-5.8cqw) scale(1.57); opacity: 1; filter: brightness(1.6) drop-shadow(0 0 2cqw #f4d99a); }
-  82%  { transform: translateY(0.4cqw) scale(0.96); opacity: 1; filter: brightness(1.4) drop-shadow(0 0 1.4cqw #f4d99a); }
+  0%   { transform: translateY(-7cqw) scale(1.7); opacity: 0; filter: brightness(1.25); }
+  12%  { transform: translateY(-6cqw) scale(1.6); opacity: 1; filter: brightness(1.2); }
+  50%  { transform: translateY(-5.5cqw) scale(1.55); opacity: 1; filter: brightness(1.2); }
+  58%  { transform: translateY(-5.8cqw) scale(1.57); opacity: 1; filter: brightness(1.25); }
+  82%  { transform: translateY(0.4cqw) scale(0.96); opacity: 1; filter: brightness(1.2); }
   90%  { transform: translateY(-0.3cqw) scale(1.03); opacity: 1; filter: brightness(1.2); }
   100% { transform: translateY(0) scale(1); opacity: 1; filter: none; }
 }
@@ -965,9 +965,12 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-slot.summoning.light { animation: bf-summon-light 0.9s cubic-bezier(0.3, 0.7, 0.3, 1) both; }
 .bf-slot.summoning.light::before { display: none; }
 @keyframes bf-summon-light {
-  0%   { transform: translateY(-5cqw) scale(1.35); opacity: 0; filter: brightness(2) drop-shadow(0 0 1.5cqw #f4d99a); }
-  35%  { transform: translateY(-3cqw) scale(1.25); opacity: 1; filter: brightness(1.6) drop-shadow(0 0 1.5cqw #f4d99a); }
-  60%  { transform: translateY(-3cqw) scale(1.25); opacity: 1; filter: brightness(1.5) drop-shadow(0 0 1.2cqw #f4d99a); }
+  0%   { transform: translateY(-5cqw) scale(1.35); opacity: 0; filter: brightness(1.2); }
+  35%  { transform: translateY(-3cqw) scale(1.25); opacity: 1; filter: brightness(1.25); }
+  60%  { transform: translateY(-3cqw) scale(1.25); opacity: 1; filter: brightness(1.2); }
   82%  { transform: translateY(0.3cqw) scale(0.97); opacity: 1; filter: brightness(1.2); }
   100% { transform: translateY(0) scale(1); opacity: 1; filter: none; }
 }
+
+/* 召喚の演出中は、カードの枠を光らせない */
+.bf-slot.filled.summoning { box-shadow: none; }
