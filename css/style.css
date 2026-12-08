@@ -883,7 +883,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-anima-name { font-size: 0.75cqw; color: #e8f1ff; }
 
 /* 相手側: 自分側を上下左右ひっくり返した配置で、少し小さく奥に置く */
-.battle-opp { position: absolute; left: 0; top: 0; width: 100%; height: 28cqw; font-size: 1.05cqw; transform: scale(0.78); transform-origin: 50% 0; }
+.battle-opp { position: absolute; left: 0; top: 0; width: 100%; height: 28cqw; font-size: 1.05cqw; transform: scale(0.98); transform-origin: 50% 0; }
 .battle-opp > * { position: absolute; box-sizing: border-box; }
 .bf-opp-board { transform-origin: 50% 100%; }
 .battle-opp .bf-life { left: 81.5%; top: 48%; width: 14%; height: 34%; }
