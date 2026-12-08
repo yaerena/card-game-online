@@ -962,9 +962,6 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   83%     { opacity: 1; transform: scale(1); }
   100%    { opacity: 0; transform: scale(2.4); }
 }
-@media (prefers-reduced-motion: reduce) {
-  .bf-slot.summoning, .bf-slot.summoning::before, .bf-slot.summoning::after { animation-duration: 0.01s; }
-}
 
 /* ドラッグ中に指やマウスについてくるカード */
 .drag-ghost {
