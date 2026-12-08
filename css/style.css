@@ -913,32 +913,57 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-slot.drop-target { background: rgba(244, 217, 154, 0.35); }
 .bf-hand-card { text-align: center; user-select: none; }
 
-/* 召喚の演出: 枠の上に浮かんで光り、ふわっと降りて場に着く */
-.bf-slot.summoning { position: relative; z-index: 6; animation: bf-summon 0.9s cubic-bezier(0.3, 0.7, 0.3, 1) both; }
+/* 召喚の演出(ゆっくり・大きめ): 光の柱とともに大きく現れ、枠の上に浮かんで輝き、ゆっくり降りて着地し、衝撃の輪が広がる */
+.bf-slot.summoning { position: relative; z-index: 6; overflow: visible; animation: bf-summon 2.4s cubic-bezier(0.25, 0.6, 0.3, 1) both; }
+.bf-slot.summoning::before {
+  content: "";
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: 92%;
+  height: 22cqw;
+  background: linear-gradient(to top, rgba(255, 236, 170, 0.85), rgba(244, 217, 154, 0.35) 50%, transparent);
+  clip-path: polygon(20% 100%, 80% 100%, 100% 0, 0 0);
+  filter: blur(0.4cqw);
+  opacity: 0;
+  z-index: -1;
+  pointer-events: none;
+  animation: bf-summon-beam 2.4s ease-out both;
+}
 .bf-slot.summoning::after {
   content: "";
   position: absolute;
-  inset: -0.4cqw;
-  border-radius: 0.8cqw;
-  border: 0.2cqw solid #f4d99a;
+  inset: -0.6cqw;
+  border-radius: 1cqw;
+  border: 0.35cqw solid #f4d99a;
+  box-shadow: 0 0 2cqw #f4d99a, inset 0 0 1.5cqw #f4d99a;
   opacity: 0;
-  animation: bf-summon-ring 0.9s ease-out both;
   pointer-events: none;
+  animation: bf-summon-ring 2.4s ease-out both;
 }
 @keyframes bf-summon {
-  0%   { transform: translateY(-5cqw) scale(1.35); opacity: 0; filter: brightness(2) drop-shadow(0 0 1.5cqw #f4d99a); }
-  35%  { transform: translateY(-3cqw) scale(1.25); opacity: 1; filter: brightness(1.6) drop-shadow(0 0 1.5cqw #f4d99a); }
-  60%  { transform: translateY(-3cqw) scale(1.25); opacity: 1; filter: brightness(1.5) drop-shadow(0 0 1.2cqw #f4d99a); }
-  82%  { transform: translateY(0.3cqw) scale(0.97); opacity: 1; filter: brightness(1.2); }
+  0%   { transform: translateY(-10cqw) scale(2.3); opacity: 0; filter: brightness(3) drop-shadow(0 0 3cqw #fff2c0); }
+  12%  { transform: translateY(-9cqw) scale(2.1); opacity: 1; filter: brightness(2.2) drop-shadow(0 0 3cqw #f4d99a); }
+  50%  { transform: translateY(-8cqw) scale(2) rotate(0deg); opacity: 1; filter: brightness(1.5) drop-shadow(0 0 2.4cqw #f4d99a); }
+  58%  { transform: translateY(-8.4cqw) scale(2.02); opacity: 1; filter: brightness(1.8) drop-shadow(0 0 3cqw #f4d99a); }
+  82%  { transform: translateY(0.6cqw) scale(0.94); opacity: 1; filter: brightness(1.5) drop-shadow(0 0 2cqw #f4d99a); }
+  90%  { transform: translateY(-0.5cqw) scale(1.04); opacity: 1; filter: brightness(1.2); }
   100% { transform: translateY(0) scale(1); opacity: 1; filter: none; }
 }
+@keyframes bf-summon-beam {
+  0%   { opacity: 0; }
+  12%  { opacity: 1; }
+  55%  { opacity: 0.9; }
+  82%  { opacity: 0.5; }
+  100% { opacity: 0; }
+}
 @keyframes bf-summon-ring {
-  0%, 78% { opacity: 0; transform: scale(1); }
-  82%     { opacity: 1; transform: scale(1); }
-  100%    { opacity: 0; transform: scale(1.5); }
+  0%, 80% { opacity: 0; transform: scale(1); }
+  83%     { opacity: 1; transform: scale(1); }
+  100%    { opacity: 0; transform: scale(2.4); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bf-slot.summoning, .bf-slot.summoning::after { animation-duration: 0.01s; }
+  .bf-slot.summoning, .bf-slot.summoning::before, .bf-slot.summoning::after { animation-duration: 0.01s; }
 }
 
 /* ドラッグ中に指やマウスについてくるカード */
