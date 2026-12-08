@@ -908,17 +908,6 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-slot.drop-target { background: rgba(244, 217, 154, 0.3); }
 .bf-hand-card { text-align: center; user-select: none; }
 
-/* 召喚の演出(ゆっくり・大きめ): 光の柱とともに大きく現れ、枠の上に浮かんで輝き、ゆっくり降りて着地し、衝撃の輪が広がる */
-.bf-slot.summoning { position: relative; z-index: 6; overflow: visible; animation: bf-summon 2.4s cubic-bezier(0.25, 0.6, 0.3, 1) both; }
-@keyframes bf-summon {
-  0%   { transform: translateY(-7cqw) scale(1.7); opacity: 0; filter: brightness(1.25); }
-  12%  { transform: translateY(-6cqw) scale(1.6); opacity: 1; filter: brightness(1.2); }
-  50%  { transform: translateY(-5.5cqw) scale(1.55); opacity: 1; filter: brightness(1.2); }
-  58%  { transform: translateY(-5.8cqw) scale(1.57); opacity: 1; filter: brightness(1.25); }
-  82%  { transform: translateY(0.4cqw) scale(0.96); opacity: 1; filter: brightness(1.2); }
-  90%  { transform: translateY(-0.3cqw) scale(1.03); opacity: 1; filter: brightness(1.2); }
-  100% { transform: translateY(0) scale(1); opacity: 1; filter: none; }
-}
 
 /* ドラッグ中に指やマウスについてくるカード */
 .drag-ghost {
@@ -938,16 +927,15 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-hand-card { touch-action: none; -webkit-user-select: none; }
 .owned-card { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
-/* 見比べ用: 前の(控えめで短い)召喚の演出 */
-.battle-style { position: absolute; left: 16px; top: 16px; width: auto; padding: 8px 18px; z-index: 5; }
-.bf-slot.summoning.light { animation: bf-summon-light 0.9s cubic-bezier(0.3, 0.7, 0.3, 1) both; }
-@keyframes bf-summon-light {
-  0%   { transform: translateY(-5cqw) scale(1.35); opacity: 0; filter: brightness(1.2); }
-  35%  { transform: translateY(-3cqw) scale(1.25); opacity: 1; filter: brightness(1.25); }
-  60%  { transform: translateY(-3cqw) scale(1.25); opacity: 1; filter: brightness(1.2); }
-  82%  { transform: translateY(0.3cqw) scale(0.97); opacity: 1; filter: brightness(1.2); }
+
+
+/* 召喚の演出: 枠の上に少し大きく浮かんで現れ、すぐにふわっと降りて場に着く(枠の光・光の柱はなし) */
+.bf-slot.summoning { position: relative; z-index: 6; animation: bf-summon 0.7s cubic-bezier(0.3, 0.7, 0.3, 1) both; }
+.bf-slot.filled.summoning { box-shadow: none; }
+@keyframes bf-summon {
+  0%   { transform: translateY(-5cqw) scale(1.35); opacity: 0; filter: brightness(1.5); }
+  28%  { transform: translateY(-3cqw) scale(1.25); opacity: 1; filter: brightness(1.3); }
+  42%  { transform: translateY(-3cqw) scale(1.25); opacity: 1; filter: brightness(1.2); }
+  74%  { transform: translateY(0.3cqw) scale(0.97); opacity: 1; filter: brightness(1.1); }
   100% { transform: translateY(0) scale(1); opacity: 1; filter: none; }
 }
-
-/* 召喚の演出中は、カードの枠を光らせない */
-.bf-slot.filled.summoning { box-shadow: none; }
