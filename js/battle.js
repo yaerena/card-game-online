@@ -627,6 +627,12 @@
       { transform: 'translateY(0) rotateX(' + end + 'deg)' }
     ], { duration: 2000, fill: 'forwards' });
     await anim.finished.catch(() => null);
+    // 3Dの回転の描画に頼らず、最後は結果の面だけをまっすぐ表示する(表なら表、裏なら裏)
+    anim.cancel();
+    const faces = wrap.querySelectorAll('.bf-coin-face');
+    faces[0].style.display = heads ? '' : 'none';
+    faces[1].style.display = heads ? 'none' : '';
+    faces[1].style.transform = 'none';
     label.style.visibility = '';
     await sleep(1100);
     hideOverlay();
@@ -824,14 +830,41 @@
   let attacking = false;
   function setupAttackDrag(el, entry) {
     const lifePanel = document.getElementById('oppLifePanel');
+    // カードは持ち上げず、カードからドラッグしている位置まで、放物線を描く攻撃線が伸びる。
+    // 攻撃線の先を攻撃先に合わせて離すと、アタックが成立する
+    const aim = document.getElementById('bfAim');
+    const aimPath = document.getElementById('bfAimPath');
+    let aiming = false;
+    let overTarget = false;
+    const drawAim = (event) => {
+      if (!aiming) return;
+      const sr = document.getElementById('battleStage').getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      const x0 = r.left + r.width / 2 - sr.left, y0 = r.top + r.height / 2 - sr.top;
+      const x1 = event.clientX - sr.left, y1 = event.clientY - sr.top;
+      const lift = Math.min(Math.hypot(x1 - x0, y1 - y0) * 0.35, 160);   // 真ん中を持ち上げて、弧にする
+      aimPath.setAttribute('d', 'M' + x0 + ',' + y0 + ' Q' + ((x0 + x1) / 2) + ',' + (Math.min(y0, y1) - lift) + ' ' + x1 + ',' + y1);
+    };
     setupPointerDrag(el, {
-      ghostParent: document.getElementById('battleStage'),
+      noGhost: true,
       targetAt: (under) => canAttack(entry) ? (under.closest('#oppLifePanel') || under.closest('.battle-opp .bf-slot.filled')) : null,
-      onStart: () => { if (canAttack(entry)) { lifePanel.classList.add('attack-ready'); el.classList.add('dragging'); } },
-      onEnd: () => { lifePanel.classList.remove('attack-ready'); el.classList.remove('dragging'); },
+      onStart: () => {
+        if (!canAttack(entry)) return;
+        aiming = true;
+        aim.classList.remove('hidden');
+        aim.classList.remove('on-target');
+        lifePanel.classList.add('attack-ready');
+      },
+      onMove: drawAim,
+      onEnd: () => {
+        aiming = false;
+        aim.classList.add('hidden');
+        lifePanel.classList.remove('attack-ready');
+      },
       onHover: (next, prev) => {
         if (prev) prev.classList.remove('drop-target');
         if (next) next.classList.add('drop-target');
+        aim.classList.toggle('on-target', !!next);   // 攻撃先に合っているあいだは、線の色が変わる
       },
       onDrop: (target) => { target.classList.remove('drop-target'); doAttack(el, entry, target); }
     });

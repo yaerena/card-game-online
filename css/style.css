@@ -1075,6 +1075,13 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   background: radial-gradient(circle, #ffffff 0 10%, rgba(255, 238, 170, 0.95) 22%, rgba(255, 200, 80, 0.55) 45%, rgba(255, 200, 80, 0) 70%); }
 
 /* アタックのレーザー(光線) */
-.bf-laser { position: absolute; z-index: 65; height: 1.1cqw; transform-origin: 0 50%; pointer-events: none; border-radius: 99px;
+.bf-laser { position: absolute; z-index: 65; height: 0.4cqw; transform-origin: 0 50%; pointer-events: none; border-radius: 99px;
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.95), #fff6c8 40%, rgba(255, 214, 90, 0.95));
-  box-shadow: 0 0 1.2cqw 0.4cqw rgba(255, 214, 90, 0.9), 0 0 3cqw 0.8cqw rgba(255, 180, 60, 0.45); }
+  box-shadow: 0 0 0.6cqw 0.15cqw rgba(255, 214, 90, 0.9), 0 0 1.6cqw 0.3cqw rgba(255, 180, 60, 0.4); }
+
+/* アタックの狙い線(放物線) */
+.bf-aim { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 58; pointer-events: none; overflow: visible; }
+.bf-aim.hidden { display: none; }
+.bf-aim path#bfAimPath { stroke: #ffe08a; stroke-width: 4; stroke-dasharray: 10 8; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(255, 214, 90, 0.9)); }
+.bf-aim.on-target path#bfAimPath { stroke: #ff7a7a; stroke-dasharray: none; stroke-width: 5; filter: drop-shadow(0 0 8px rgba(255, 90, 90, 0.95)); }
+.bf-aim.on-target path#bfAimPath { marker-end: url(#bfAimArrowRed); }

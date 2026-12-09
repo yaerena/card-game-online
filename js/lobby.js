@@ -224,6 +224,9 @@ function setupPointerDrag(el, opts) {
       }
       dragging = true;
       const parent = opts.ghostParent || document.body;
+      if (opts.noGhost) {   // カードは動かさず、動きだけを知らせる(アタックの狙い線など)
+        if (opts.onStart) opts.onStart();
+      } else {
       ghost = document.createElement('div');
       ghost.className = 'drag-ghost';
       ghost.style.position = parent === document.body ? 'fixed' : 'absolute';
@@ -233,9 +236,11 @@ function setupPointerDrag(el, opts) {
       ghost.dataset.from = el.className;
       parent.appendChild(ghost);
       if (opts.onStart) opts.onStart();
+      }
     }
     event.preventDefault();
     moveGhost(event);
+    if (opts.onMove) opts.onMove(event);
     const under = document.elementFromPoint(event.clientX, event.clientY);
     const next = under && opts.targetAt ? opts.targetAt(under) : null;
     if (next !== target) {
