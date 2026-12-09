@@ -836,32 +836,53 @@
       onDrop: (target) => { target.classList.remove('drop-target'); doAttack(el, entry, target); }
     });
   }
-  // アタックの演出: カードが浮かび上がって光をためる → 相手へ一気に突っ込み、ぶつかった所で光がはじける → 元の位置に戻る
+  // アタックの演出: カードがその場で浮かび上がって光をため → 相手へレーザーのような光線を撃つ → 当たった所で光がはじける
   async function lunge(el, target) {
-    const a = el.getBoundingClientRect();
     const t = target.getBoundingClientRect();
     // 相手側のカードは rotate で180度回してあるので、transform の移動も向きが逆になる。その分、符号を反転する
     const flip = getComputedStyle(el).rotate !== 'none' ? -1 : 1;
-    const dx = (t.left + t.width / 2 - (a.left + a.width / 2)) * 0.85 * flip;
-    const dy = (t.top + t.height / 2 - (a.top + a.height / 2)) * 0.85 * flip;
     const lift = -2.6 * flip;
-    const DURATION = 1250;
-    const AT_STRIKE = 0.62;
+    const DURATION = 1100;
+    const FIRE = 0.34;     // 光をためてから撃つまでの時間の割合(短いほど、ためが短い)
     const glow = (k) => 'brightness(' + (1 + 0.5 * k) + ') drop-shadow(0 0 ' + (0.6 + 1.4 * k) + 'cqw rgba(255, 226, 130, ' + Math.min(1, 0.5 + 0.5 * k) + '))';
     el.style.position = 'relative';
     el.style.zIndex = 30;
-    // 突っ込んでぶつかる瞬間に、相手の位置で光がはじける
-    const impact = setTimeout(() => burstAt(target, t), DURATION * AT_STRIKE);
+    // 撃つ瞬間に、いまのカードの位置から相手に向けてレーザーを出す
+    const fire = setTimeout(() => laserTo(el, target), DURATION * FIRE);
     await el.animate([
       { transform: 'translate(0,0) scale(1)', filter: 'none' },
-      { transform: 'translate(0,' + lift + 'cqw) scale(1.3)', filter: glow(1), offset: 0.28, easing: 'ease-in-out' },
-      { transform: 'translate(0,' + (lift * 1.15) + 'cqw) scale(1.34)', filter: glow(2), offset: 0.46, easing: 'ease-in' },
-      { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1.25)', filter: glow(2.4), offset: AT_STRIKE, easing: 'ease-out' },
-      { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1.25)', filter: glow(1.4), offset: 0.72, easing: 'ease-in-out' },
+      { transform: 'translate(0,' + lift + 'cqw) scale(1.3)', filter: glow(1), offset: 0.2, easing: 'ease-out' },
+      { transform: 'translate(0,' + (lift * 1.1) + 'cqw) scale(1.34)', filter: glow(2.4), offset: FIRE, easing: 'linear' },
+      { transform: 'translate(0,' + (lift * 1.1) + 'cqw) scale(1.34)', filter: glow(1.8), offset: 0.74, easing: 'ease-in-out' },
       { transform: 'translate(0,0) scale(1)', filter: 'none' }
     ], { duration: DURATION }).finished.catch(() => null);
-    clearTimeout(impact);
+    clearTimeout(fire);
     el.style.zIndex = '';
+  }
+  // レーザー: 撃つカードの中心から相手の中心まで、光の線が一気に伸びて、当たったらはじけて消える
+  function laserTo(el, target) {
+    const stage = document.getElementById('battleStage');
+    const sr = stage.getBoundingClientRect();
+    const a = el.getBoundingClientRect();
+    const t = target.getBoundingClientRect();
+    const x0 = a.left + a.width / 2 - sr.left, y0 = a.top + a.height / 2 - sr.top;
+    const x1 = t.left + t.width / 2 - sr.left, y1 = t.top + t.height / 2 - sr.top;
+    const dist = Math.hypot(x1 - x0, y1 - y0);
+    const angle = Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI;
+    const beam = document.createElement('div');
+    beam.className = 'bf-laser';
+    beam.style.left = x0 + 'px';
+    beam.style.top = y0 + 'px';
+    beam.style.width = dist + 'px';
+    stage.appendChild(beam);
+    const base = 'rotate(' + angle + 'deg) translateY(-50%) ';
+    beam.animate([
+      { transform: base + 'scaleX(0)', opacity: 1 },
+      { transform: base + 'scaleX(1)', opacity: 1, offset: 0.28, easing: 'ease-out' },    // 光線が一気に伸びる
+      { transform: base + 'scaleX(1) scaleY(1.6)', opacity: 1, offset: 0.6 },              // 当たっている間、少し太くなる
+      { transform: base + 'scaleX(1) scaleY(0.2)', opacity: 0 }
+    ], { duration: 520 }).finished.catch(() => null).then(() => beam.remove());
+    setTimeout(() => burstAt(target, t), 520 * 0.28);   // 光線が届いた瞬間に、当たった所で光がはじける
   }
   // ぶつかった所の光: 白い芯から金色の光が広がって消える。当たった側も一瞬光る
   function burstAt(target, rect) {

@@ -1073,3 +1073,8 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 /* アタックがぶつかった所の光 */
 .bf-burst { position: absolute; z-index: 70; width: 18cqw; height: 18cqw; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, #ffffff 0 10%, rgba(255, 238, 170, 0.95) 22%, rgba(255, 200, 80, 0.55) 45%, rgba(255, 200, 80, 0) 70%); }
+
+/* アタックのレーザー(光線) */
+.bf-laser { position: absolute; z-index: 65; height: 1.1cqw; transform-origin: 0 50%; pointer-events: none; border-radius: 99px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.95), #fff6c8 40%, rgba(255, 214, 90, 0.95));
+  box-shadow: 0 0 1.2cqw 0.4cqw rgba(255, 214, 90, 0.9), 0 0 3cqw 0.8cqw rgba(255, 180, 60, 0.45); }
