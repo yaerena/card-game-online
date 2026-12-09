@@ -1102,3 +1102,20 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 /* ウェポンを装備したユニット: カードの下に、少しずれて重なって見える */
 .bf-slot.filled.has-weapon { box-shadow: var(--wp-shadow); }
 .bf-slot.filled.has-weapon .bf-atk { color: #ffd36b; }
+
+/* エーススペックの進化召喚: 画面いっぱいの登場演出 */
+.bf-ace-fx { position: absolute; inset: 0; z-index: 90; background: radial-gradient(ellipse at center, rgba(40, 10, 10, 0.55), rgba(0, 0, 10, 0.92)); pointer-events: none; overflow: hidden; }
+.bf-ace-rays { position: absolute; left: 50%; top: 50%; width: 150cqw; height: 150cqw; background: repeating-conic-gradient(from 0deg, rgba(255, 190, 90, 0.38) 0deg 7deg, transparent 7deg 18deg); -webkit-mask-image: radial-gradient(circle, #000 5%, transparent 62%); mask-image: radial-gradient(circle, #000 5%, transparent 62%); }
+.bf-ace-flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+.bf-ace-card { position: absolute; left: 50%; top: 50%; width: 21cqw; height: 29cqw; border-radius: 1.2cqw; opacity: 0; transform: translate(-50%, -50%); background: linear-gradient(165deg, #7a1f2b 0%, #2a0f2e 55%, #12122e 100%); border: 0.35cqw solid #ffd36b; box-shadow: 0 0 5cqw 1.2cqw rgba(255, 150, 60, 0.85), inset 0 0 3cqw rgba(255, 200, 100, 0.4); color: #fff; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1cqw; }
+.bf-ace-label { font-size: 1.3cqw; letter-spacing: 0.35cqw; color: #ffd36b; font-weight: 900; }
+.bf-ace-num { font-size: 7cqw; font-weight: 900; color: #ffe9b0; text-shadow: 0 0 2cqw rgba(255, 160, 60, 0.9); line-height: 1; }
+.bf-ace-name { font-size: 2.2cqw; font-weight: 900; }
+.bf-ace-text { font-size: 1.1cqw; padding: 0 1.4cqw; opacity: 0.9; line-height: 1.4; }
+.bf-slot.filled.summoning-ace { position: relative; z-index: 6; animation: bf-summon-ace 0.9s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+@keyframes bf-summon-ace {
+  0%   { transform: translateY(-9cqw) scale(2.2); opacity: 0; filter: brightness(3); }
+  45%  { transform: translateY(0.6cqw) scale(0.94); opacity: 1; filter: brightness(2); }
+  62%  { transform: translateY(0) scale(1.1); filter: brightness(1.5); }
+  100% { transform: translateY(0) scale(1); opacity: 1; filter: none; }
+}

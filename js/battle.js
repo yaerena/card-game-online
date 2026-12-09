@@ -97,7 +97,7 @@
       setupPointerDrag(el, {
         ghostParent: document.getElementById('battleStage'),
         targetAt: (under) => (canPlaceMana() && under.closest('#bfMana')) ||
-          (canSummon() ? (isCastCard(card) ? under.closest('#bfSpellFrame') : isWeapon(card) ? under.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled') : under.closest('.bf-slot[data-zone]:not(.filled)')) : null),
+          (canSummon() ? (isCastCard(card) ? under.closest('#bfSpellFrame') : isWeapon(card) ? under.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled') : isAce(card) ? evolveTarget(card, under) : under.closest('.bf-slot[data-zone]:not(.filled)')) : null),
         onStart: () => {
           draggedFrom.cardId = card.id; screen.classList.add('bf-dropping'); el.classList.add('dragging');
           if (canPlaceMana()) document.getElementById('bfMana').classList.add('mana-ready');
@@ -108,7 +108,7 @@
           if (prev) prev.classList.remove('drop-target');
           if (next) next.classList.add('drop-target');
         },
-        onDrop: (target) => target.id === 'bfMana' ? placeMana(card) : target.id === 'bfSpellFrame' ? castCard(card) : isWeapon(card) ? equipWeapon(card, target.dataset.zone, Number(target.dataset.index)) : summon(target.dataset.zone, Number(target.dataset.index))
+        onDrop: (target) => target.id === 'bfMana' ? placeMana(card) : target.id === 'bfSpellFrame' ? castCard(card) : isWeapon(card) ? equipWeapon(card, target.dataset.zone, Number(target.dataset.index)) : isAce(card) ? evolveAce(card, target.dataset.zone, Number(target.dataset.index)) : summon(target.dataset.zone, Number(target.dataset.index))
       });
       hand.appendChild(el);
     });
@@ -156,6 +156,59 @@
     cardToGrave('own', card);
     flashNote(card.name + ' を発動しました');
   }
+  // エーススペック: コストを払って、場にある「進化前ユニット」(card.evolveFrom)の上に重ねて進化召喚する。進化前のユニットは下に入る
+  const isAce = (card) => getCardType(card) === 'ace';
+  function evolveTarget(card, under) {
+    const slot = under.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled');
+    const entry = slot && field[slot.dataset.zone][Number(slot.dataset.index)];
+    return entry && card.evolveFrom && entry.card.id === card.evolveFrom ? slot : null;
+  }
+  async function evolveAce(card, zone, index) {
+    const old = field[zone][index];
+    if (!old || !canSummon() || !handCards.includes(card) || old.card.id !== card.evolveFrom) return;
+    if (!payCost(card)) return;
+    handCards = handCards.filter(c => c !== card);
+    draggedFrom.cardId = null;
+    screen.classList.remove('bf-dropping');
+    renderHand();
+    busy = true; updateDevButtons();
+    await aceCutin(card);   // 画面いっぱいに、固有演出つきで登場
+    field[zone][index] = { card, rested: old.rested, weapons: old.weapons || [], under: [old.card].concat(old.under || []) };
+    renderField({ zone, index, ace: true });
+    busy = false; updateDevButtons();
+    flashNote(old.card.name + ' が ' + card.name + ' に進化しました');
+  }
+  // エーススペック登場の演出: 暗転 → 光の筋が回る → 大きなカードが叩きつけられ、画面が揺れて閃光 → 名前が出て、盤面へ
+  async function aceCutin(card) {
+    const stage = document.getElementById('battleStage');
+    const fx = document.createElement('div');
+    fx.className = 'bf-ace-fx';
+    fx.innerHTML = '<div class="bf-ace-rays"></div><div class="bf-ace-flash"></div>' +
+      '<div class="bf-ace-card"><div class="bf-ace-label">ACE SPECIAL</div><div class="bf-ace-num"></div><div class="bf-ace-name"></div><div class="bf-ace-text"></div></div>';
+    fx.querySelector('.bf-ace-num').textContent = card.number;
+    fx.querySelector('.bf-ace-name').textContent = card.name;
+    fx.querySelector('.bf-ace-text').textContent = card.text || '';
+    stage.appendChild(fx);
+    const rays = fx.querySelector('.bf-ace-rays'), cardEl = fx.querySelector('.bf-ace-card'), flashEl = fx.querySelector('.bf-ace-flash');
+    fx.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, fill: 'forwards' });
+    rays.animate([{ transform: 'translate(-50%,-50%) rotate(0deg) scale(0.6)', opacity: 0 }, { transform: 'translate(-50%,-50%) rotate(90deg) scale(1.1)', opacity: 1, offset: 0.3 }, { transform: 'translate(-50%,-50%) rotate(300deg) scale(1.3)', opacity: 0.9 }], { duration: 2300, fill: 'forwards' });
+    await sleep(350);
+    cardEl.animate([
+      { transform: 'translate(-50%,-50%) translateY(-60cqw) scale(2.6)', opacity: 0 },
+      { transform: 'translate(-50%,-50%) translateY(0) scale(1)', opacity: 1, offset: 0.55, easing: 'ease-in' },
+      { transform: 'translate(-50%,-50%) scale(1.12)', offset: 0.7 },
+      { transform: 'translate(-50%,-50%) scale(1)' }
+    ], { duration: 650, fill: 'forwards' });
+    await sleep(360);   // 叩きつけられた瞬間に、閃光と画面の揺れ
+    flashEl.animate([{ opacity: 0.95 }, { opacity: 0 }], { duration: 500 });
+    stage.animate([
+      { transform: 'translate(0,0)' }, { transform: 'translate(-1.1cqw,0.7cqw)' }, { transform: 'translate(1cqw,-0.8cqw)' },
+      { transform: 'translate(-0.7cqw,-0.5cqw)' }, { transform: 'translate(0.5cqw,0.4cqw)' }, { transform: 'translate(0,0)' }
+    ], { duration: 450 });
+    await sleep(1300);
+    await fx.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: 'forwards' }).finished.catch(() => null);
+    fx.remove();
+  }
   // ウェポンを場のユニットに重ねて置くと、そのユニットの下に入り、書かれた分だけ能力値が上がる
   function equipWeapon(card, zone, index) {
     const entry = field[zone][index];
@@ -172,7 +225,7 @@
   }
   function summon(zone, index) {
     const card = handCards.find(c => c.id === draggedFrom.cardId);
-    if (!card || field[zone][index] || !canSummon() || isCastCard(card) || isWeapon(card)) return;
+    if (!card || field[zone][index] || !canSummon() || isCastCard(card) || isWeapon(card) || isAce(card)) return;
     if (!payCost(card)) return;
     handCards = handCards.filter(c => c !== card);
     field[zone][index] = { card, rested: false };   // 場のカードは、レスト/スタンドの状態を持つ
@@ -201,8 +254,8 @@
           });
           // 召喚した直後のカードは、枠の少し上に浮かんでから、場にふわっと降りる演出をつける
           if (justSummoned && justSummoned.zone === zone && justSummoned.index === index) {
-            el.classList.add('summoning');
-            el.addEventListener('animationend', () => el.classList.remove('summoning'), { once: true });
+            el.classList.add(justSummoned.ace ? 'summoning-ace' : 'summoning');
+            el.addEventListener('animationend', () => el.classList.remove('summoning', 'summoning-ace'), { once: true });
           }
           box.appendChild(el);
           return;
@@ -386,9 +439,10 @@
     el.querySelector('.bf-hit').title = 'ヒット ' + hitNow;
     // ウェポンは、カードの下に入って、すこしずらして重なっているのがわかるようにする
     const weapons = (entry && entry.weapons) || [];
-    if (weapons.length) {
+    const stack = ((entry && entry.under) || []).concat(weapons);   // エースの進化前ユニットも、ウェポンと同じようにカードの下に重なる
+    if (stack.length) {
       el.classList.add('has-weapon');
-      el.style.setProperty('--wp-shadow', weapons.map((w, i) => (0.55 * (i + 1)) + 'cqw ' + (0.75 * (i + 1)) + 'cqw 0 0 #3b4f8f, ' + (0.55 * (i + 1)) + 'cqw ' + (0.75 * (i + 1)) + 'cqw 0 0.12cqw #f4d99a').join(', '));
+      el.style.setProperty('--wp-shadow', stack.map((w, i) => (0.55 * (i + 1)) + 'cqw ' + (0.75 * (i + 1)) + 'cqw 0 0 #3b4f8f, ' + (0.55 * (i + 1)) + 'cqw ' + (0.75 * (i + 1)) + 'cqw 0 0.12cqw #f4d99a').join(', '));
       if (atkNow !== cardAtk(card)) el.classList.add('atk-up');
     }
     el.querySelector('.bf-anima-number').textContent = card.number;
@@ -1185,7 +1239,7 @@
     }
     fieldOf(side)[loc.zone][loc.index] = null;
     cardToGrave(side, entry.card);
-    (entry.weapons || []).forEach(w => cardToGrave(side, w));   // 下に入っていたウェポンも墓地へ
+    (entry.weapons || []).concat(entry.under || []).forEach(w => cardToGrave(side, w));   // 下に入っていたウェポンも墓地へ
     if (side === 'own') renderField(); else renderOppField();
   }
   // blocked=true: ライフへのアタックをブロックしたとき。ブロックなので、攻撃側は壊れない

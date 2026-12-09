@@ -737,6 +737,9 @@ async function checkCurrentDeckReady() {
   }
   const status = getDeckStatus(await window.getDeck(deckId));
   if (status.complete) return { ok: true };
+  if (!status.evolveOk && status.total === DECK_TOTAL) {
+    return { ok: false, message: '現在の編成(デッキ' + deckId + ')に、エーススペックの進化前ユニット「' + status.evolveName + '」が入っていません。' };
+  }
   return {
     ok: false,
     message: '現在の編成(デッキ' + deckId + ')が' + DECK_TOTAL + '枚そろっていません。'

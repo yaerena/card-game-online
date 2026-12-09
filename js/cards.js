@@ -22,6 +22,7 @@ const TAG_GROUPS = [
 //   hit    : ヒット(数字)。なければ1
 //   text   : 能力の文章。絵がないときは、名前の下に文字で表示する
 //   image  : 絵のファイル(例: 'images/cards/card_001.png')。できたらここに入れるだけで表示される
+//   evolveFrom : エーススペックだけが持つ。進化前ユニットのカードid。デッキに最低1枚そのカードが必要
 //   back   : アニマだけが持つ。裏(オリジン)の面の情報(name など)
 // 仮のカードです。本物のカードを追加するときは、この一覧を書き換えます。
 const TYPE_IDS = TAG_GROUPS.find(g => g.id === 'type').tags.map(t => t.id);
@@ -42,6 +43,8 @@ for (let n = 1; n <= 10; n++) {
     ]
   });
 }
+// (仮) エーススペックの進化前ユニット
+CARDS.forEach(card => { if (card.tags.includes('type_ace')) card.evolveFrom = 'card_002'; });
 // アニマは表と裏(オリジン)の2つの面を持つ。裏の面の情報は back に持たせる(仮)
 CARDS.forEach(card => {
   if (card.tags.includes('type_anima')) {
@@ -71,20 +74,26 @@ const DECK_TOTAL = DECK_RULES.normalCount + DECK_RULES.aceCount + DECK_RULES.ani
 function getDeckStatus(cardIds) {
   const ids = Array.isArray(cardIds) ? cardIds : [];
   let ace = 0, anima = 0, normal = 0, unknown = 0;
+  let aceCard = null;
   const copies = {};
   ids.forEach(id => {
     const card = CARDS.find(c => c.id === id);
     if (!card) { unknown++; return; }
-    if (card.tags.includes('type_ace')) { ace++; return; }
+    if (card.tags.includes('type_ace')) { ace++; aceCard = card; return; }
     if (card.tags.includes('type_anima')) { anima++; return; }
     normal++;
     copies[id] = (copies[id] || 0) + 1;
   });
   const copiesOk = Object.values(copies).every(n => n <= DECK_RULES.maxCopies);
+  // エーススペックには「進化前ユニット」(evolveFrom)が決まっていて、そのカードがデッキに最低1枚は入っていないと完成しない
+  const evolveCard = aceCard && aceCard.evolveFrom ? CARDS.find(c => c.id === aceCard.evolveFrom) : null;
+  const evolveOk = !(aceCard && aceCard.evolveFrom) || !!copies[aceCard.evolveFrom];
   return {
     ace, anima, normal,
+    evolveOk,
+    evolveName: evolveCard ? evolveCard.name : '',
     total: ace + anima + normal,
-    complete: unknown === 0 && copiesOk &&
+    complete: unknown === 0 && copiesOk && evolveOk &&
       ace === DECK_RULES.aceCount && anima === DECK_RULES.animaCount && normal === DECK_RULES.normalCount
   };
 }
