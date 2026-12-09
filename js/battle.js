@@ -39,6 +39,12 @@
   }
   // ヒット: ライフにアタックしたとき、相手のライフを減らす数。いまのカードにはまだ値がないので、すべて1にしてある
   const cardHit = (card) => (card.hit != null ? card.hit : 1);
+  // ウェポン: ユニットの下に入り、カードに書かれた分だけATK(とヒット)が上がる。値は card.atkBonus / card.hitBonus(なければ仮にATK+1000)
+  const isWeapon = (card) => (card.tags || []).includes('type_weapon');
+  const weaponAtk = (card) => (card.atkBonus != null ? card.atkBonus : 1000);
+  const weaponHit = (card) => (card.hitBonus != null ? card.hitBonus : 0);
+  const entryAtk = (entry) => cardAtk(entry.card) + (entry.weapons || []).reduce((n, w) => n + weaponAtk(w), 0);
+  const entryHit = (entry) => cardHit(entry.card) + (entry.weapons || []).reduce((n, w) => n + weaponHit(w), 0);
   // カードの絵・能力の文字: 絵(card.image)があれば絵を、なければ名前とコストを表示し、名前の下に能力(card.text)を文字で書く
   function decorateCard(el, card) {
     if (card.image) { el.style.backgroundImage = 'url("' + card.image + '")'; el.style.backgroundSize = 'cover'; el.classList.add('has-image'); }
@@ -91,7 +97,7 @@
       setupPointerDrag(el, {
         ghostParent: document.getElementById('battleStage'),
         targetAt: (under) => (canPlaceMana() && under.closest('#bfMana')) ||
-          (canSummon() ? (isCastCard(card) ? under.closest('#bfSpellFrame') : under.closest('.bf-slot[data-zone]:not(.filled)')) : null),
+          (canSummon() ? (isCastCard(card) ? under.closest('#bfSpellFrame') : isWeapon(card) ? under.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled') : under.closest('.bf-slot[data-zone]:not(.filled)')) : null),
         onStart: () => {
           draggedFrom.cardId = card.id; screen.classList.add('bf-dropping'); el.classList.add('dragging');
           if (canPlaceMana()) document.getElementById('bfMana').classList.add('mana-ready');
@@ -102,7 +108,7 @@
           if (prev) prev.classList.remove('drop-target');
           if (next) next.classList.add('drop-target');
         },
-        onDrop: (target) => target.id === 'bfMana' ? placeMana(card) : target.id === 'bfSpellFrame' ? castCard(card) : summon(target.dataset.zone, Number(target.dataset.index))
+        onDrop: (target) => target.id === 'bfMana' ? placeMana(card) : target.id === 'bfSpellFrame' ? castCard(card) : isWeapon(card) ? equipWeapon(card, target.dataset.zone, Number(target.dataset.index)) : summon(target.dataset.zone, Number(target.dataset.index))
       });
       hand.appendChild(el);
     });
@@ -150,9 +156,23 @@
     cardToGrave('own', card);
     flashNote(card.name + ' を発動しました');
   }
+  // ウェポンを場のユニットに重ねて置くと、そのユニットの下に入り、書かれた分だけ能力値が上がる
+  function equipWeapon(card, zone, index) {
+    const entry = field[zone][index];
+    if (!entry || !canSummon() || !handCards.includes(card)) return;
+    if (!payCost(card)) return;
+    handCards = handCards.filter(c => c !== card);
+    (entry.weapons = entry.weapons || []).push(card);
+    draggedFrom.cardId = null;
+    screen.classList.remove('bf-dropping');
+    renderHand();
+    updateDevButtons();
+    renderField({ zone, index });
+    flashNote(entry.card.name + ' に ' + card.name + ' を装備(ATK +' + weaponAtk(card) + ')');
+  }
   function summon(zone, index) {
     const card = handCards.find(c => c.id === draggedFrom.cardId);
-    if (!card || field[zone][index] || !canSummon() || isCastCard(card)) return;
+    if (!card || field[zone][index] || !canSummon() || isCastCard(card) || isWeapon(card)) return;
     if (!payCost(card)) return;
     handCards = handCards.filter(c => c !== card);
     field[zone][index] = { card, rested: false };   // 場のカードは、レスト/スタンドの状態を持つ
@@ -169,7 +189,7 @@
       box.textContent = '';
       field[zone].forEach((entry, index) => {
         if (entry) {
-          const el = makeFieldCard(entry.card);
+          const el = makeFieldCard(entry.card, entry);
           el.classList.toggle('rested', entry.rested);
           el.dataset.zone = zone; el.dataset.index = index;
           // (テスト用)場のカードを右クリックすると、レスト/スタンドを切り替えられる。アタックを作るまでの仮の操作
@@ -354,15 +374,23 @@
   const OPP_HAND = 6;
   const OPP_PILE_LOOK = 20;
 
-  function makeFieldCard(card) {
+  function makeFieldCard(card, entry) {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'bf-slot filled';
     el.innerHTML = '<span class="bf-cost"></span><span class="bf-hit"></span><span class="bf-atk"></span><span class="bf-anima-number"></span><span class="bf-anima-name"></span>';
     el.querySelector('.bf-cost').textContent = cardCost(card);
-    el.querySelector('.bf-atk').textContent = 'ATK ' + cardAtk(card);
-    el.querySelector('.bf-hit').textContent = '⚔' + cardHit(card);
-    el.querySelector('.bf-hit').title = 'ヒット ' + cardHit(card);
+    const atkNow = entry ? entryAtk(entry) : cardAtk(card), hitNow = entry ? entryHit(entry) : cardHit(card);
+    el.querySelector('.bf-atk').textContent = 'ATK ' + atkNow;
+    el.querySelector('.bf-hit').textContent = '⚔' + hitNow;
+    el.querySelector('.bf-hit').title = 'ヒット ' + hitNow;
+    // ウェポンは、カードの下に入って、すこしずらして重なっているのがわかるようにする
+    const weapons = (entry && entry.weapons) || [];
+    if (weapons.length) {
+      el.classList.add('has-weapon');
+      el.style.setProperty('--wp-shadow', weapons.map((w, i) => (0.55 * (i + 1)) + 'cqw ' + (0.75 * (i + 1)) + 'cqw 0 0 #3b4f8f, ' + (0.55 * (i + 1)) + 'cqw ' + (0.75 * (i + 1)) + 'cqw 0 0.12cqw #f4d99a').join(', '));
+      if (atkNow !== cardAtk(card)) el.classList.add('atk-up');
+    }
     el.querySelector('.bf-anima-number').textContent = card.number;
     el.querySelector('.bf-anima-name').textContent = card.name;
     decorateCard(el, card);
@@ -1157,13 +1185,14 @@
     }
     fieldOf(side)[loc.zone][loc.index] = null;
     cardToGrave(side, entry.card);
+    (entry.weapons || []).forEach(w => cardToGrave(side, w));   // 下に入っていたウェポンも墓地へ
     if (side === 'own') renderField(); else renderOppField();
   }
   // blocked=true: ライフへのアタックをブロックしたとき。ブロックなので、攻撃側は壊れない
   //   (攻撃側のATKが、ブロックした側と同じかそれ以上ならブロックした側だけ破壊。低ければどちらも壊れない)
   // blocked=false: ユニットへのアタック。攻撃側が高い→受けた側を破壊 / 同じ→どちらも / 低い→攻撃側を破壊
   async function resolveCombat(atk, def, blocked) {
-    const a = cardAtk(atk.entry.card), d = cardAtk(def.entry.card);
+    const a = entryAtk(atk.entry), d = entryAtk(def.entry);
     if (blocked) {
       if (a >= d) { await destroyUnit(def.side, def.entry); flashNote('ブロックしたユニットが破壊されました'); }
       else flashNote('ブロックされました(どちらも破壊されません)');
@@ -1249,7 +1278,7 @@
     let choice = 'take';
     if (standingUnits('own').length) {
       choice = await askChoice(direct ? '直接攻撃!' : 'ライフにアタック!',
-        '「' + atkEntry.card.name + '」(ATK ' + cardAtk(atkEntry.card) + ')の攻撃。' + (direct ? 'ライフが0なので、通ると負けです。' : 'ライフで受けるか、ユニットでブロックするか選んでください。'),
+        '「' + atkEntry.card.name + '」(ATK ' + entryAtk(atkEntry) + ')の攻撃。' + (direct ? 'ライフが0なので、通ると負けです。' : 'ライフで受けるか、ユニットでブロックするか選んでください。'),
         [[direct ? '直接攻撃を受ける(敗北)' : 'ライフで受ける', 'take'], ['ユニットでブロックする', 'block']]);
       if (run !== runId) return;
     }
@@ -1263,7 +1292,7 @@
       }
     }
     if (direct) { endGame(false); return; }
-    await damageLife('own', cardHit(atkEntry.card), run);
+    await damageLife('own', entryHit(atkEntry), run);
   }
   // 相手のライフへのアタック(こちらが攻撃したとき)。相手は自動で、ブロックするかを選ぶ
   async function resolveAttackOnOpp(atkEntry, run) {
@@ -1277,7 +1306,7 @@
       return;
     }
     if (direct) { endGame(true); return; }
-    await damageLife('opp', cardHit(atkEntry.card), run);
+    await damageLife('opp', entryHit(atkEntry), run);
   }
 
   // 勝敗: 直接攻撃が通った側の勝ち
@@ -1424,7 +1453,7 @@
       box.textContent = '';
       oppField[zone].forEach((entry, index) => {
         if (entry) {
-          const el = makeFieldCard(entry.card);
+          const el = makeFieldCard(entry.card, entry);
           el.classList.toggle('rested', entry.rested);
           if (justSummoned && justSummoned.zone === zone && justSummoned.index === index) {
             el.classList.add('summoning');

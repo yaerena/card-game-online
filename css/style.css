@@ -1098,3 +1098,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-cast-kind { font-size: 1cqw; color: #f4d99a; letter-spacing: 0.2cqw; }
 .bf-cast-name { font-size: 2cqw; font-weight: 900; margin: 0.4cqw 0; }
 .bf-cast-text { font-size: 1cqw; line-height: 1.4; opacity: 0.9; }
+
+/* ウェポンを装備したユニット: カードの下に、少しずれて重なって見える */
+.bf-slot.filled.has-weapon { box-shadow: var(--wp-shadow); }
+.bf-slot.filled.has-weapon .bf-atk { color: #ffd36b; }
