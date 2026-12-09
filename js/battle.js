@@ -29,6 +29,12 @@
     if (!costTable.has(card.id)) costTable.set(card.id, 1 + Math.floor(Math.random() * 5));
     return costTable.get(card.id);
   }
+  // ATK: ユニット同士の戦闘で比べる値。いまのカードにはまだ値がないので、ためしに1000〜5000をランダムに振る(読み込むたびに決まる)
+  const atkTable = new Map();
+  function cardAtk(card) {
+    if (!atkTable.has(card.id)) atkTable.set(card.id, (1 + Math.floor(Math.random() * 5)) * 1000);
+    return atkTable.get(card.id);
+  }
   // ヒット: ライフにアタックしたとき、相手のライフを減らす数。いまのカードにはまだ値がないので、すべて1にしてある
   const cardHit = (card) => 1;
   // 色の決まり: コストを払うには、そのカードと同じ色のマナが最低1つ含まれていること。
@@ -66,8 +72,9 @@
       el.setAttribute('role', 'button');
       el.tabIndex = 0;
       el.style.setProperty('--offset', i - mid);
-      el.innerHTML = '<span class="bf-cost"></span><span class="bf-hand-number"></span><span class="bf-hand-name"></span>';
+      el.innerHTML = '<span class="bf-cost"></span><span class="bf-hand-number"></span><span class="bf-hand-name"></span><span class="bf-atk"></span>';
       el.querySelector('.bf-cost').textContent = cardCost(card);
+      el.querySelector('.bf-atk').textContent = 'ATK ' + cardAtk(card);
       el.querySelector('.bf-hand-number').textContent = card.number;
       el.querySelector('.bf-hand-name').textContent = card.name;
       el.addEventListener('click', () => openCardZoom(card, { reveal: true }));
@@ -123,7 +130,7 @@
           const el = makeFieldCard(entry.card);
           el.classList.toggle('rested', entry.rested);
           // (テスト用)場のカードを右クリックすると、レスト/スタンドを切り替えられる。アタックを作るまでの仮の操作
-          setupAttackDrag(el, entry);
+          if (zone === 'attack') setupAttackDrag(el, entry);   // アタックできるのは、前のアタックラインのユニットだけ(後ろのスタンバイラインは攻撃できない)
           el.addEventListener('contextmenu', (event) => {
             event.preventDefault();
             entry.rested = !entry.rested;
@@ -308,8 +315,9 @@
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'bf-slot filled';
-    el.innerHTML = '<span class="bf-cost"></span><span class="bf-hit"></span><span class="bf-anima-number"></span><span class="bf-anima-name"></span>';
+    el.innerHTML = '<span class="bf-cost"></span><span class="bf-hit"></span><span class="bf-atk"></span><span class="bf-anima-number"></span><span class="bf-anima-name"></span>';
     el.querySelector('.bf-cost').textContent = cardCost(card);
+    el.querySelector('.bf-atk').textContent = 'ATK ' + cardAtk(card);
     el.querySelector('.bf-hit').textContent = '⚔' + cardHit(card);
     el.querySelector('.bf-hit').title = 'ヒット ' + cardHit(card);
     el.querySelector('.bf-anima-number').textContent = card.number;
@@ -538,7 +546,7 @@
   const CANCEL = { cancelled: true };
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const overlayEl = () => document.getElementById('bfOverlay');
-  function hideOverlay() { const o = overlayEl(); o.classList.add('hidden'); o.textContent = ''; }
+  function hideOverlay() { const o = overlayEl(); o.classList.add('hidden'); o.classList.remove('top'); o.textContent = ''; }
   function shuffled(list) {
     const a = list.slice();
     for (let i = a.length - 1; i > 0; i--) {
@@ -852,9 +860,13 @@
     entry.rested = true;
     el.classList.add('rested');
     if (target.id === 'oppLifePanel') {
-      await damageLife('opp', cardHit(entry.card), run);
+      await resolveAttackOnOpp(entry, run);
     } else {
-      flashNote('ユニットにアタック(ユニット同士の戦闘の結果は、まだ決まっていません)');
+      // 相手のユニットへアタック: ブロックはなく、そのままユニット同士の戦闘
+      const box = target.parentElement;
+      const zone = box.id === 'oppAttack' ? 'attack' : 'standby';
+      const defEntry = oppField[zone][Array.from(box.children).indexOf(target)];
+      if (defEntry) await resolveCombat({ side: 'own', entry }, { side: 'opp', entry: defEntry });
     }
     attacking = false;
     updatePhaseUI();
@@ -943,6 +955,188 @@
   }
   window.battleDev = { damageLife: (side, hit) => damageLife(side, hit) };   // (テスト用。あとで消す)
 
+  // ===== ブロックと戦闘、勝敗 =====
+  // ・ライフにアタックされたとき、スタンド状態のユニットが残っていれば「ライフで受ける」か「ユニットでブロック」を選べる。
+  //   ブロックしたユニットはレストになり、アタックしたユニットと戦闘する
+  // ・ライフが0のとき、ライフへのアタックは直接攻撃になる。直接攻撃が通ったら負け
+  // ・戦闘: 攻撃側のATKが高い→受ける側を破壊 / 同じ→どちらも破壊 / 低い→攻撃側が破壊(破壊されたカードは墓地へ)
+  const fieldBoxId = (side, zone) => (side === 'own' ? (zone === 'attack' ? 'bfAttack' : 'bfStandby') : (zone === 'attack' ? 'oppAttack' : 'oppStandby'));
+  const fieldOf = (side) => (side === 'own' ? field : oppField);
+  function locate(side, entry) {
+    for (const zone of ['attack', 'standby']) {
+      const index = fieldOf(side)[zone].indexOf(entry);
+      if (index >= 0) return { zone, index };
+    }
+    return null;
+  }
+  function fieldEl(side, entry) {
+    const loc = locate(side, entry);
+    return loc ? document.getElementById(fieldBoxId(side, loc.zone)).children[loc.index] : null;
+  }
+  const standingUnits = (side) => ['attack', 'standby'].flatMap(z => fieldOf(side)[z]).filter(e => e && !e.rested);
+  function setRested(side, entry) {
+    entry.rested = true;
+    const el = fieldEl(side, entry);
+    if (el) el.classList.add('rested');
+  }
+  async function destroyUnit(side, entry) {
+    const loc = locate(side, entry);
+    if (!loc) return;
+    const el = fieldEl(side, entry);
+    if (el) {
+      await el.animate([
+        { opacity: 1, filter: 'brightness(1)', transform: getComputedStyle(el).transform },
+        { opacity: 0, filter: 'brightness(3)', transform: 'scale(1.25)' }
+      ], { duration: 450, fill: 'forwards' }).finished.catch(() => null);
+    }
+    fieldOf(side)[loc.zone][loc.index] = null;
+    cardToGrave(side, entry.card);
+    if (side === 'own') renderField(); else renderOppField();
+  }
+  async function resolveCombat(atk, def) {
+    const a = cardAtk(atk.entry.card), d = cardAtk(def.entry.card);
+    const run = runId;
+    await showBanner('ATK ' + a + '  VS  ' + d, 1100);
+    if (run !== runId) return;
+    if (a > d) await destroyUnit(def.side, def.entry);
+    else if (a === d) { await destroyUnit(atk.side, atk.entry); await destroyUnit(def.side, def.entry); }
+    else await destroyUnit(atk.side, atk.entry);
+    flashNote(a > d ? '攻撃側の勝ち: 受けたユニットを破壊' : a === d ? '同じATK: どちらも破壊' : '攻撃側の負け: 攻撃したユニットが破壊');
+  }
+
+  function askChoice(title, note, options) {
+    return new Promise(resolve => {
+      const o = overlayEl();
+      o.textContent = '';
+      const box = document.createElement('div');
+      box.className = 'bf-ask';
+      box.innerHTML = '<div class="bf-ask-title"></div><div class="bf-ask-note"></div><div class="bf-ask-buttons"></div>';
+      box.querySelector('.bf-ask-title').textContent = title;
+      box.querySelector('.bf-ask-note').textContent = note;
+      options.forEach(([label, value]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'menu-btn back';
+        btn.textContent = label;
+        btn.addEventListener('click', () => { hideOverlay(); resolve(value); });
+        box.querySelector('.bf-ask-buttons').appendChild(btn);
+      });
+      o.appendChild(box);
+      o.classList.remove('hidden');
+    });
+  }
+  // ブロックするユニットを、場のスタンド状態のユニットの中から選ぶ。やめたら null
+  let blockPicker = null;
+  function pickBlocker(cancelLabel) {
+    return new Promise(resolve => {
+      const o = overlayEl();
+      o.textContent = '';
+      o.classList.add('top');
+      const box = document.createElement('div');
+      box.className = 'bf-ask';
+      box.innerHTML = '<div class="bf-ask-title">ブロックするユニットを選んでください</div><div class="bf-ask-note">スタンド状態のユニットをタップします。</div><div class="bf-ask-buttons"></div>';
+      const cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.className = 'menu-btn back';
+      cancel.textContent = cancelLabel;
+      box.querySelector('.bf-ask-buttons').appendChild(cancel);
+      o.appendChild(box);
+      o.classList.remove('hidden');
+      const marked = standingUnits('own').map(e => fieldEl('own', e)).filter(Boolean);
+      marked.forEach(el => el.classList.add('block-candidate'));
+      const finish = (entry) => {
+        window.removeEventListener('pointerdown', onDown, true);
+        blockPicker = null;
+        marked.forEach(el => el.classList.remove('block-candidate'));
+        hideOverlay();
+        resolve(entry);
+      };
+      blockPicker = (el) => {
+        const entry = standingUnits('own').find(e => fieldEl('own', e) === el);
+        if (entry) finish(entry);
+      };
+      // 押した瞬間に選ぶ。押された場所にあるカードを elementFromPoint で調べる(3D傾きの盤面で、イベントの対象がずれることがあるため)
+      const onDown = (event) => {
+        const hit = document.elementFromPoint(event.clientX, event.clientY);
+        const el = hit && hit.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled');
+        if (!el || !blockPicker) return;
+        event.stopPropagation();
+        event.preventDefault();
+        const swallow = (e) => { e.stopPropagation(); e.preventDefault(); };   // このあとのクリックで拡大表示が開かないようにする
+        window.addEventListener('click', swallow, true);
+        setTimeout(() => window.removeEventListener('click', swallow, true), 500);
+        blockPicker(el);
+      };
+      window.addEventListener('pointerdown', onDown, true);
+      cancel.addEventListener('click', () => finish(null));
+    });
+  }
+
+  // こちらのライフへのアタック(相手が攻撃してきたとき)
+  async function resolveAttackOnOwn(atkEntry, run) {
+    const direct = ownLife.length === 0;
+    let choice = 'take';
+    if (standingUnits('own').length) {
+      choice = await askChoice(direct ? '直接攻撃!' : 'ライフにアタック!',
+        '「' + atkEntry.card.name + '」(ATK ' + cardAtk(atkEntry.card) + ')の攻撃。' + (direct ? 'ライフが0なので、通ると負けです。' : 'ライフで受けるか、ユニットでブロックするか選んでください。'),
+        [[direct ? '直接攻撃を受ける(敗北)' : 'ライフで受ける', 'take'], ['ユニットでブロックする', 'block']]);
+      if (run !== runId) return;
+    }
+    if (choice === 'block') {
+      const blocker = await pickBlocker(direct ? 'やめる(直接攻撃を受ける)' : 'やめる(ライフで受ける)');
+      if (run !== runId) return;
+      if (blocker) {
+        setRested('own', blocker);                       // ブロックしたユニットはレストになる
+        await resolveCombat({ side: 'opp', entry: atkEntry }, { side: 'own', entry: blocker });
+        return;
+      }
+    }
+    if (direct) { endGame(false); return; }
+    await damageLife('own', cardHit(atkEntry.card), run);
+  }
+  // 相手のライフへのアタック(こちらが攻撃したとき)。相手は自動で、ブロックするかを選ぶ
+  async function resolveAttackOnOpp(atkEntry, run) {
+    const direct = oppLife.length === 0;
+    const blockers = standingUnits('opp');
+    if (blockers.length && Math.random() < (direct ? 0.85 : 0.5)) {
+      const blocker = blockers[Math.floor(Math.random() * blockers.length)];
+      setRested('opp', blocker);
+      flashNote('相手がユニットでブロック!');
+      await resolveCombat({ side: 'own', entry: atkEntry }, { side: 'opp', entry: blocker });
+      return;
+    }
+    if (direct) { endGame(true); return; }
+    await damageLife('opp', cardHit(atkEntry.card), run);
+  }
+
+  // 勝敗: 直接攻撃が通った側の勝ち
+  async function endGame(win) {
+    runId++;                                              // 動いている流れを止める
+    blockPicker = null;
+    turn.my = false; turn.phase = null; turn.oppPhase = null; nextResolve = null;
+    updateDevButtons();
+    const o = overlayEl();
+    o.textContent = '';
+    const banner = document.createElement('div');
+    banner.className = 'bf-banner big';
+    banner.textContent = win ? '勝利!' : '敗北…';
+    o.appendChild(banner);
+    o.classList.remove('hidden');
+    await sleep(900);
+    const buttons = document.createElement('div');
+    buttons.className = 'bf-ask-buttons';
+    [['もう一度(テスト)', () => { hideOverlay(); startGame(); }], ['ロビーへ戻る', () => closeBattle()]].forEach(([label, fn]) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'menu-btn back';
+      btn.textContent = label;
+      btn.addEventListener('click', fn);
+      buttons.appendChild(btn);
+    });
+    o.appendChild(buttons);
+  }
+  window.battleDev.endGame = endGame;   // (テスト用。あとで消す)
+
   let nextResolve = null;
   function updatePhaseUI() {
     const bar = document.getElementById('bfPhase');
@@ -968,7 +1162,7 @@
       else if (blocked) note.textContent = '山札に触れて1枚ドローしてください';
       else note.textContent = '手札→マナゾーン(1枚まで) / マナ→アニマでエーテル';
     } else if (turn.phase === 'attack') {
-      note.textContent = 'ユニットを相手のライフか相手のユニットへドラッグでアタック';
+      note.textContent = 'アタックラインのユニットを、相手のライフか相手のユニットへドラッグでアタック' + (oppLife.length === 0 ? '(相手のライフは0: 直接攻撃できる)' : '');
     } else if (turn.phase === 'main') {
       note.textContent = 'マナをタップでレスト(使えるコスト ' + restedMana().length + ')→手札を場へドラッグして召喚';
     } else {
@@ -1094,18 +1288,16 @@
     turn.oppPhase = 'attack'; updatePhaseUI();
     await pause(500);
     const lifePanel = document.querySelector('.bf-board:not(.bf-opp-board) .bf-life');
-    for (const zone of ['attack', 'standby']) {
-      const box = document.getElementById(zone === 'attack' ? 'oppAttack' : 'oppStandby');
-      for (let i = 0; i < oppField[zone].length; i++) {
-        const entry = oppField[zone][i];
-        if (!entry || entry.rested || !ownLife.length) continue;
-        const el = box.children[i];
-        await S(lunge(el, lifePanel));
-        entry.rested = true;
-        el.classList.add('rested');
-        await S(damageLife('own', cardHit(entry.card), run));
-        await pause(500);
-      }
+    for (let i = 0; i < oppField.attack.length; i++) {            // アタックできるのは、アタックラインのユニットだけ
+      const entry = oppField.attack[i];
+      if (!entry || entry.rested) continue;
+      const box = document.getElementById('oppAttack');
+      const el = box.children[i];
+      await S(lunge(el, lifePanel));
+      entry.rested = true;
+      el.classList.add('rested');
+      await S(resolveAttackOnOwn(entry, run));
+      await pause(500);
     }
 
     // エンドフェイズ
