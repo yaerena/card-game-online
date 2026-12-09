@@ -90,37 +90,70 @@
       // 手札のカードを、空いている場へドラッグすると召喚できる(マウス・タッチ画面どちらでも)
       setupPointerDrag(el, {
         ghostParent: document.getElementById('battleStage'),
-        targetAt: (under) => (canPlaceMana() && under.closest('#bfMana')) || (canSummon() ? under.closest('.bf-slot[data-zone]:not(.filled)') : null),
+        targetAt: (under) => (canPlaceMana() && under.closest('#bfMana')) ||
+          (canSummon() ? (isCastCard(card) ? under.closest('#bfSpellFrame') : under.closest('.bf-slot[data-zone]:not(.filled)')) : null),
         onStart: () => {
           draggedFrom.cardId = card.id; screen.classList.add('bf-dropping'); el.classList.add('dragging');
           if (canPlaceMana()) document.getElementById('bfMana').classList.add('mana-ready');
+          if (isCastCard(card) && canSummon()) document.getElementById('bfSpellFrame').classList.remove('hidden');   // スペル/サポートは、中央の枠で離すと発動
         },
-        onEnd: () => { screen.classList.remove('bf-dropping'); el.classList.remove('dragging'); document.getElementById('bfMana').classList.remove('mana-ready'); },
+        onEnd: () => { document.getElementById('bfSpellFrame').classList.add('hidden'); screen.classList.remove('bf-dropping'); el.classList.remove('dragging'); document.getElementById('bfMana').classList.remove('mana-ready'); },
         onHover: (next, prev) => {
           if (prev) prev.classList.remove('drop-target');
           if (next) next.classList.add('drop-target');
         },
-        onDrop: (target) => target.id === 'bfMana' ? placeMana(card) : summon(target.dataset.zone, Number(target.dataset.index))
+        onDrop: (target) => target.id === 'bfMana' ? placeMana(card) : target.id === 'bfSpellFrame' ? castCard(card) : summon(target.dataset.zone, Number(target.dataset.index))
       });
       hand.appendChild(el);
     });
   }
 
   // 自分の場(アタックライン・スタンバイライン)を描く。空いている枠には、手札のカードを落とせる
+  const isCastCard = (card) => (card.tags || []).some(t => t === 'type_spell' || t === 'type_support');   // 場に置かず、発動するカード
+  // メインフェイズ: レスト中のマナの数ぶんがコストになる。払うと、使ったマナを暗くしてロックする。払えなければ false
+  function payCost(card) {
+    if (!gameActive) return true;
+    const cost = cardCost(card);
+    const pending = restedMana();
+    if (pending.length < cost) { flashNote('コストが足りません(必要 ' + cost + ' / レスト中のマナ ' + pending.length + ')'); return false; }
+    const pay = pickPayment(card, pending, cost);
+    if (!pay) { flashNote('このカードと同じ色のマナが、コストに必要です'); return false; }
+    pay.forEach(m => { m.locked = true; });
+    flash = null;
+    renderMana();
+    return true;
+  }
+  // スペル/サポートの発動: コストを払って中央の枠で離すと発動し、墓地へ行く(能力の中身は、あとで実装)
+  async function castCard(card) {
+    if (!canSummon() || !handCards.includes(card)) return;
+    if (!payCost(card)) return;
+    handCards = handCards.filter(c => c !== card);
+    draggedFrom.cardId = null;
+    screen.classList.remove('bf-dropping');
+    renderHand();
+    updateDevButtons();
+    const stage = document.getElementById('battleStage');
+    const cast = document.createElement('div');
+    cast.className = 'bf-cast';
+    cast.innerHTML = '<div class="bf-cast-kind"></div><div class="bf-cast-name"></div><div class="bf-cast-text"></div>';
+    cast.querySelector('.bf-cast-kind').textContent = card.tags.includes('type_support') ? 'サポート' : 'スペル';
+    cast.querySelector('.bf-cast-name').textContent = card.name;
+    cast.querySelector('.bf-cast-text').textContent = card.text || '';
+    stage.appendChild(cast);
+    await cast.animate([
+      { transform: 'translate(-50%, -50%) scale(0.6)', opacity: 0 },
+      { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: 0.2 },
+      { transform: 'translate(-50%, -50%) scale(1.04)', opacity: 1, offset: 0.75 },
+      { transform: 'translate(-50%, -50%) scale(1.15)', opacity: 0 }
+    ], { duration: 1100 }).finished.catch(() => null);
+    cast.remove();
+    cardToGrave('own', card);
+    flashNote(card.name + ' を発動しました');
+  }
   function summon(zone, index) {
     const card = handCards.find(c => c.id === draggedFrom.cardId);
-    if (!card || field[zone][index] || !canSummon()) return;
-    if (gameActive) {
-      // メインフェイズ: レスト中のマナの数ぶんがコストになる。払うと、使ったマナを暗くしてロックする
-      const cost = cardCost(card);
-      const pending = restedMana();
-      if (pending.length < cost) { flashNote('コストが足りません(必要 ' + cost + ' / レスト中のマナ ' + pending.length + ')'); return; }
-      const pay = pickPayment(card, pending, cost);
-      if (!pay) { flashNote('このカードと同じ色のマナが、コストに必要です'); return; }
-      pay.forEach(m => { m.locked = true; });
-      flash = null;
-      renderMana();
-    }
+    if (!card || field[zone][index] || !canSummon() || isCastCard(card)) return;
+    if (!payCost(card)) return;
     handCards = handCards.filter(c => c !== card);
     field[zone][index] = { card, rested: false };   // 場のカードは、レスト/スタンドの状態を持つ
     draggedFrom.cardId = null;

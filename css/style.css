@@ -1089,3 +1089,12 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 /* カードの能力の文字(名前の下)。絵があるカードでは小さく下に重ねる */
 .bf-card-text { position: absolute; left: 6%; right: 6%; bottom: 14%; font-size: 0.55cqw; line-height: 1.25; color: rgba(255, 255, 255, 0.85); text-align: center; pointer-events: none; overflow: hidden; max-height: 38%; }
 .bf-hand-card .bf-card-text { font-size: 0.6cqw; }
+
+/* スペル/サポートの発動枠: ドラッグ中だけ、画面中央に薄い大きな四角が出る */
+.bf-spell-frame { position: absolute; left: 50%; top: 46%; width: 34cqw; height: 22cqw; transform: translate(-50%, -50%); z-index: 50; border: 0.25cqw dashed rgba(255, 235, 170, 0.7); border-radius: 1cqw; background: rgba(255, 245, 210, 0.12); display: flex; align-items: center; justify-content: center; color: rgba(255, 245, 210, 0.8); font-size: 1.4cqw; font-weight: 800; pointer-events: auto; }
+.bf-spell-frame.hidden { display: none; }
+.bf-spell-frame.drop-target { background: rgba(255, 245, 210, 0.28); border-style: solid; }
+.bf-cast { position: absolute; left: 50%; top: 46%; width: 18cqw; padding: 2cqw 1.6cqw; z-index: 70; text-align: center; border-radius: 1cqw; background: linear-gradient(160deg, #3a4f9a, #1b2a5e); border: 0.2cqw solid #f4d99a; box-shadow: 0 0 3cqw rgba(255, 220, 140, 0.8); color: #fff; pointer-events: none; }
+.bf-cast-kind { font-size: 1cqw; color: #f4d99a; letter-spacing: 0.2cqw; }
+.bf-cast-name { font-size: 2cqw; font-weight: 900; margin: 0.4cqw 0; }
+.bf-cast-text { font-size: 1cqw; line-height: 1.4; opacity: 0.9; }
