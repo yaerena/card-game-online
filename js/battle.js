@@ -840,8 +840,10 @@
   async function lunge(el, target) {
     const a = el.getBoundingClientRect();
     const t = target.getBoundingClientRect();
-    const dx = (t.left + t.width / 2 - (a.left + a.width / 2)) * 0.8;
-    const dy = (t.top + t.height / 2 - (a.top + a.height / 2)) * 0.8;
+    // 相手側のカードは rotate で180度回してあるので、transform の移動も向きが逆になる。その分、符号を反転する
+    const flip = getComputedStyle(el).rotate !== 'none' ? -1 : 1;
+    const dx = (t.left + t.width / 2 - (a.left + a.width / 2)) * 0.8 * flip;
+    const dy = (t.top + t.height / 2 - (a.top + a.height / 2)) * 0.8 * flip;
     el.style.position = 'relative';
     el.style.zIndex = 30;
     await el.animate([
