@@ -247,7 +247,8 @@
           const el = makeFieldCard(entry.card, entry);
           el.classList.toggle('rested', entry.rested);
           el.dataset.zone = zone; el.dataset.index = index;
-          if (getCardType(entry.card) === 'anima') el.addEventListener('click', (event) => { if (gameActive && canSummon() && aceOnField()) { event.stopImmediatePropagation(); originizeFlow(entry); } }, true);
+          el.addEventListener('click', (event) => { if (!gameActive && testDestroy) { event.stopImmediatePropagation(); destroyUnit('own', entry); } }, true);   // (テスト用)破壊モード
+          if (getCardType(entry.card) === 'anima') el.addEventListener('click', (event) => { if (canSummon() && aceOnField()) { event.stopImmediatePropagation(); originizeFlow(entry); } }, true);
           // (テスト用)場のカードを右クリックすると、レスト/スタンドを切り替えられる。アタックを作るまでの仮の操作
           if (zone === 'attack') setupAttackDrag(el, entry);   // アタックできるのは、前のアタックラインのユニットだけ(後ろのスタンバイラインは攻撃できない)
           el.addEventListener('contextmenu', (event) => {
@@ -361,7 +362,7 @@
     zone.appendChild(row);
   }
   function renderMana() {
-    renderManaZone(document.getElementById('bfMana'), manaCards, !gameActive, gameActive, gameActive ? tapMana : null);
+    renderManaZone(document.getElementById('bfMana'), manaCards, !gameActive, true, gameActive ? tapMana : null);
   }
 
   // 墓地一覧
@@ -524,12 +525,13 @@
   const canDraw = () => !busy && deckCount >= 1 && handCards.length < MAX_HAND && (!gameActive || needDraw());
   // 召喚はメインフェイズに行う(ゲーム開始の流れの外のテストバトルでは、いつでもできる)
   const canSummon = () => !gameActive || (turn.my && turn.phase === 'main');
+  // ※ ゲーム開始の流れの外(テストプレイ)では、ターンの決まりなしに、好きなだけ操作できる
   const canTapMana = () => gameActive && turn.my && turn.phase === 'main';
   const canAttack = (entry) => gameActive && turn.my && turn.phase === 'attack' && !entry.rested && !attacking;
   const canMove = () => gameActive && turn.my && turn.phase === 'stand' && !turn.moved && !attacking && !moving;
   let moving = false;
-  const canPlaceMana = () => gameActive && turn.my && turn.phase === 'stand' && !turn.placed && handCards.length > 0;
-  const canEther = () => gameActive && turn.my && turn.phase === 'stand' && ether < ETHER_MAX;
+  const canPlaceMana = () => handCards.length > 0 && (!gameActive || (turn.my && turn.phase === 'stand' && !turn.placed));
+  const canEther = () => ether < ETHER_MAX && (!gameActive || (turn.my && turn.phase === 'stand'));
   const PHASES = [['stand', 'スタンドフェイズ'], ['main', 'メインフェイズ'], ['attack', 'アタックフェイズ'], ['end', 'エンドフェイズ']];
   function updateDevButtons() {
     document.getElementById('devShuffle').disabled = busy || deckCount < 2 || gameActive;
@@ -538,6 +540,7 @@
     document.getElementById('bfAnimaPanel').classList.toggle('anima-ready', canSummonAnima());
     updatePhaseUI();
     document.getElementById('devStart').disabled = busy;
+    ['devEtherUp', 'devEtherReset', 'devDestroy'].forEach(id => { document.getElementById(id).classList.toggle('hidden', gameActive); });
   }
 
   // シャッフル(ヒンドゥーシャッフル・縦): 山札の下から少しずつ(数枚〜十枚ほど)のかたまりを、横ではなく
@@ -653,13 +656,44 @@
     fly.remove();
     newEl.style.visibility = '';
   }
+  // テストプレイ: 山札に触れると、好きなカードを選んで手札に引ける
+  let testDestroy = false;
+  function pickTestCard() {
+    return new Promise(resolve => {
+      const o = overlayEl();
+      o.textContent = '';
+      const box = document.createElement('div');
+      box.className = 'bf-ask bf-picker';
+      box.innerHTML = '<div class="bf-ask-title">引くカードを選んでください</div><div class="bf-picker-grid"></div><div class="bf-ask-buttons"></div>';
+      const tagLabel = (c) => { const t = TAG_GROUPS[0].tags.find(t => c.tags.includes(t.id)); return t ? t.label : ''; };
+      CARDS.filter(c => getCardType(c) !== 'anima').slice().sort((a, b) => a.number - b.number).forEach(c => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bf-picker-card';
+        btn.innerHTML = '<b></b><span></span><i></i>';
+        btn.querySelector('b').textContent = c.number;
+        btn.querySelector('span').textContent = c.name;
+        btn.querySelector('i').textContent = tagLabel(c) + (c.cost != null ? ' / コスト' + c.cost : '');
+        btn.addEventListener('click', () => { hideOverlay(); resolve(c); });
+        box.querySelector('.bf-picker-grid').appendChild(btn);
+      });
+      const cancel = document.createElement('button');
+      cancel.type = 'button'; cancel.className = 'menu-btn back'; cancel.textContent = 'やめる';
+      cancel.addEventListener('click', () => { hideOverlay(); resolve(null); });
+      box.querySelector('.bf-ask-buttons').appendChild(cancel);
+      o.appendChild(box);
+      o.classList.remove('hidden');
+    });
+  }
   async function drawCard() {
     if (!canDraw()) return;
+    let picked = null;
+    if (!gameActive) { picked = await pickTestCard(); if (!picked || !canDraw()) return; }
     busy = true;
     updateDevButtons();
     const pool = CARDS.filter(c => getCardType(c) === 'normal');
     const run = runId;
-    await drawCardAnim(gameActive ? ownDeck.shift() : Object.assign({}, pool[Math.floor(Math.random() * pool.length)]), 900);   // 同じカードでも、1枚ずつ別のもの(コピー)にする
+    await drawCardAnim(gameActive ? ownDeck.shift() : Object.assign({}, picked), 900);   // 同じカードでも、1枚ずつ別のもの(コピー)にする
     if (run !== runId) return;
     if (gameActive) turn.drew = true;
     busy = false;
@@ -923,7 +957,7 @@
   // 相手のユニットを1枚破壊するたびにエーテルが1つ溜まる(マナからの充填も使える)。5つ溜まると、メインフェイズにアニマを場に召喚できる。
   // 召喚のとき「アニマとして」か「オリジンとして(エーススペックが場にいるときだけ)」を選ぶ。
   // 場のアニマは、エーススペックが場にいるとき、メインフェイズにクリックしてオリジン化し、エースの下に装備させられる。
-  const canSummonAnima = () => gameActive && !busy && turn.my && turn.phase === 'main' && animaHome && ether >= ETHER_MAX;
+  const canSummonAnima = () => !busy && animaHome && ether >= ETHER_MAX && (!gameActive || (turn.my && turn.phase === 'main'));
   const aceOnField = () => ['attack', 'standby'].map(z => field[z].find(e => e && getCardType(e.card) === 'ace')).find(Boolean) || null;
   const originOf = (anima) => Object.assign({}, anima, { name: (anima.back && anima.back.name) || anima.name + '(オリジン)', isOrigin: true, baseAnima: anima });
   function refreshOwnAnima() {
@@ -963,7 +997,7 @@
   // 場のアニマをクリック → オリジン化して、場のエーススペックの下に装備させる(メインフェイズ)
   async function originizeFlow(entry) {
     const ace = aceOnField();
-    if (!ace || !canSummon() || !gameActive) return;
+    if (!ace || !canSummon()) return;
     const choice = await askChoice('オリジン化', entry.card.name + ' をオリジンにして、' + ace.card.name + ' に装備させますか?', [['オリジン化して装備', 'y'], ['やめる', null]]);
     if (choice !== 'y' || !canSummon()) return;
     const loc = locate('own', entry);
@@ -981,12 +1015,13 @@
     ether++;
     renderMana();
     renderEther(ether - 1);
+    updateDevButtons();
   }
   function placeMana(card) {
     if (!canPlaceMana() || !handCards.includes(card)) return;
     handCards = handCards.filter(c => c !== card);
     manaCards.push({ card, tapped: false });         // スタンド状態で置く
-    turn.placed = true;
+    if (gameActive) turn.placed = true;
     draggedFrom.cardId = null; draggedFrom.card = null;
     renderHand();
     renderMana();
@@ -1469,6 +1504,10 @@
     });
     o.appendChild(buttons);
   }
+  // テストプレイ用のボタン: エーテルの増減、破壊モード
+  document.getElementById('devEtherUp').addEventListener('click', () => { if (!gameActive && ether < ETHER_MAX) { ether++; renderEther(ether - 1); updateDevButtons(); } });
+  document.getElementById('devEtherReset').addEventListener('click', () => { if (!gameActive) { resetEther(); updateDevButtons(); } });
+  document.getElementById('devDestroy').addEventListener('click', (event) => { if (gameActive) return; testDestroy = !testDestroy; event.currentTarget.classList.toggle('on', testDestroy); });
   window.battleDev.setEther = (n) => { ether = n; renderEther(); updateDevButtons(); };   // (テスト用。あとで消す)
   window.battleDev.destroyOwn = (zone, index) => destroyUnit('own', field[zone][index]);   // (テスト用。あとで消す)
   window.battleDev.endGame = endGame;   // (テスト用。あとで消す)
@@ -1714,7 +1753,7 @@
     manaCards = CARDS.slice().sort((a, b) => a.number - b.number).slice(0, MANA_COUNT)
       .map((card, i) => ({ card, tapped: i < MANA_USED }));
     renderMana();
-    renderAnima(false);
+    animaHome = true; testDestroy = false; refreshOwnAnima();
     renderOpponent();
     closeGrave();
     deckCount = DECK_COUNT;

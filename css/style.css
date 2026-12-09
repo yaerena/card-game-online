@@ -1135,3 +1135,14 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-hand-card.seal-anim { animation: bf-seal-shake 0.5s 0.5s ease-in-out; }
 @keyframes bf-chain-in { 0% { transform: scale(2.2); opacity: 0; } 60% { transform: scale(0.95); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
 @keyframes bf-seal-shake { 0%, 100% { translate: 0 0; } 25% { translate: -0.4cqw 0; } 50% { translate: 0.4cqw 0; } 75% { translate: -0.2cqw 0; } }
+
+/* テストプレイ: 引くカードの選択、破壊モード */
+.bf-picker { max-width: 70cqw; }
+.bf-picker-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.8cqw; margin-bottom: 1.2cqw; }
+.bf-picker-card { background: rgba(40, 60, 120, 0.8); border: 1px solid #c9b27a; border-radius: 0.6cqw; color: #fff; padding: 0.7cqw 1cqw; cursor: pointer; display: flex; flex-direction: column; gap: 0.1cqw; }
+.bf-picker-card b { font-size: 1.8cqw; color: #f4d99a; }
+.bf-picker-card span { font-size: 1cqw; }
+.bf-picker-card i { font-size: 0.85cqw; color: #c8d8f5; font-style: normal; }
+.bf-picker-card:hover { background: rgba(70, 100, 190, 0.9); }
+.battle-dev .menu-btn.on { background: #8a2b2b; border-color: #ffb0b0; }
+.battle-dev .hidden { display: none; }
