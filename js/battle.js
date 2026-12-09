@@ -559,7 +559,8 @@
   function buildTestDeck() {
     const pool = CARDS.filter(c => getCardType(c) !== 'anima');
     const list = [];
-    for (let i = 0; i < 51; i++) list.push(pool[i % pool.length]);
+    // 同じカードでも1枚ずつ別のもの(コピー)にする。同じナンバーが手札に複数あっても、1枚だけ出せるように
+    for (let i = 0; i < 51; i++) list.push(Object.assign({}, pool[i % pool.length]));
     return list;
   }
   async function showBanner(text, ms, big) {
@@ -1287,7 +1288,7 @@
     // アタックフェイズ: スタンド状態のユニットで、こちらのライフへアタック
     turn.oppPhase = 'attack'; updatePhaseUI();
     await pause(500);
-    const lifePanel = document.querySelector('.bf-board:not(.bf-opp-board) .bf-life');
+    const lifePanel = document.getElementById('bfLife').closest('.bf-life');   // こちら(自分)のライフ
     for (let i = 0; i < oppField.attack.length; i++) {            // アタックできるのは、アタックラインのユニットだけ
       const entry = oppField.attack[i];
       if (!entry || entry.rested) continue;
