@@ -1352,6 +1352,12 @@
     manaCards.forEach(m => { m.tapped = false; m.locked = false; });   // レストも、コストに使ってロックしたマナも、スタンドに戻る
     renderMana();
     untapField();
+    if (!noDraw && handCards.length >= MAX_HAND) {   // 手札がいっぱいなら、ドローはできない(マナに置いて枚数を減らしても引けない)
+      turn.drew = true;
+      const note = document.getElementById('bfDeckNote');
+      note.classList.add('show');
+      setTimeout(() => note.classList.remove('show'), 3500);
+    }
     updateDevButtons();
     await S(waitNext());                       // ドロー・マナ・エーテルを済ませて「メインフェイズへ」
     for (const phase of ['main', 'attack', 'end']) {
