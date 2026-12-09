@@ -1119,3 +1119,19 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   62%  { transform: translateY(0) scale(1.1); filter: brightness(1.5); }
   100% { transform: translateY(0) scale(1); opacity: 1; filter: none; }
 }
+
+/* アニマを召喚できるとき、アニマ枠が光る */
+.bf-anima.anima-ready { box-shadow: 0 0 1.6cqw 0.4cqw rgba(255, 220, 130, 0.9); animation: bf-pile-glow 1.4s ease-in-out infinite; cursor: pointer; }
+/* 封印中の手札: 鎖がかかり、動かせない */
+.bf-hand-card.sealed { filter: grayscale(0.6) brightness(0.8); cursor: not-allowed; }
+.bf-hand-card.sealed::before { content: ''; position: absolute; inset: -4% -8%; pointer-events: none; z-index: 5;
+  background:
+    repeating-linear-gradient(45deg, transparent 0 0.5cqw, rgba(170, 175, 190, 0.95) 0.5cqw 0.8cqw, transparent 0.8cqw 1.3cqw),
+    repeating-linear-gradient(-45deg, transparent 0 0.5cqw, rgba(130, 135, 150, 0.95) 0.5cqw 0.8cqw, transparent 0.8cqw 1.3cqw);
+  -webkit-mask-image: linear-gradient(45deg, transparent 35%, #000 36% 64%, transparent 65%), linear-gradient(-45deg, transparent 35%, #000 36% 64%, transparent 65%);
+  mask-image: linear-gradient(45deg, transparent 35%, #000 36% 64%, transparent 65%), linear-gradient(-45deg, transparent 35%, #000 36% 64%, transparent 65%); }
+.bf-seal-label { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; background: rgba(20, 20, 30, 0.85); color: #ffd36b; font-size: 0.8cqw; font-weight: 900; padding: 0.25cqw 0.6cqw; border: 0.12cqw solid #8a8fa0; border-radius: 0.3cqw; white-space: nowrap; pointer-events: none; }
+.bf-hand-card.seal-anim::before { animation: bf-chain-in 0.9s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.bf-hand-card.seal-anim { animation: bf-seal-shake 0.5s 0.5s ease-in-out; }
+@keyframes bf-chain-in { 0% { transform: scale(2.2); opacity: 0; } 60% { transform: scale(0.95); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes bf-seal-shake { 0%, 100% { translate: 0 0; } 25% { translate: -0.4cqw 0; } 50% { translate: 0.4cqw 0; } 75% { translate: -0.2cqw 0; } }

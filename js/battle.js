@@ -91,10 +91,11 @@
       el.querySelector('.bf-hand-number').textContent = card.number;
       el.querySelector('.bf-hand-name').textContent = card.name;
       decorateCard(el, card);
-      decorateCard(el, card);
+      const sealed = card.sealed > 0;   // 封印中のカードは、手札から動かせない
+      if (sealed) { el.classList.add('sealed'); const lock = document.createElement('span'); lock.className = 'bf-seal-label'; lock.textContent = '封印 あと' + card.sealed; el.appendChild(lock); if (card.sealAnim) { el.classList.add('seal-anim'); card.sealAnim = false; } }
       el.addEventListener('click', () => openCardZoom(card, { reveal: true }));
       // 手札のカードを、空いている場へドラッグすると召喚できる(マウス・タッチ画面どちらでも)
-      setupPointerDrag(el, {
+      if (!sealed) setupPointerDrag(el, {
         ghostParent: document.getElementById('battleStage'),
         targetAt: (under) => (canPlaceMana() && under.closest('#bfMana')) ||
           (canSummon() ? (isCastCard(card) ? under.closest('#bfSpellFrame') : isWeapon(card) ? under.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled') : isAce(card) ? evolveTarget(card, under) : under.closest('.bf-slot[data-zone]:not(.filled)')) : null),
@@ -165,7 +166,7 @@
   }
   async function evolveAce(card, zone, index) {
     const old = field[zone][index];
-    if (!old || !canSummon() || !handCards.includes(card) || old.card.id !== card.evolveFrom) return;
+    if (!old || !canSummon() || !handCards.includes(card) || card.sealed > 0 || old.card.id !== card.evolveFrom) return;
     if (!payCost(card)) return;
     handCards = handCards.filter(c => c !== card);
     draggedFrom.cardId = null; draggedFrom.card = null;
@@ -179,13 +180,14 @@
     flashNote(old.card.name + ' が ' + card.name + ' に進化しました');
   }
   // エーススペック登場の演出: 暗転 → 光の筋が回る → 大きなカードが叩きつけられ、画面が揺れて閃光 → 名前が出て、盤面へ
-  async function aceCutin(card) {
+  async function aceCutin(card, label) {
     const stage = document.getElementById('battleStage');
     const fx = document.createElement('div');
     fx.className = 'bf-ace-fx';
     fx.innerHTML = '<div class="bf-ace-rays"></div><div class="bf-ace-flash"></div>' +
       '<div class="bf-ace-card"><div class="bf-ace-label">ACE SPECIAL</div><div class="bf-ace-num"></div><div class="bf-ace-name"></div><div class="bf-ace-text"></div></div>';
     fx.querySelector('.bf-ace-num').textContent = card.number;
+    if (label) fx.querySelector('.bf-ace-label').textContent = label;
     fx.querySelector('.bf-ace-name').textContent = card.name;
     fx.querySelector('.bf-ace-text').textContent = card.text || '';
     stage.appendChild(fx);
@@ -245,6 +247,7 @@
           const el = makeFieldCard(entry.card, entry);
           el.classList.toggle('rested', entry.rested);
           el.dataset.zone = zone; el.dataset.index = index;
+          if (getCardType(entry.card) === 'anima') el.addEventListener('click', (event) => { if (gameActive && canSummon() && aceOnField()) { event.stopImmediatePropagation(); originizeFlow(entry); } }, true);
           // (テスト用)場のカードを右クリックすると、レスト/スタンドを切り替えられる。アタックを作るまでの仮の操作
           if (zone === 'attack') setupAttackDrag(el, entry);   // アタックできるのは、前のアタックラインのユニットだけ(後ろのスタンバイラインは攻撃できない)
           el.addEventListener('contextmenu', (event) => {
@@ -515,6 +518,7 @@
   const oppField = { attack: [], standby: [] };           // 相手の場(自分の場と同じ形)
   let ownLife = [], oppLife = [], ownGrave = [], oppGrave = [];   // ライフ・墓地にある実際のカード
   let etherCards = [];
+  let animaHome = true;   // 自分のアニマが、アニマゾーンにいるか(場に出ているあいだは false)
   const ETHER_MAX = 5;
   const needDraw = () => gameActive && turn.my && turn.phase === 'stand' && !turn.drew && !turn.noDraw;
   const canDraw = () => !busy && deckCount >= 1 && handCards.length < MAX_HAND && (!gameActive || needDraw());
@@ -531,6 +535,7 @@
     document.getElementById('devShuffle').disabled = busy || deckCount < 2 || gameActive;
     document.getElementById('bfDeckZone').classList.toggle('can-draw', canDraw());
     document.getElementById('bfDeckZone').classList.toggle('draw-hint', canDraw() && needDraw());
+    document.getElementById('bfAnimaPanel').classList.toggle('anima-ready', canSummonAnima());
     updatePhaseUI();
     document.getElementById('devStart').disabled = busy;
   }
@@ -795,6 +800,7 @@
     renderPile(document.getElementById('bfGravePile'), 0);
     document.getElementById('bfGrave').textContent = 0;
     renderAnima(true);
+    animaHome = true;
     ether = 0; oppEther = 0; etherCards = []; renderEther(); turn.started = false; turn.my = false; turn.phase = null; turn.drew = false; turn.noDraw = false; turn.placed = false; turn.moved = false;
     oppLifeN = 0; ownLife = []; oppLife = []; ownGrave = []; oppGrave = [];
     oppHandCards = []; oppMana = [];
@@ -912,6 +918,61 @@
         box.appendChild(dot);
       }
     });
+  }
+  // ===== アニマ・オリジン =====
+  // 相手のユニットを1枚破壊するたびにエーテルが1つ溜まる(マナからの充填も使える)。5つ溜まると、メインフェイズにアニマを場に召喚できる。
+  // 召喚のとき「アニマとして」か「オリジンとして(エーススペックが場にいるときだけ)」を選ぶ。
+  // 場のアニマは、エーススペックが場にいるとき、メインフェイズにクリックしてオリジン化し、エースの下に装備させられる。
+  const canSummonAnima = () => gameActive && !busy && turn.my && turn.phase === 'main' && animaHome && ether >= ETHER_MAX;
+  const aceOnField = () => ['attack', 'standby'].map(z => field[z].find(e => e && getCardType(e.card) === 'ace')).find(Boolean) || null;
+  const originOf = (anima) => Object.assign({}, anima, { name: (anima.back && anima.back.name) || anima.name + '(オリジン)', isOrigin: true, baseAnima: anima });
+  function refreshOwnAnima() {
+    const zone = document.getElementById('bfAnima');
+    fillAnimaSlot(zone, animaHome ? animaOf(0) : null, false);
+    if (!animaHome) return;
+    const zoom = zone.onclick;
+    zone.onclick = () => { if (canSummonAnima()) summonAnimaFlow(); else if (zoom) zoom(); };
+  }
+  function resetEther() { ether = 0; etherCards = []; renderEther(); }
+  async function summonAnimaFlow() {
+    if (!canSummonAnima()) return;
+    const ace = aceOnField();
+    const options = [['アニマとして召喚', 'anima']];
+    if (ace) options.push(['オリジンとして召喚(エースに装備)', 'origin']);
+    options.push(['やめる', null]);
+    const choice = await askChoice('アニマを召喚', 'エーテルを使い切って、アニマを場に出します。', options);
+    if (!choice || !canSummonAnima()) return;
+    const anima = animaOf(0);
+    if (choice === 'origin') {
+      ace.under = (ace.under || []).concat([originOf(anima)]);
+      animaHome = false; resetEther(); refreshOwnAnima(); renderField(); updateDevButtons();
+      flashNote(ace.card.name + ' にオリジンとして装備しました');
+      return;
+    }
+    let spot = null;
+    ['attack', 'standby'].forEach(z => { if (!spot) { const i = field[z].indexOf(null); if (i >= 0) spot = { zone: z, index: i }; } });
+    if (!spot) { flashNote('場に空きがありません'); return; }
+    busy = true; updateDevButtons();
+    await aceCutin(anima, 'ANIMA');
+    field[spot.zone][spot.index] = { card: anima, rested: false };
+    animaHome = false; resetEther(); refreshOwnAnima();
+    renderField({ zone: spot.zone, index: spot.index, ace: true });
+    busy = false; updateDevButtons();
+    flashNote(anima.name + ' を召喚しました');
+  }
+  // 場のアニマをクリック → オリジン化して、場のエーススペックの下に装備させる(メインフェイズ)
+  async function originizeFlow(entry) {
+    const ace = aceOnField();
+    if (!ace || !canSummon() || !gameActive) return;
+    const choice = await askChoice('オリジン化', entry.card.name + ' をオリジンにして、' + ace.card.name + ' に装備させますか?', [['オリジン化して装備', 'y'], ['やめる', null]]);
+    if (choice !== 'y' || !canSummon()) return;
+    const loc = locate('own', entry);
+    if (!loc) return;
+    field[loc.zone][loc.index] = null;
+    ace.under = (ace.under || []).concat([originOf(entry.card)]);
+    (entry.weapons || []).forEach(w => cardToGrave('own', w));
+    renderField();
+    flashNote(ace.card.name + ' にオリジンを装備しました');
   }
   function chargeEther(mana) {
     if (!canEther() || !manaCards.includes(mana)) return;
@@ -1227,6 +1288,19 @@
     const el = fieldEl(side, entry);
     if (el) el.classList.add('rested');
   }
+  // 破壊されたエーススペックは手札に戻り、鎖の封印がかかる。自分がエンドフェイズを3回宣言すると解ける。
+  // 封印中は場に出せず、手札を戻したり破壊したりする能力の干渉も受けない(そういう能力を作るときは card.sealed > 0 のカードを対象にしないこと)
+  const SEAL_TURNS = 3;
+  function sealAce(card) {
+    const c = Object.assign({}, card, { sealed: SEAL_TURNS, sealAnim: true });
+    cardToHand('own', c);
+  }
+  function tickSeals() {
+    let freed = null;
+    handCards.forEach(c => { if (c.sealed > 0) { c.sealed--; if (c.sealed === 0) freed = c; } });
+    renderHand();
+    if (freed) flashNote(freed.name + ' の封印が解けました');
+  }
   async function destroyUnit(side, entry) {
     const loc = locate(side, entry);
     if (!loc) return;
@@ -1238,9 +1312,15 @@
       ], { duration: 450, fill: 'forwards' }).finished.catch(() => null);
     }
     fieldOf(side)[loc.zone][loc.index] = null;
-    cardToGrave(side, entry.card);
-    (entry.weapons || []).concat(entry.under || []).forEach(w => cardToGrave(side, w));   // 下に入っていたウェポンも墓地へ
+    if (side === 'opp' && ether < ETHER_MAX) { ether++; renderEther(ether - 1); }   // 相手のユニットを破壊すると、エーテルが1つ溜まる
+    if (side === 'own' && getCardType(entry.card) === 'anima') { animaHome = true; refreshOwnAnima(); }   // アニマは、破壊されるとアニマゾーンへ戻る
+    else if (side === 'own' && getCardType(entry.card) === 'ace') sealAce(entry.card);                     // エーススペックは、封印されて手札へ戻る
+    else cardToGrave(side, entry.card);
+    (entry.weapons || []).concat(entry.under || []).forEach(w => {   // 下に入っていたウェポン・進化前ユニットは墓地へ(オリジンになっていたアニマは、アニマゾーンへ)
+      if (side === 'own' && w.isOrigin) { animaHome = true; refreshOwnAnima(); } else cardToGrave(side, w);
+    });
     if (side === 'own') renderField(); else renderOppField();
+    updateDevButtons();
   }
   // blocked=true: ライフへのアタックをブロックしたとき。ブロックなので、攻撃側は壊れない
   //   (攻撃側のATKが、ブロックした側と同じかそれ以上ならブロックした側だけ破壊。低ければどちらも壊れない)
@@ -1389,6 +1469,8 @@
     });
     o.appendChild(buttons);
   }
+  window.battleDev.setEther = (n) => { ether = n; renderEther(); updateDevButtons(); };   // (テスト用。あとで消す)
+  window.battleDev.destroyOwn = (zone, index) => destroyUnit('own', field[zone][index]);   // (テスト用。あとで消す)
   window.battleDev.endGame = endGame;   // (テスト用。あとで消す)
 
   let nextResolve = null;
@@ -1472,6 +1554,7 @@
 
   async function myTurnFlow(S, noDraw) {
     await S(showBanner('あなたのターン', 1300));
+    refreshOwnAnima();
     turn.my = true; turn.phase = 'stand'; turn.drew = false; turn.noDraw = noDraw; turn.placed = false; turn.moved = false;
     await S(phaseCutIn('stand', false));
     // スタンドフェイズ: レスト状態のカードをすべてスタンドにする(いまはマナだけ。場のカードのレストはまだない)
@@ -1492,6 +1575,7 @@
       await S(phaseCutIn(phase, false));
       await S(waitNext());
     }
+    tickSeals();   // エンドフェイズを宣言するたび、封印が1ターン進む
     turn.my = false; turn.phase = null;
     updateDevButtons();
   }
