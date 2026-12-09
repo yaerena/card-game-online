@@ -129,6 +129,7 @@
         if (entry) {
           const el = makeFieldCard(entry.card);
           el.classList.toggle('rested', entry.rested);
+          el.dataset.zone = zone; el.dataset.index = index;
           // (テスト用)場のカードを右クリックすると、レスト/スタンドを切り替えられる。アタックを作るまでの仮の操作
           if (zone === 'attack') setupAttackDrag(el, entry);   // アタックできるのは、前のアタックラインのユニットだけ(後ろのスタンバイラインは攻撃できない)
           el.addEventListener('contextmenu', (event) => {
@@ -381,7 +382,7 @@
     document.getElementById('bfDeck').textContent = '残り' + deckCount + '枚';
   }
   // ターンの状態(ゲーム開始の流れの中でだけ使う)。ドローは、スタンドフェイズに1回だけ、山札に触れて行う
-  const turn = { started: false, my: false, phase: null, oppPhase: null, drew: false, noDraw: false, placed: false };
+  const turn = { started: false, my: false, phase: null, oppPhase: null, drew: false, noDraw: false, placed: false, moved: false };
   let ether = 0;
   let oppEther = 0;
   let oppLifeN = 0;
@@ -396,6 +397,8 @@
   const canSummon = () => !gameActive || (turn.my && turn.phase === 'main');
   const canTapMana = () => gameActive && turn.my && turn.phase === 'main';
   const canAttack = (entry) => gameActive && turn.my && turn.phase === 'attack' && !entry.rested && !attacking;
+  const canMove = () => gameActive && turn.my && turn.phase === 'stand' && !turn.moved && !attacking && !moving;
+  let moving = false;
   const canPlaceMana = () => gameActive && turn.my && turn.phase === 'stand' && !turn.placed && handCards.length > 0;
   const canEther = () => gameActive && turn.my && turn.phase === 'stand' && ether < ETHER_MAX;
   const PHASES = [['stand', 'スタンドフェイズ'], ['main', 'メインフェイズ'], ['attack', 'アタックフェイズ'], ['end', 'エンドフェイズ']];
@@ -667,7 +670,7 @@
     renderPile(document.getElementById('bfGravePile'), 0);
     document.getElementById('bfGrave').textContent = 0;
     renderAnima(true);
-    ether = 0; oppEther = 0; etherCards = []; renderEther(); turn.started = false; turn.my = false; turn.phase = null; turn.drew = false; turn.noDraw = false; turn.placed = false;
+    ether = 0; oppEther = 0; etherCards = []; renderEther(); turn.started = false; turn.my = false; turn.phase = null; turn.drew = false; turn.noDraw = false; turn.placed = false; turn.moved = false;
     oppLifeN = 0; ownLife = []; oppLife = []; ownGrave = []; oppGrave = [];
     oppHandCards = []; oppMana = [];
     oppField.attack = new Array(ATTACK_SLOTS).fill(null);
@@ -847,9 +850,13 @@
     };
     setupPointerDrag(el, {
       noGhost: true,
-      targetAt: (under) => canAttack(entry) ? (under.closest('#oppLifePanel') || under.closest('.battle-opp .bf-slot.filled')) : null,
+      targetAt: (under) => {
+        if (canAttack(entry)) return under.closest('#oppLifePanel') || under.closest('.battle-opp .bf-slot.filled');
+        if (canMove()) { const slot = under.closest('#bfAttack .bf-slot, #bfStandby .bf-slot'); return slot && slot.dataset.zone !== zoneOf(entry) ? slot : null; }
+        return null;
+      },
       onStart: () => {
-        if (!canAttack(entry)) return;
+        if (!canAttack(entry) && !canMove()) return;
         aiming = true;
         aim.classList.remove('hidden');
         aim.classList.remove('on-target');
@@ -866,8 +873,43 @@
         if (next) next.classList.add('drop-target');
         aim.classList.toggle('on-target', !!next);   // 攻撃先に合っているあいだは、線の色が変わる
       },
-      onDrop: (target) => { target.classList.remove('drop-target'); doAttack(el, entry, target); }
+      onDrop: (target) => {
+        target.classList.remove('drop-target');
+        if (canAttack(entry)) doAttack(el, entry, target);
+        else if (canMove()) moveField(zoneOf(entry), field[zoneOf(entry)].indexOf(entry), target.dataset.zone, Number(target.dataset.index));
+      }
     });
+  }
+  const zoneOf = (entry) => field.attack.includes(entry) ? 'attack' : 'standby';
+  // スタンドフェイズに、場のカード1枚だけ、アタックライン⇔スタンバイラインを移動できる。移動先にカードがあれば入れ替える。
+  // 動くカードは少し浮いて、元の場所から移動先へ動き、召喚と同じように降りて着く(入れ替えは同時に動く)
+  function moveField(fz, fi, tz, ti) {
+    if (!canMove() || !field[fz][fi]) return;
+    moving = true; turn.moved = true;
+    const boxOf = (z) => document.getElementById(z === 'attack' ? 'bfAttack' : 'bfStandby');
+    const centerOf = (z, i) => { const r = boxOf(z).children[i].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+    const a0 = centerOf(fz, fi), b0 = centerOf(tz, ti);
+    const hadOther = !!field[tz][ti];
+    const tmp = field[tz][ti]; field[tz][ti] = field[fz][fi]; field[fz][fi] = tmp || null;
+    renderField();
+    updatePhaseUI();
+    const fly = (z, i, from) => {
+      const el = boxOf(z).children[i];
+      const to = centerOf(z, i);
+      const dx = from.x - to.x, dy = (from.y - to.y) / 0.87;   // 盤面が傾いているぶんの補正
+      const sign = getComputedStyle(el).rotate !== 'none' ? -1 : 1;
+      const up = -3;
+      el.style.position = 'relative'; el.style.zIndex = 40;
+      return el.animate([
+        { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1)' },
+        { transform: 'translate(' + dx + 'px,calc(' + dy + 'px + ' + (up * sign) + 'cqw)) scale(1.25)', offset: 0.22, easing: 'ease-in-out' },
+        { transform: 'translate(0,' + (up * sign) + 'cqw) scale(1.25)', offset: 0.7, easing: 'cubic-bezier(0.3,0.7,0.3,1)' },
+        { transform: 'translate(0,0) scale(1)' }
+      ], { duration: 650 }).finished.catch(() => null).then(() => { el.style.zIndex = ''; });
+    };
+    const jobs = [fly(tz, ti, a0)];
+    if (hadOther) jobs.push(fly(fz, fi, b0));
+    Promise.all(jobs).then(() => { moving = false; updatePhaseUI(); });
   }
   // アタックの演出: カードがその場で浮かび上がって光をため → 相手へレーザーのような光線を撃つ → 当たった所で光がはじける
   async function lunge(el, target) {
@@ -1278,7 +1320,7 @@
     if (turn.phase === 'stand') {
       if (turn.noDraw) note.textContent = '先攻1ターン目はドローできません';
       else if (blocked) note.textContent = '山札に触れて1枚ドローしてください';
-      else note.textContent = '手札→マナゾーン(1枚まで) / マナ→アニマでエーテル';
+      else note.textContent = '手札→マナゾーン(1枚まで) / マナ→アニマでエーテル' + (turn.moved ? '' : ' / 場のカード1枚をライン移動できます');
     } else if (turn.phase === 'attack') {
       note.textContent = 'アタックラインのユニットを、相手のライフか相手のユニットへドラッグでアタック' + (oppLife.length === 0 ? '(相手のライフは0: 直接攻撃できる)' : '');
     } else if (turn.phase === 'main') {
@@ -1304,7 +1346,7 @@
 
   async function myTurnFlow(S, noDraw) {
     await S(showBanner('あなたのターン', 1300));
-    turn.my = true; turn.phase = 'stand'; turn.drew = false; turn.noDraw = noDraw; turn.placed = false;
+    turn.my = true; turn.phase = 'stand'; turn.drew = false; turn.noDraw = noDraw; turn.placed = false; turn.moved = false;
     await S(phaseCutIn('stand', false));
     // スタンドフェイズ: レスト状態のカードをすべてスタンドにする(いまはマナだけ。場のカードのレストはまだない)
     manaCards.forEach(m => { m.tapped = false; m.locked = false; });   // レストも、コストに使ってロックしたマナも、スタンドに戻る
