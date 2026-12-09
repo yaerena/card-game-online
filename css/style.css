@@ -1055,3 +1055,8 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-hand-card .bf-atk { bottom: 0.5cqw; right: 0.5cqw; }
 .bf-slot.block-candidate { box-shadow: 0 0 1.4cqw 0.4cqw rgba(120, 220, 255, 0.95); cursor: pointer; animation: bf-deck-glow 1s ease-in-out infinite; }
 .bf-overlay.top { justify-content: flex-start; padding-top: 1.2cqw; }
+
+/* 相手側のカードは、相手から見やすい向き(こちらから見て上下逆)で出す。
+   transform とは別の rotate で回すので、レスト(横向き)や演出の動きとも重なって使える */
+.battle-opp .bf-slot.filled,
+.battle-opp .bf-mana-card { rotate: 180deg; }
