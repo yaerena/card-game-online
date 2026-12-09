@@ -26,17 +26,24 @@
   // 本物のコストが決まったら、ここを差し替える
   const costTable = new Map();
   function cardCost(card) {
+    if (card.cost != null) return card.cost;   // カードのデータに値があれば、それを使う
     if (!costTable.has(card.id)) costTable.set(card.id, 1 + Math.floor(Math.random() * 5));
     return costTable.get(card.id);
   }
   // ATK: ユニット同士の戦闘で比べる値。いまのカードにはまだ値がないので、ためしに1000〜5000をランダムに振る(読み込むたびに決まる)
   const atkTable = new Map();
   function cardAtk(card) {
+    if (card.atk != null) return card.atk;
     if (!atkTable.has(card.id)) atkTable.set(card.id, (1 + Math.floor(Math.random() * 5)) * 1000);
     return atkTable.get(card.id);
   }
   // ヒット: ライフにアタックしたとき、相手のライフを減らす数。いまのカードにはまだ値がないので、すべて1にしてある
-  const cardHit = (card) => 1;
+  const cardHit = (card) => (card.hit != null ? card.hit : 1);
+  // カードの絵・能力の文字: 絵(card.image)があれば絵を、なければ名前とコストを表示し、名前の下に能力(card.text)を文字で書く
+  function decorateCard(el, card) {
+    if (card.image) { el.style.backgroundImage = 'url("' + card.image + '")'; el.style.backgroundSize = 'cover'; el.classList.add('has-image'); }
+    if (card.text) { const t = document.createElement('span'); t.className = 'bf-card-text'; t.textContent = card.text; el.appendChild(t); }
+  }
   // 色の決まり: コストを払うには、そのカードと同じ色のマナが最低1つ含まれていること。
   // いまはカードに色が付いていないので、決まりだけ入れてある(色が決まったら ENFORCE_COLOR を true にする)
   const ENFORCE_COLOR = false;
@@ -77,6 +84,8 @@
       el.querySelector('.bf-atk').textContent = 'ATK ' + cardAtk(card);
       el.querySelector('.bf-hand-number').textContent = card.number;
       el.querySelector('.bf-hand-name').textContent = card.name;
+      decorateCard(el, card);
+      decorateCard(el, card);
       el.addEventListener('click', () => openCardZoom(card, { reveal: true }));
       // 手札のカードを、空いている場へドラッグすると召喚できる(マウス・タッチ画面どちらでも)
       setupPointerDrag(el, {
@@ -323,6 +332,7 @@
     el.querySelector('.bf-hit').title = 'ヒット ' + cardHit(card);
     el.querySelector('.bf-anima-number').textContent = card.number;
     el.querySelector('.bf-anima-name').textContent = card.name;
+    decorateCard(el, card);
     el.addEventListener('click', () => openCardZoom(card, { reveal: true, noFlip: true }));
     return el;
   }
