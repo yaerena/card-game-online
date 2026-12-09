@@ -73,7 +73,7 @@
   // ※ コストの支払い・カードの種類による置ける場所の違いは、まだ決まっていないので見ていない
   let handCards = [];
   const field = { attack: [], standby: [] };
-  const draggedFrom = { cardId: null };
+  const draggedFrom = { cardId: null, card: null };   // いまドラッグしているカード(同名が複数あっても、ドラッグした1枚だけを扱う)
 
   function renderHand() {
     const hand = document.getElementById('bfHand');
@@ -99,7 +99,7 @@
         targetAt: (under) => (canPlaceMana() && under.closest('#bfMana')) ||
           (canSummon() ? (isCastCard(card) ? under.closest('#bfSpellFrame') : isWeapon(card) ? under.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled') : isAce(card) ? evolveTarget(card, under) : under.closest('.bf-slot[data-zone]:not(.filled)')) : null),
         onStart: () => {
-          draggedFrom.cardId = card.id; screen.classList.add('bf-dropping'); el.classList.add('dragging');
+          draggedFrom.cardId = card.id; draggedFrom.card = card; screen.classList.add('bf-dropping'); el.classList.add('dragging');
           if (canPlaceMana()) document.getElementById('bfMana').classList.add('mana-ready');
           if (isCastCard(card) && canSummon()) document.getElementById('bfSpellFrame').classList.remove('hidden');   // スペル/サポートは、中央の枠で離すと発動
         },
@@ -134,7 +134,7 @@
     if (!canSummon() || !handCards.includes(card)) return;
     if (!payCost(card)) return;
     handCards = handCards.filter(c => c !== card);
-    draggedFrom.cardId = null;
+    draggedFrom.cardId = null; draggedFrom.card = null;
     screen.classList.remove('bf-dropping');
     renderHand();
     updateDevButtons();
@@ -168,7 +168,7 @@
     if (!old || !canSummon() || !handCards.includes(card) || old.card.id !== card.evolveFrom) return;
     if (!payCost(card)) return;
     handCards = handCards.filter(c => c !== card);
-    draggedFrom.cardId = null;
+    draggedFrom.cardId = null; draggedFrom.card = null;
     screen.classList.remove('bf-dropping');
     renderHand();
     busy = true; updateDevButtons();
@@ -216,7 +216,7 @@
     if (!payCost(card)) return;
     handCards = handCards.filter(c => c !== card);
     (entry.weapons = entry.weapons || []).push(card);
-    draggedFrom.cardId = null;
+    draggedFrom.cardId = null; draggedFrom.card = null;
     screen.classList.remove('bf-dropping');
     renderHand();
     updateDevButtons();
@@ -224,12 +224,12 @@
     flashNote(entry.card.name + ' に ' + card.name + ' を装備(ATK +' + weaponAtk(card) + ')');
   }
   function summon(zone, index) {
-    const card = handCards.find(c => c.id === draggedFrom.cardId);
+    const card = handCards.includes(draggedFrom.card) ? draggedFrom.card : null;
     if (!card || field[zone][index] || !canSummon() || isCastCard(card) || isWeapon(card) || isAce(card)) return;
     if (!payCost(card)) return;
     handCards = handCards.filter(c => c !== card);
     field[zone][index] = { card, rested: false };   // 場のカードは、レスト/スタンドの状態を持つ
-    draggedFrom.cardId = null;
+    draggedFrom.cardId = null; draggedFrom.card = null;
     screen.classList.remove('bf-dropping');
     renderHand();
     updateDevButtons();
@@ -654,7 +654,7 @@
     updateDevButtons();
     const pool = CARDS.filter(c => getCardType(c) === 'normal');
     const run = runId;
-    await drawCardAnim(gameActive ? ownDeck.shift() : pool[Math.floor(Math.random() * pool.length)], 900);
+    await drawCardAnim(gameActive ? ownDeck.shift() : Object.assign({}, pool[Math.floor(Math.random() * pool.length)]), 900);   // 同じカードでも、1枚ずつ別のもの(コピー)にする
     if (run !== runId) return;
     if (gameActive) turn.drew = true;
     busy = false;
@@ -926,7 +926,7 @@
     handCards = handCards.filter(c => c !== card);
     manaCards.push({ card, tapped: false });         // スタンド状態で置く
     turn.placed = true;
-    draggedFrom.cardId = null;
+    draggedFrom.cardId = null; draggedFrom.card = null;
     renderHand();
     renderMana();
     const last = document.querySelector('#bfMana .bf-mana-card:last-child');
