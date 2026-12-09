@@ -1060,3 +1060,12 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
    transform とは別の rotate で回すので、レスト(横向き)や演出の動きとも重なって使える */
 .battle-opp .bf-slot.filled,
 .battle-opp .bf-mana-card { rotate: 180deg; }
+
+/* フェイズが変わるときのカットイン */
+.bf-cutin { position: absolute; left: 0; right: 0; top: 37%; height: 15cqw; z-index: 55; pointer-events: none; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.bf-cutin.hidden { display: none; }
+.bf-cutin-band { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 18, 45, 0), rgba(8, 18, 45, 0.92) 14%, rgba(8, 18, 45, 0.92) 86%, rgba(8, 18, 45, 0)); border-top: 0.2cqw solid #c9b27a; border-bottom: 0.2cqw solid #c9b27a; }
+.bf-cutin-band.opp { background: linear-gradient(90deg, rgba(50, 10, 20, 0), rgba(50, 10, 20, 0.92) 14%, rgba(50, 10, 20, 0.92) 86%, rgba(50, 10, 20, 0)); border-color: #d98a8a; }
+.bf-cutin-text { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.2cqw; color: #f4d99a; text-shadow: 0 0 1.4cqw rgba(244, 217, 154, 0.7), 0 0.2cqw 0.4cqw #000; }
+.bf-cutin-text small { font-size: 1.3cqw; font-weight: 800; letter-spacing: 0.5em; color: #9db4de; }
+.bf-cutin-text span { font-size: 6cqw; font-weight: 900; letter-spacing: 0.15em; }

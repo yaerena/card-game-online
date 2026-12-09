@@ -996,11 +996,16 @@
     cardToGrave(side, entry.card);
     if (side === 'own') renderField(); else renderOppField();
   }
-  async function resolveCombat(atk, def) {
+  // blocked=true: ライフへのアタックをブロックしたとき。ブロックなので、攻撃側は壊れない
+  //   (攻撃側のATKが、ブロックした側と同じかそれ以上ならブロックした側だけ破壊。低ければどちらも壊れない)
+  // blocked=false: ユニットへのアタック。攻撃側が高い→受けた側を破壊 / 同じ→どちらも / 低い→攻撃側を破壊
+  async function resolveCombat(atk, def, blocked) {
     const a = cardAtk(atk.entry.card), d = cardAtk(def.entry.card);
-    const run = runId;
-    await showBanner('ATK ' + a + '  VS  ' + d, 1100);
-    if (run !== runId) return;
+    if (blocked) {
+      if (a >= d) { await destroyUnit(def.side, def.entry); flashNote('ブロックしたユニットが破壊されました'); }
+      else flashNote('ブロックされました(どちらも破壊されません)');
+      return;
+    }
     if (a > d) await destroyUnit(def.side, def.entry);
     else if (a === d) { await destroyUnit(atk.side, atk.entry); await destroyUnit(def.side, def.entry); }
     else await destroyUnit(atk.side, atk.entry);
@@ -1090,7 +1095,7 @@
       if (run !== runId) return;
       if (blocker) {
         setRested('own', blocker);                       // ブロックしたユニットはレストになる
-        await resolveCombat({ side: 'opp', entry: atkEntry }, { side: 'own', entry: blocker });
+        await resolveCombat({ side: 'opp', entry: atkEntry }, { side: 'own', entry: blocker }, true);
         return;
       }
     }
@@ -1105,7 +1110,7 @@
       const blocker = blockers[Math.floor(Math.random() * blockers.length)];
       setRested('opp', blocker);
       flashNote('相手がユニットでブロック!');
-      await resolveCombat({ side: 'own', entry: atkEntry }, { side: 'opp', entry: blocker });
+      await resolveCombat({ side: 'own', entry: atkEntry }, { side: 'opp', entry: blocker }, true);
       return;
     }
     if (direct) { endGame(true); return; }
@@ -1141,6 +1146,38 @@
   window.battleDev.endGame = endGame;   // (テスト用。あとで消す)
 
   let nextResolve = null;
+  // フェイズが変わるときのカットイン: 帯が開いて、フェイズ名が横から入ってきて、抜けていく(自分は左から、相手は右から)
+  async function phaseCutIn(phase, opp) {
+    const label = (PHASES.find(([k]) => k === phase) || [])[1] || '';
+    const box = document.getElementById('bfCutin');
+    box.textContent = '';
+    const band = document.createElement('div');
+    band.className = 'bf-cutin-band' + (opp ? ' opp' : '');
+    const text = document.createElement('div');
+    text.className = 'bf-cutin-text';
+    text.innerHTML = '<small></small><span></span>';
+    text.querySelector('small').textContent = opp ? 'OPPONENT' : 'YOU';
+    text.querySelector('span').textContent = label;
+    box.append(band, text);
+    box.classList.remove('hidden');
+    const from = opp ? 40 : -40;
+    await Promise.all([
+      band.animate([
+        { transform: 'scaleY(0)', opacity: 0 },
+        { transform: 'scaleY(1)', opacity: 1, offset: 0.16 },
+        { transform: 'scaleY(1)', opacity: 1, offset: 0.82 },
+        { transform: 'scaleY(0)', opacity: 0 }
+      ], { duration: 1050, easing: 'ease-out' }).finished,
+      text.animate([
+        { transform: 'translateX(' + from + 'cqw)', opacity: 0 },
+        { transform: 'translateX(0)', opacity: 1, offset: 0.26, easing: 'ease-out' },
+        { transform: 'translateX(' + (-from / 20) + 'cqw)', opacity: 1, offset: 0.74 },
+        { transform: 'translateX(' + (-from) + 'cqw)', opacity: 0 }
+      ], { duration: 1050, easing: 'ease-in' }).finished
+    ]).catch(() => null);
+    box.classList.add('hidden');
+    box.textContent = '';
+  }
   function updatePhaseUI() {
     const bar = document.getElementById('bfPhase');
     bar.classList.toggle('hidden', !(gameActive && turn.started));
@@ -1190,6 +1227,7 @@
   async function myTurnFlow(S, noDraw) {
     await S(showBanner('あなたのターン', 1300));
     turn.my = true; turn.phase = 'stand'; turn.drew = false; turn.noDraw = noDraw; turn.placed = false;
+    await S(phaseCutIn('stand', false));
     // スタンドフェイズ: レスト状態のカードをすべてスタンドにする(いまはマナだけ。場のカードのレストはまだない)
     manaCards.forEach(m => { m.tapped = false; m.locked = false; });   // レストも、コストに使ってロックしたマナも、スタンドに戻る
     renderMana();
@@ -1199,6 +1237,7 @@
     for (const phase of ['main', 'attack', 'end']) {
       turn.phase = phase;
       updateDevButtons();
+      await S(phaseCutIn(phase, false));
       await S(waitNext());
     }
     turn.my = false; turn.phase = null;
@@ -1241,6 +1280,7 @@
 
     // スタンドフェイズ
     turn.oppPhase = 'stand'; updatePhaseUI();
+    await S(phaseCutIn('stand', true));
     oppMana.forEach(m => { m.tapped = false; m.locked = false; });
     ['attack', 'standby'].forEach(z => oppField[z].forEach(e => { if (e) e.rested = false; }));
     renderOppMana(); renderOppField();
@@ -1269,6 +1309,7 @@
 
     // メインフェイズ: 払えるコストのカードを召喚する
     turn.oppPhase = 'main'; updatePhaseUI();
+    await S(phaseCutIn('main', true));
     await pause(500);
     for (;;) {
       const free = oppMana.filter(m => !m.tapped && !m.locked);
@@ -1289,6 +1330,7 @@
 
     // アタックフェイズ: スタンド状態のユニットで、こちらのライフへアタック
     turn.oppPhase = 'attack'; updatePhaseUI();
+    await S(phaseCutIn('attack', true));
     await pause(500);
     const lifePanel = document.getElementById('bfLife').closest('.bf-life');   // こちら(自分)のライフ
     for (let i = 0; i < oppField.attack.length; i++) {            // アタックできるのは、アタックラインのユニットだけ
@@ -1305,6 +1347,7 @@
 
     // エンドフェイズ
     turn.oppPhase = 'end'; updatePhaseUI();
+    await S(phaseCutIn('end', true));
     await pause(700);
     turn.oppPhase = null;
     updatePhaseUI();
