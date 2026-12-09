@@ -874,20 +874,17 @@
     const t = target.getBoundingClientRect();
     // 相手側のカードは rotate で180度回してあるので、transform の移動も向きが逆になる。その分、符号を反転する
     const flip = getComputedStyle(el).rotate !== 'none' ? -1 : 1;
-    const lift = -2.6 * flip;
-    const DURATION = 620;
-    const FIRE = 0.2;     // 光をためてから撃つまでの時間の割合(短いほど、ためが短い)
-    const glow = (k) => 'brightness(' + (1 + 0.5 * k) + ') drop-shadow(0 0 ' + (0.6 + 1.4 * k) + 'cqw rgba(255, 226, 130, ' + Math.min(1, 0.5 + 0.5 * k) + '))';
+    const fwd = -1.6 * flip;   // 前(相手側)へ少しだけ踏み込む量
+    const DURATION = 560;
+    const FIRE = 0.25;     // 踏み込みきった瞬間にビームを撃つ
     el.style.position = 'relative';
     el.style.zIndex = 30;
-    // 撃つ瞬間に、いまのカードの位置から相手に向けてレーザーを出す
     const fire = setTimeout(() => laserTo(el, target), DURATION * FIRE);
     await el.animate([
-      { transform: 'translate(0,0) scale(1)', filter: 'none' },
-      { transform: 'translate(0,' + lift + 'cqw) scale(1.3)', filter: glow(1), offset: 0.1, easing: 'ease-out' },
-      { transform: 'translate(0,' + (lift * 1.1) + 'cqw) scale(1.34)', filter: glow(2.4), offset: FIRE, easing: 'linear' },
-      { transform: 'translate(0,' + (lift * 1.1) + 'cqw) scale(1.34)', filter: glow(1.8), offset: 0.7, easing: 'ease-in-out' },
-      { transform: 'translate(0,0) scale(1)', filter: 'none' }
+      { transform: 'translate(0,0)' },
+      { transform: 'translate(0,' + fwd + 'cqw)', offset: FIRE, easing: 'ease-out' },
+      { transform: 'translate(0,' + fwd + 'cqw)', offset: 0.6, easing: 'ease-in-out' },
+      { transform: 'translate(0,0)' }
     ], { duration: DURATION }).finished.catch(() => null);
     clearTimeout(fire);
     el.style.zIndex = '';
