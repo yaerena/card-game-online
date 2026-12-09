@@ -184,31 +184,30 @@
     const stage = document.getElementById('battleStage');
     const fx = document.createElement('div');
     fx.className = 'bf-ace-fx';
-    fx.innerHTML = '<div class="bf-ace-rays"></div><div class="bf-ace-flash"></div>' +
+    fx.innerHTML = '<div class="bf-ace-flash"></div>' +
       '<div class="bf-ace-card"><div class="bf-ace-label">ACE SPECIAL</div><div class="bf-ace-num"></div><div class="bf-ace-name"></div><div class="bf-ace-text"></div></div>';
     fx.querySelector('.bf-ace-num').textContent = card.number;
     if (label) fx.querySelector('.bf-ace-label').textContent = label;
     fx.querySelector('.bf-ace-name').textContent = card.name;
     fx.querySelector('.bf-ace-text').textContent = card.text || '';
     stage.appendChild(fx);
-    const rays = fx.querySelector('.bf-ace-rays'), cardEl = fx.querySelector('.bf-ace-card'), flashEl = fx.querySelector('.bf-ace-flash');
-    fx.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, fill: 'forwards' });
-    rays.animate([{ transform: 'translate(-50%,-50%) rotate(0deg) scale(0.6)', opacity: 0 }, { transform: 'translate(-50%,-50%) rotate(90deg) scale(1.1)', opacity: 1, offset: 0.3 }, { transform: 'translate(-50%,-50%) rotate(300deg) scale(1.3)', opacity: 0.9 }], { duration: 2300, fill: 'forwards' });
-    await sleep(350);
+    const cardEl = fx.querySelector('.bf-ace-card'), flashEl = fx.querySelector('.bf-ace-flash');
+    fx.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, fill: 'forwards' });
+    await sleep(120);
     cardEl.animate([
       { transform: 'translate(-50%,-50%) translateY(-60cqw) scale(2.6)', opacity: 0 },
       { transform: 'translate(-50%,-50%) translateY(0) scale(1)', opacity: 1, offset: 0.55, easing: 'ease-in' },
       { transform: 'translate(-50%,-50%) scale(1.12)', offset: 0.7 },
       { transform: 'translate(-50%,-50%) scale(1)' }
-    ], { duration: 650, fill: 'forwards' });
-    await sleep(360);   // 叩きつけられた瞬間に、閃光と画面の揺れ
+    ], { duration: 450, fill: 'forwards' });
+    await sleep(250);   // 叩きつけられた瞬間に、閃光と画面の揺れ
     flashEl.animate([{ opacity: 0.95 }, { opacity: 0 }], { duration: 500 });
     stage.animate([
       { transform: 'translate(0,0)' }, { transform: 'translate(-1.1cqw,0.7cqw)' }, { transform: 'translate(1cqw,-0.8cqw)' },
       { transform: 'translate(-0.7cqw,-0.5cqw)' }, { transform: 'translate(0.5cqw,0.4cqw)' }, { transform: 'translate(0,0)' }
-    ], { duration: 450 });
-    await sleep(1300);
-    await fx.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: 'forwards' }).finished.catch(() => null);
+    ], { duration: 350 });
+    await sleep(450);
+    await fx.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }).finished.catch(() => null);
     fx.remove();
   }
   // ウェポンを場のユニットに重ねて置くと、そのユニットの下に入り、書かれた分だけ能力値が上がる
@@ -960,39 +959,71 @@
   const canSummonAnima = () => !busy && animaHome && ether >= ETHER_MAX && (!gameActive || (turn.my && turn.phase === 'main'));
   const aceOnField = () => ['attack', 'standby'].map(z => field[z].find(e => e && getCardType(e.card) === 'ace')).find(Boolean) || null;
   const originOf = (anima) => Object.assign({}, anima, { name: (anima.back && anima.back.name) || anima.name + '(オリジン)', isOrigin: true, baseAnima: anima });
+  let animaDragReady = false;
   function refreshOwnAnima() {
     const zone = document.getElementById('bfAnima');
     fillAnimaSlot(zone, animaHome ? animaOf(0) : null, false);
-    if (!animaHome) return;
-    const zoom = zone.onclick;
-    zone.onclick = () => { if (canSummonAnima()) summonAnimaFlow(); else if (zoom) zoom(); };
+    if (animaDragReady) return;
+    animaDragReady = true;
+    // アニマ枠のアニマを、空いている枠へドラッグして離すと「アニマ」として登場。エーススペックの上に重ねて離すと、裏向きになって「オリジン」として下に装備される
+    const panel = document.getElementById('bfAnimaPanel');
+    setupPointerDrag(zone, {
+      ghostParent: document.getElementById('battleStage'),
+      targetAt: (under) => {
+        if (!canSummonAnima()) return null;
+        const empty = under.closest('#bfAttack .bf-slot:not(.filled), #bfStandby .bf-slot:not(.filled)');
+        if (empty) return empty;
+        const slot = under.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled');
+        const e = slot && field[slot.dataset.zone][Number(slot.dataset.index)];
+        return e && getCardType(e.card) === 'ace' ? slot : null;
+      },
+      onStart: () => { if (canSummonAnima()) screen.classList.add('bf-dropping'); },
+      onEnd: () => screen.classList.remove('bf-dropping'),
+      onHover: (next, prev) => { if (prev) prev.classList.remove('drop-target'); if (next) next.classList.add('drop-target'); },
+      onDrop: (target) => { target.classList.remove('drop-target'); summonAnima(target); }
+    });
   }
   function resetEther() { ether = 0; etherCards = []; renderEther(); }
-  async function summonAnimaFlow() {
+  async function summonAnima(target) {
     if (!canSummonAnima()) return;
-    const ace = aceOnField();
-    const options = [['アニマとして召喚', 'anima']];
-    if (ace) options.push(['オリジンとして召喚(エースに装備)', 'origin']);
-    options.push(['やめる', null]);
-    const choice = await askChoice('アニマを召喚', 'エーテルを使い切って、アニマを場に出します。', options);
-    if (!choice || !canSummonAnima()) return;
     const anima = animaOf(0);
-    if (choice === 'origin') {
+    const zone = target.dataset.zone, index = Number(target.dataset.index);
+    busy = true; updateDevButtons();
+    if (target.classList.contains('filled')) {
+      // オリジンとして: アニマが裏向きになって、エーススペックの下に入る
+      const ace = field[zone][index];
+      await flipUnder(anima, target);
       ace.under = (ace.under || []).concat([originOf(anima)]);
-      animaHome = false; resetEther(); refreshOwnAnima(); renderField(); updateDevButtons();
+      animaHome = false; resetEther(); refreshOwnAnima(); renderField({ zone, index }); busy = false; updateDevButtons();
       flashNote(ace.card.name + ' にオリジンとして装備しました');
       return;
     }
-    let spot = null;
-    ['attack', 'standby'].forEach(z => { if (!spot) { const i = field[z].indexOf(null); if (i >= 0) spot = { zone: z, index: i }; } });
-    if (!spot) { flashNote('場に空きがありません'); return; }
-    busy = true; updateDevButtons();
     await aceCutin(anima, 'ANIMA');
-    field[spot.zone][spot.index] = { card: anima, rested: false };
+    field[zone][index] = { card: anima, rested: false };
     animaHome = false; resetEther(); refreshOwnAnima();
-    renderField({ zone: spot.zone, index: spot.index, ace: true });
+    renderField({ zone, index, ace: true });
     busy = false; updateDevButtons();
     flashNote(anima.name + ' を召喚しました');
+  }
+  // カードが裏向きにひっくり返って(オリジンになって)、エーススペックの下へ滑り込む演出
+  async function flipUnder(anima, target) {
+    const stage = document.getElementById('battleStage');
+    const sr = stage.getBoundingClientRect(), r = target.getBoundingClientRect();
+    const card = document.createElement('div');
+    card.className = 'bf-flip';
+    card.style.left = (r.left - sr.left) + 'px'; card.style.top = (r.top - sr.top) + 'px';
+    card.style.width = r.width + 'px'; card.style.height = r.height + 'px';
+    card.innerHTML = '<div class="bf-flip-face front"><b></b><span></span></div><div class="bf-flip-face back"><span>ORIGIN</span></div>';
+    card.querySelector('b').textContent = anima.number;
+    card.querySelector('.front span').textContent = anima.name;
+    stage.appendChild(card);
+    await card.animate([
+      { transform: 'translateY(-3cqw) scale(1.2) rotateY(0deg)', opacity: 0 },
+      { transform: 'translateY(-3cqw) scale(1.25) rotateY(0deg)', opacity: 1, offset: 0.2 },
+      { transform: 'translateY(-3cqw) scale(1.25) rotateY(180deg)', opacity: 1, offset: 0.65 },
+      { transform: 'translate(0.55cqw, 0.75cqw) scale(1) rotateY(180deg)', opacity: 1 }
+    ], { duration: 800, easing: 'ease-in-out' }).finished.catch(() => null);
+    card.remove();
   }
   // 場のアニマをクリック → オリジン化して、場のエーススペックの下に装備させる(メインフェイズ)
   async function originizeFlow(entry) {
