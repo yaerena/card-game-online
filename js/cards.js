@@ -4,7 +4,7 @@
 //   label は画面に表示する名前で、いつでも変えてよい。
 // ここは仮のタグです。本物のタグに書き換えてください。
 const TAG_GROUPS = [
-  { id: 'type',   label: '種類',   tags: [{ id: 'type_ace', label: 'エーススペック' }, { id: 'type_anima', label: 'アニマ' }, { id: 'type_unit', label: 'ユニット' }, { id: 'type_spell', label: 'スペル' }, { id: 'type_weapon', label: 'ウェポン' }] },
+  { id: 'type',   label: '種類',   tags: [{ id: 'type_ace', label: 'エーススペック' }, { id: 'type_anima', label: 'アニマ' }, { id: 'type_unit', label: 'ユニット' }, { id: 'type_spell', label: 'スペル' }, { id: 'type_support', label: 'サポート' }, { id: 'type_weapon', label: 'ウェポン' }] },
   { id: 'color',  label: '色',     tags: [{ id: 'color_none', label: '無色' }, { id: 'color_white', label: '白' }, { id: 'color_black', label: '黒' }, { id: 'color_red', label: '赤' }, { id: 'color_blue', label: '青' }, { id: 'color_yellow', label: '黄' }, { id: 'color_green', label: '緑' }] },
   { id: 'race',   label: '種族',   tags: [{ id: 'race_1',   label: '種族1' },   { id: 'race_2',   label: '種族2' },   { id: 'race_3',   label: '種族3' }] },
   { id: 'cost',   label: 'コスト', tags: [{ id: 'cost_1', label: '1' }, { id: 'cost_2', label: '2' }, { id: 'cost_3', label: '3' }, { id: 'cost_4', label: '4' }, { id: 'cost_5', label: '5' }, { id: 'cost_6plus', label: '6以上' }] },
@@ -84,7 +84,7 @@ function getDeckStatus(cardIds) {
   };
 }
 
-// カードの種類を返す: 'ace'(エーススペック) / 'anima'(アニマ) / 'normal'(ユニット・スペル・ウェポン)
+// カードの種類を返す: 'ace'(エーススペック) / 'anima'(アニマ) / 'normal'(ユニット・スペル・サポート・ウェポン)
 function getCardType(card) {
   if (card.tags.includes('type_ace')) return 'ace';
   if (card.tags.includes('type_anima')) return 'anima';
