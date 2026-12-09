@@ -1069,3 +1069,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-cutin-text { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.2cqw; color: #f4d99a; text-shadow: 0 0 1.4cqw rgba(244, 217, 154, 0.7), 0 0.2cqw 0.4cqw #000; }
 .bf-cutin-text small { font-size: 1.3cqw; font-weight: 800; letter-spacing: 0.5em; color: #9db4de; }
 .bf-cutin-text span { font-size: 6cqw; font-weight: 900; letter-spacing: 0.15em; }
+
+/* アタックがぶつかった所の光 */
+.bf-burst { position: absolute; z-index: 70; width: 18cqw; height: 18cqw; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, #ffffff 0 10%, rgba(255, 238, 170, 0.95) 22%, rgba(255, 200, 80, 0.55) 45%, rgba(255, 200, 80, 0) 70%); }
