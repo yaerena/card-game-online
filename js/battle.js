@@ -98,7 +98,7 @@
       if (!sealed) setupPointerDrag(el, {
         ghostParent: document.getElementById('battleStage'),
         targetAt: (under) => (canPlaceMana() && under.closest('#bfMana')) ||
-          (canSummon() ? (isCastCard(card) ? under.closest('#bfSpellFrame') : isWeapon(card) ? under.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled') : isAce(card) ? evolveTarget(card, under) : under.closest('.bf-slot[data-zone]:not(.filled)')) : null),
+          (canSummon() ? (isCastCard(card) ? under.closest('#bfSpellFrame') : isWeapon(card) ? weaponTarget(under) : isAce(card) ? evolveTarget(card, under) : under.closest('.bf-slot[data-zone]:not(.filled)')) : null),
         onStart: () => {
           draggedFrom.cardId = card.id; draggedFrom.card = card; screen.classList.add('bf-dropping'); el.classList.add('dragging');
           if (canPlaceMana()) document.getElementById('bfMana').classList.add('mana-ready');
@@ -193,27 +193,33 @@
     stage.appendChild(fx);
     const cardEl = fx.querySelector('.bf-ace-card'), flashEl = fx.querySelector('.bf-ace-flash');
     fx.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, fill: 'forwards' });
-    await sleep(120);
+    await sleep(200);
     cardEl.animate([
       { transform: 'translate(-50%,-50%) translateY(-60cqw) scale(2.6)', opacity: 0 },
       { transform: 'translate(-50%,-50%) translateY(0) scale(1)', opacity: 1, offset: 0.55, easing: 'ease-in' },
       { transform: 'translate(-50%,-50%) scale(1.12)', offset: 0.7 },
       { transform: 'translate(-50%,-50%) scale(1)' }
-    ], { duration: 450, fill: 'forwards' });
-    await sleep(250);   // 叩きつけられた瞬間に、閃光と画面の揺れ
+    ], { duration: 550, fill: 'forwards' });
+    await sleep(300);   // 叩きつけられた瞬間に、閃光と画面の揺れ
     flashEl.animate([{ opacity: 0.95 }, { opacity: 0 }], { duration: 500 });
     stage.animate([
       { transform: 'translate(0,0)' }, { transform: 'translate(-1.1cqw,0.7cqw)' }, { transform: 'translate(1cqw,-0.8cqw)' },
       { transform: 'translate(-0.7cqw,-0.5cqw)' }, { transform: 'translate(0.5cqw,0.4cqw)' }, { transform: 'translate(0,0)' }
     ], { duration: 350 });
-    await sleep(450);
-    await fx.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }).finished.catch(() => null);
+    await sleep(800);
+    await fx.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).finished.catch(() => null);
     fx.remove();
   }
   // ウェポンを場のユニットに重ねて置くと、そのユニットの下に入り、書かれた分だけ能力値が上がる
+  // 通常のウェポンは、エーススペックには装備できない
+  function weaponTarget(under) {
+    const slot = under.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled');
+    const entry = slot && field[slot.dataset.zone][Number(slot.dataset.index)];
+    return entry && getCardType(entry.card) !== 'ace' ? slot : null;
+  }
   function equipWeapon(card, zone, index) {
     const entry = field[zone][index];
-    if (!entry || !canSummon() || !handCards.includes(card)) return;
+    if (!entry || getCardType(entry.card) === 'ace' || !canSummon() || !handCards.includes(card)) return;
     if (!payCost(card)) return;
     handCards = handCards.filter(c => c !== card);
     (entry.weapons = entry.weapons || []).push(card);
@@ -530,7 +536,7 @@
   const canMove = () => gameActive && turn.my && turn.phase === 'stand' && !turn.moved && !attacking && !moving;
   let moving = false;
   const canPlaceMana = () => handCards.length > 0 && (!gameActive || (turn.my && turn.phase === 'stand' && !turn.placed));
-  const canEther = () => ether < ETHER_MAX && (!gameActive || (turn.my && turn.phase === 'stand'));
+  const canEther = () => animaHome && ether < ETHER_MAX && (!gameActive || (turn.my && turn.phase === 'stand'));
   const PHASES = [['stand', 'スタンドフェイズ'], ['main', 'メインフェイズ'], ['attack', 'アタックフェイズ'], ['end', 'エンドフェイズ']];
   function updateDevButtons() {
     document.getElementById('devShuffle').disabled = busy || deckCount < 2 || gameActive;
@@ -940,6 +946,7 @@
     [['bfEther', ether, false], ['oppEther', oppEther, true]].forEach(([id, lit, opp]) => {
       const box = document.getElementById(id);
       box.textContent = '';
+      if (!opp && !animaHome) return;   // アニマがアニマゾーンにいないあいだは、エーテルは消えて、溜まらない
       for (let i = 0; i < ETHER_MAX; i++) {
         const dot = document.createElement('span');
         const a = (-48 + i * 24) * Math.PI / 180;      // 弧を描いて5つ並べる
@@ -961,6 +968,7 @@
   const originOf = (anima) => Object.assign({}, anima, { name: (anima.back && anima.back.name) || anima.name + '(オリジン)', isOrigin: true, baseAnima: anima });
   let animaDragReady = false;
   function refreshOwnAnima() {
+    renderEther();
     const zone = document.getElementById('bfAnima');
     fillAnimaSlot(zone, animaHome ? animaOf(0) : null, false);
     if (animaDragReady) return;
@@ -1378,7 +1386,7 @@
       ], { duration: 450, fill: 'forwards' }).finished.catch(() => null);
     }
     fieldOf(side)[loc.zone][loc.index] = null;
-    if (side === 'opp' && ether < ETHER_MAX) { ether++; renderEther(ether - 1); }   // 相手のユニットを破壊すると、エーテルが1つ溜まる
+    if (side === 'opp' && animaHome && ether < ETHER_MAX) { ether++; renderEther(ether - 1); }   // 相手のユニットを破壊すると、エーテルが1つ溜まる
     if (side === 'own' && getCardType(entry.card) === 'anima') { animaHome = true; refreshOwnAnima(); }   // アニマは、破壊されるとアニマゾーンへ戻る
     else if (side === 'own' && getCardType(entry.card) === 'ace') sealAce(entry.card);                     // エーススペックは、封印されて手札へ戻る
     else cardToGrave(side, entry.card);
@@ -1536,7 +1544,7 @@
     o.appendChild(buttons);
   }
   // テストプレイ用のボタン: エーテルの増減、破壊モード
-  document.getElementById('devEtherUp').addEventListener('click', () => { if (!gameActive && ether < ETHER_MAX) { ether++; renderEther(ether - 1); updateDevButtons(); } });
+  document.getElementById('devEtherUp').addEventListener('click', () => { if (!gameActive && animaHome && ether < ETHER_MAX) { ether++; renderEther(ether - 1); updateDevButtons(); } });
   document.getElementById('devEtherReset').addEventListener('click', () => { if (!gameActive) { resetEther(); updateDevButtons(); } });
   document.getElementById('devDestroy').addEventListener('click', (event) => { if (gameActive) return; testDestroy = !testDestroy; event.currentTarget.classList.toggle('on', testDestroy); });
   window.battleDev.setEther = (n) => { ether = n; renderEther(); updateDevButtons(); };   // (テスト用。あとで消す)
