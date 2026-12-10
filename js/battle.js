@@ -1026,6 +1026,8 @@
   const canSummonAnima = () => !busy && animaHome && ether >= ETHER_MAX && (!gameActive || (turn.my && turn.phase === 'main'));
   const aceOnField = () => ['attack', 'standby'].map(z => field[z].find(e => e && getCardType(e.card) === 'ace')).find(Boolean) || null;
   const originOf = (anima) => Object.assign({}, anima, { name: (anima.back && anima.back.name) || anima.name + '(オリジン)', isOrigin: true, baseAnima: anima });
+  // オリジンの武器種が、エーススペックの装備できる武器種と合うか(どちらかが未設定なら制限なし)
+  const originFits = (aceCard, anima) => { const need = anima.back && anima.back.weaponType, have = aceCard.weaponType; return !need || !have || need === have; };
   let animaDragReady = false;
   function refreshOwnAnima() {
     renderEther();
@@ -1043,7 +1045,7 @@
         if (empty) return empty;
         const slot = under.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled');
         const e = slot && field[slot.dataset.zone][Number(slot.dataset.index)];
-        return e && getCardType(e.card) === 'ace' ? slot : null;
+        return e && getCardType(e.card) === 'ace' && originFits(e.card, animaOf(0)) ? slot : null;
       },
       onStart: () => { if (canSummonAnima()) screen.classList.add('bf-dropping'); },
       onEnd: () => screen.classList.remove('bf-dropping'),
@@ -1056,6 +1058,7 @@
     if (!canSummonAnima()) return;
     const anima = animaOf(0);
     const zone = target.dataset.zone, index = Number(target.dataset.index);
+    if (target.classList.contains('filled') && !originFits(field[zone][index].card, anima)) { flashNote('このオリジンは、' + field[zone][index].card.name + ' には装備できません'); return; }
     busy = true; updateDevButtons();
     if (target.classList.contains('filled')) {
       // オリジンとして: アニマが裏向きになって、エーススペックの下に入る
@@ -1095,15 +1098,15 @@
   }
   // 場のアニマをメインフェイズにドラッグして、場のエーススペックに繋ぐと、オリジン化して下に装備される(アニマからの召喚と同じ、裏向きになる演出)
   const canOrigin = (entry) => getCardType(entry.card) === 'anima' && canSummon() && !busy && !moving && !attacking && !!aceOnField();
-  const aceSlotAt = (under) => {
+  const aceSlotAt = (under, anima) => {
     const slot = under.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled');
     const e = slot && field[slot.dataset.zone][Number(slot.dataset.index)];
-    return e && getCardType(e.card) === 'ace' ? slot : null;
+    return e && getCardType(e.card) === 'ace' && (!anima || originFits(e.card, anima)) ? slot : null;
   };
   async function originize(entry, slot) {
     const ace = field[slot.dataset.zone][Number(slot.dataset.index)];
     const loc = locate('own', entry);
-    if (!ace || !loc || !canOrigin(entry)) return;
+    if (!ace || !loc || !canOrigin(entry) || !originFits(ace.card, entry.card)) return;
     busy = true; updateDevButtons();
     field[loc.zone][loc.index] = null;
     (entry.weapons || []).forEach(w => cardToGrave('own', w));
@@ -1182,7 +1185,7 @@
       targetAt: (under) => {
         if (canAttack(entry)) { const t = under.closest('#oppLifePanel') || under.closest('.battle-opp .bf-slot.filled'); return t && attackAllowed(t) ? t : null; }
         if (canMove()) { const slot = under.closest('#bfAttack .bf-slot, #bfStandby .bf-slot'); return slot && slot.dataset.zone !== zoneOf(entry) ? slot : null; }
-        if (canOrigin(entry)) return aceSlotAt(under);
+        if (canOrigin(entry)) return aceSlotAt(under, entry.card);
         return null;
       },
       onStart: () => {

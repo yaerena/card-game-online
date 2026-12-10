@@ -6,7 +6,7 @@
 const TAG_GROUPS = [
   { id: 'type',   label: '種類',   tags: [{ id: 'type_ace', label: 'エーススペック' }, { id: 'type_anima', label: 'アニマ' }, { id: 'type_unit', label: 'ユニット' }, { id: 'type_spell', label: 'スペル' }, { id: 'type_support', label: 'サポート' }, { id: 'type_weapon', label: 'ウェポン' }] },
   { id: 'color',  label: '色',     tags: [{ id: 'color_none', label: '無色' }, { id: 'color_white', label: '白' }, { id: 'color_black', label: '黒' }, { id: 'color_red', label: '赤' }, { id: 'color_blue', label: '青' }, { id: 'color_yellow', label: '黄' }, { id: 'color_green', label: '緑' }] },
-  { id: 'race',   label: '種族',   tags: [{ id: 'race_1',   label: '種族1' },   { id: 'race_2',   label: '種族2' },   { id: 'race_3',   label: '種族3' }] },
+  { id: 'race',   label: '種族',   tags: [{ id: 'race_human',  label: '人間' },  { id: 'race_knight', label: '騎士' }] },
   { id: 'cost',   label: 'コスト', tags: [{ id: 'cost_1', label: '1' }, { id: 'cost_2', label: '2' }, { id: 'cost_3', label: '3' }, { id: 'cost_4', label: '4' }, { id: 'cost_5', label: '5' }, { id: 'cost_6plus', label: '6以上' }] },
   { id: 'effect', label: '効果',   tags: [{ id: 'effect_haste', label: '速効' }, { id: 'effect_guard', label: '守護' }, { id: 'effect_taunt', label: '挑発' }] }
 ];
@@ -26,37 +26,37 @@ const TAG_GROUPS = [
 //   text   : 能力の文章。絵がないときは、名前の下に文字で表示する
 //   image  : 絵のファイル(例: 'images/cards/card_001.png')。できたらここに入れるだけで表示される
 //   evolveFrom : エーススペックだけが持つ。進化前ユニットのカードid。デッキに最低1枚そのカードが必要
-//   back   : アニマだけが持つ。裏(オリジン)の面の情報(name、atkBonus、hitBonus、text)
-//   weaponType : エーススペックの武器種(例: '剣')。いまは記録だけで、戦闘では使っていない
+//   back   : アニマだけが持つ。裏(オリジン)の面の情報(name、weaponType、atkBonus、hitBonus、text)
+//   weaponType : エーススペックが装備できるオリジンの武器種(例: '剣')。アニマの back.weaponType と同じときだけ装備できる(どちらかが未設定なら制限なし)
 // カードの一覧。新しいカードは、この配列の最後に { ... }, を足していきます。
 //   id は一度付けたら変えないこと。カードを足すときは、まだ使っていない次の番号にします。
 const CARDS = [
   { id: 'card_001', number: 1, name: '見習い兵士',
-    tags: ['type_unit', 'color_none', 'cost_1'],
+    tags: ['type_unit', 'color_none', 'race_human', 'race_knight', 'cost_1'],
     cost: 1, atk: 500, hp: 700 },
   { id: 'card_002', number: 2, name: '書架を駆ける少女',
-    tags: ['type_unit', 'color_blue', 'cost_2'],
+    tags: ['type_unit', 'color_blue', 'race_human', 'cost_2'],
     cost: 2, atk: 500, hp: 800,
     text: '登場時、1枚ドローする。' },
   { id: 'card_003', number: 3, name: '王国の守護剣士',
-    tags: ['type_unit', 'color_none', 'cost_2'],
+    tags: ['type_unit', 'color_none', 'race_human', 'race_knight', 'cost_2'],
     cost: 2, atk: 900, hp: 1200 },
   { id: 'card_004', number: 4, name: '鉄壁の番兵',
-    tags: ['type_unit', 'color_none', 'cost_3', 'effect_taunt'],
+    tags: ['type_unit', 'color_none', 'race_human', 'race_knight', 'cost_3', 'effect_taunt'],
     cost: 3, atk: 800, hp: 2800 },
   { id: 'card_005', number: 5, name: '水鏡の精霊術師',
-    tags: ['type_unit', 'color_blue', 'cost_4'],
+    tags: ['type_unit', 'color_blue', 'race_human', 'cost_4'],
     cost: 4, atk: 1600, hp: 1700,
     text: '破壊されたとき、マナゾーンに置かれる。' },
   { id: 'card_006', number: 6, name: '未完の英雄アルス',
-    tags: ['type_unit', 'color_none', 'cost_5'],
+    tags: ['type_unit', 'color_none', 'race_human', 'race_knight', 'cost_5'],
     cost: 5, atk: 1800, hp: 2000 },   // エーススペック「暁光の英雄アルス」の進化前ユニット
   { id: 'card_007', number: 7, name: '戦陣の華エステリア',
-    tags: ['type_unit', 'color_none', 'cost_6plus'],
+    tags: ['type_unit', 'color_none', 'race_human', 'race_knight', 'cost_6plus'],
     cost: 7, atk: 2800, hp: 4800,
     text: '登場時、山札からATK2000以下の種族「騎士」をレスト状態で召喚する。' },
   { id: 'card_008', number: 8, name: '暁光の英雄アルス',
-    tags: ['type_ace', 'color_none', 'cost_6plus'],
+    tags: ['type_ace', 'color_none', 'race_human', 'race_knight', 'cost_6plus'],
     cost: 8, atk: 3500, hp: 5200, hit: 2,
     evolveFrom: 'card_006',
     weaponType: '剣',
@@ -64,7 +64,7 @@ const CARDS = [
   { id: 'card_009', number: 9, name: '創世の女神ルミナ',
     tags: ['type_anima', 'color_none'],
     atk: 3800, hp: 4600,
-    back: { name: '聖剣エクスカリバー', atkBonus: 1500, hitBonus: 1, text: '装備時、ATK+1500、ヒット+1。' } }
+    back: { name: '聖剣エクスカリバー', weaponType: '剣', atkBonus: 1500, hitBonus: 1, text: '装備時、ATK+1500、ヒット+1。' } }
 ];
 
 // 持っているカードの id の一覧(まだ誰も持っていないので空)
