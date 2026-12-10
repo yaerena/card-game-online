@@ -651,7 +651,7 @@
   const canSummon = () => !gameActive || (turn.my && turn.phase === 'main');
   // ※ ゲーム開始の流れの外(テストプレイ)では、ターンの決まりなしに、好きなだけ操作できる
   const canTapMana = () => gameActive && turn.my && turn.phase === 'main';
-  const canAttack = (entry) => gameActive && turn.my && turn.phase === 'attack' && !entry.rested && !entry.sick && !attacking && field.attack.includes(entry);
+  const canAttack = (entry) => !attacking && field.attack.includes(entry) && (!gameActive || (turn.my && turn.phase === 'attack' && !entry.rested && !entry.sick));   // テストプレイ(ゲーム外)では、いつでも何度でもアタックできる
   const canMove = () => gameActive && turn.my && turn.phase === 'stand' && !turn.moved && !attacking && !moving;
   let moving = false;
   const canPlaceMana = () => handCards.length > 0 && (!gameActive || (turn.my && turn.phase === 'stand' && !turn.placed));
@@ -1383,8 +1383,7 @@
     const run = runId;
     await lunge(el, target);
     if (run !== runId) { attacking = false; return; }
-    entry.rested = true;
-    el.classList.add('rested');
+    if (gameActive) { entry.rested = true; el.classList.add('rested'); }
     if (target.id === 'oppLifePanel') {
       await resolveAttackOnOpp(entry, run);
     } else {
@@ -1665,6 +1664,14 @@
   }
   // 相手のライフへのアタック(こちらが攻撃したとき)
   async function resolveAttackOnOpp(atkEntry, run) {
+    if (!gameActive) {   // テストプレイ: 実際のライフのカードはないので、見た目の枚数だけ減らす(0になったら10に戻す)
+      const n = Math.min(entryHit(atkEntry), oppLifeN);
+      const els = Array.from(document.querySelectorAll('#oppLife .bf-life-card')).slice(oppLifeN - n);
+      await Promise.all(els.map(c => c.animate([{ opacity: 1, filter: 'brightness(1.8)' }, { opacity: 0, filter: 'brightness(2.5)' }], { duration: 500, fill: 'forwards' }).finished.catch(() => null)));
+      oppLifeN = oppLifeN - n > 0 ? oppLifeN - n : OPP_LIFE;
+      renderLife(oppLifeN, 'oppLife', null);
+      return;
+    }
     if (oppLife.length === 0) { endGame(true); return; }
     await damageLife('opp', entryHit(atkEntry), run);
   }
