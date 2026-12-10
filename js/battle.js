@@ -253,9 +253,8 @@
           el.classList.toggle('rested', entry.rested);
           el.dataset.zone = zone; el.dataset.index = index;
           el.addEventListener('click', (event) => { if (!gameActive && testDestroy) { event.stopImmediatePropagation(); destroyUnit('own', entry); } }, true);   // (テスト用)破壊モード
-          if (getCardType(entry.card) === 'anima') el.addEventListener('click', (event) => { if (canSummon() && aceOnField()) { event.stopImmediatePropagation(); originizeFlow(entry); } }, true);
           // (テスト用)場のカードを右クリックすると、レスト/スタンドを切り替えられる。アタックを作るまでの仮の操作
-          if (zone === 'attack') setupAttackDrag(el, entry);   // アタックできるのは、前のアタックラインのユニットだけ(後ろのスタンバイラインは攻撃できない)
+          setupAttackDrag(el, entry);   // アタックできるのは、前のアタックラインのユニットだけ(後ろのスタンバイラインは攻撃できない)。ライン移動・オリジン化のドラッグも、ここで受ける
           el.addEventListener('contextmenu', (event) => {
             event.preventDefault();
             entry.rested = !entry.rested;
@@ -532,7 +531,7 @@
   const canSummon = () => !gameActive || (turn.my && turn.phase === 'main');
   // ※ ゲーム開始の流れの外(テストプレイ)では、ターンの決まりなしに、好きなだけ操作できる
   const canTapMana = () => gameActive && turn.my && turn.phase === 'main';
-  const canAttack = (entry) => gameActive && turn.my && turn.phase === 'attack' && !entry.rested && !attacking;
+  const canAttack = (entry) => gameActive && turn.my && turn.phase === 'attack' && !entry.rested && !attacking && field.attack.includes(entry);
   const canMove = () => gameActive && turn.my && turn.phase === 'stand' && !turn.moved && !attacking && !moving;
   let moving = false;
   const canPlaceMana = () => handCards.length > 0 && (!gameActive || (turn.my && turn.phase === 'stand' && !turn.placed));
@@ -1033,18 +1032,27 @@
     ], { duration: 800, easing: 'ease-in-out' }).finished.catch(() => null);
     card.remove();
   }
-  // 場のアニマをクリック → オリジン化して、場のエーススペックの下に装備させる(メインフェイズ)
-  async function originizeFlow(entry) {
-    const ace = aceOnField();
-    if (!ace || !canSummon()) return;
-    const choice = await askChoice('オリジン化', entry.card.name + ' をオリジンにして、' + ace.card.name + ' に装備させますか?', [['オリジン化して装備', 'y'], ['やめる', null]]);
-    if (choice !== 'y' || !canSummon()) return;
+  // 場のアニマをメインフェイズにドラッグして、場のエーススペックに繋ぐと、オリジン化して下に装備される(アニマからの召喚と同じ、裏向きになる演出)
+  const canOrigin = (entry) => getCardType(entry.card) === 'anima' && canSummon() && !busy && !moving && !attacking && !!aceOnField();
+  const aceSlotAt = (under) => {
+    const slot = under.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled');
+    const e = slot && field[slot.dataset.zone][Number(slot.dataset.index)];
+    return e && getCardType(e.card) === 'ace' ? slot : null;
+  };
+  async function originize(entry, slot) {
+    const ace = field[slot.dataset.zone][Number(slot.dataset.index)];
     const loc = locate('own', entry);
-    if (!loc) return;
+    if (!ace || !loc || !canOrigin(entry)) return;
+    busy = true; updateDevButtons();
     field[loc.zone][loc.index] = null;
-    ace.under = (ace.under || []).concat([originOf(entry.card)]);
     (entry.weapons || []).forEach(w => cardToGrave('own', w));
+    (entry.under || []).forEach(w => cardToGrave('own', w));
     renderField();
+    const aceSlot = document.querySelector((slot.dataset.zone === 'attack' ? '#bfAttack' : '#bfStandby') + ' .bf-slot[data-index="' + slot.dataset.index + '"]');
+    await flipUnder(entry.card, aceSlot || slot);
+    ace.under = (ace.under || []).concat([originOf(entry.card)]);
+    renderField({ zone: slot.dataset.zone, index: Number(slot.dataset.index) });
+    busy = false; updateDevButtons();
     flashNote(ace.card.name + ' にオリジンを装備しました');
   }
   function chargeEther(mana) {
@@ -1113,14 +1121,15 @@
       targetAt: (under) => {
         if (canAttack(entry)) return under.closest('#oppLifePanel') || under.closest('.battle-opp .bf-slot.filled');
         if (canMove()) { const slot = under.closest('#bfAttack .bf-slot, #bfStandby .bf-slot'); return slot && slot.dataset.zone !== zoneOf(entry) ? slot : null; }
+        if (canOrigin(entry)) return aceSlotAt(under);
         return null;
       },
       onStart: () => {
-        if (!canAttack(entry) && !canMove()) return;
+        if (!canAttack(entry) && !canMove() && !canOrigin(entry)) return;
         aiming = true;
         aim.classList.remove('hidden');
         aim.classList.remove('on-target');
-        lifePanel.classList.add('attack-ready');
+        if (canAttack(entry)) lifePanel.classList.add('attack-ready');
       },
       onMove: drawAim,
       onEnd: () => {
@@ -1137,6 +1146,7 @@
         target.classList.remove('drop-target');
         if (canAttack(entry)) doAttack(el, entry, target);
         else if (canMove()) moveField(zoneOf(entry), field[zoneOf(entry)].indexOf(entry), target.dataset.zone, Number(target.dataset.index));
+        else if (canOrigin(entry)) originize(entry, target);
       }
     });
   }
@@ -1336,6 +1346,14 @@
     }
     flashNote(side === 'own' ? 'ライフが' + n + '減りました' : 'ライフに' + n + 'ヒット! 相手のライフ ' + life.length);
   }
+  // 傾けた盤面では、カードの上を押しても、押した先が盤面(.bf-board)になってしまうことがある。
+  // その場合は、実際にカードがある位置を調べて、そのカードを押したことにする
+  document.getElementById('battleStage').addEventListener('pointerdown', (event) => {
+    if (!event.isTrusted) return;
+    const hit = document.elementFromPoint(event.clientX, event.clientY);
+    const card = hit && hit.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled');
+    if (card && !card.contains(event.target)) card.dispatchEvent(new PointerEvent('pointerdown', event));
+  }, true);
   window.battleDev = { damageLife: (side, hit) => damageLife(side, hit) };   // (テスト用。あとで消す)
 
   // ===== ブロックと戦闘、勝敗 =====
