@@ -1084,7 +1084,7 @@
   // 場のアニマは、エーススペックが場にいるとき、メインフェイズにクリックしてオリジン化し、エースの下に装備させられる。
   const canSummonAnima = () => !busy && animaHome && ether >= ETHER_MAX && (!gameActive || (turn.my && turn.phase === 'main'));
   const aceOnField = () => ['attack', 'standby'].map(z => field[z].find(e => e && getCardType(e.card) === 'ace')).find(Boolean) || null;
-  const originOf = (anima) => Object.assign({}, anima, { name: (anima.back && anima.back.name) || anima.name + '(オリジン)', isOrigin: true, baseAnima: anima });
+  const originOf = (anima) => Object.assign({}, anima, { atkBonus: (anima.back && anima.back.atkBonus) || 0, hitBonus: (anima.back && anima.back.hitBonus) || 0, name: (anima.back && anima.back.name) || anima.name + '(オリジン)', isOrigin: true, baseAnima: anima });
   // オリジンの武器種が、エーススペックの装備できる武器種と合うか(どちらかが未設定なら制限なし)
   const originFits = (aceCard, anima) => { const need = anima.back && anima.back.weaponType, have = aceCard.weaponType; return !need || !have || need === have; };
   let animaDragReady = false;

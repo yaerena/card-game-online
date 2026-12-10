@@ -70,7 +70,7 @@ const CARDS = [
   { id: 'card_009', number: 9, name: '創世の女神ルミナ',
     tags: ['type_anima', 'color_none'],
     atk: 3800, hp: 4600,
-    back: { name: '聖剣エクスカリバー', weaponType: '剣', atkBonus: 1500, hitBonus: 1, text: '装備時、ATK+1500、ヒット+1。' } }
+    back: { name: '聖剣エクスカリバー', weaponType: '剣', atkBonus: 2500, text: '装備時、ATK+2500。' } }
 ];
 
 // 持っているカードの id の一覧(まだ誰も持っていないので空)
