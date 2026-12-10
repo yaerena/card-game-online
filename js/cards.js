@@ -19,42 +19,53 @@ const TAG_GROUPS = [
 //   tags   : 付いているタグの id の一覧(TAG_GROUPS のタグ。複数付けてよい)
 //   cost   : コスト(数字)。戦闘で使う。なければ仮のランダム値
 //   atk    : ATK(数字)。戦闘で使う。なければ仮のランダム値
+//   hp     : HP(数字)。戦闘で使う。なければ仮のランダム値
 //   hit    : ヒット(数字)。なければ1
 //   効果   : tags に effect_haste(速効: 召喚酔いを受けない) / effect_guard(守護: アタックラインにいる間、相手はライフにアタックできない) /
 //            effect_taunt(挑発: アタックラインにいる間、相手はこのカード以外を攻撃対象にできない) を付ける
 //   text   : 能力の文章。絵がないときは、名前の下に文字で表示する
 //   image  : 絵のファイル(例: 'images/cards/card_001.png')。できたらここに入れるだけで表示される
 //   evolveFrom : エーススペックだけが持つ。進化前ユニットのカードid。デッキに最低1枚そのカードが必要
-//   back   : アニマだけが持つ。裏(オリジン)の面の情報(name など)
-// 仮のカードです。本物のカードを追加するときは、この一覧を書き換えます。
-const TYPE_IDS = TAG_GROUPS.find(g => g.id === 'type').tags.map(t => t.id);
-const COLOR_IDS = TAG_GROUPS.find(g => g.id === 'color').tags.map(t => t.id);
-const COST_IDS = TAG_GROUPS.find(g => g.id === 'cost').tags.map(t => t.id);
-const CARDS = [];
-for (let n = 1; n <= 10; n++) {
-  CARDS.push({
-    id: 'card_' + String(n).padStart(3, '0'),
-    number: n,
-    name: 'カード' + String(n).padStart(3, '0'),
-    tags: [
-      TYPE_IDS[n % TYPE_IDS.length],
-      COLOR_IDS[n % COLOR_IDS.length],
-      'race_' + (((n + 2) % 3) + 1),
-      COST_IDS[n % COST_IDS.length],
-      ['effect_haste', 'effect_guard', 'effect_taunt'][(n * 2) % 3]
-    ]
-  });
-}
-// (仮) エーススペックの進化前ユニット
-CARDS.forEach(card => { if (card.tags.includes('type_ace')) card.evolveFrom = 'card_002'; });
-// (仮) 回復のカード: card.heal に回復量。発動すると、味方ユニット1体のHPを回復する
-[['card_003', 2000, '味方ユニット1体のHPを2000回復する'], ['card_004', 1000, '味方ユニット1体のHPを1000回復する']].forEach(([id, heal, text]) => { const c = CARDS.find(x => x.id === id); if (c) { c.heal = heal; c.text = text; } });
-// アニマは表と裏(オリジン)の2つの面を持つ。裏の面の情報は back に持たせる(仮)
-CARDS.forEach(card => {
-  if (card.tags.includes('type_anima')) {
-    card.back = { name: card.name + '(オリジン)' };
-  }
-});
+//   back   : アニマだけが持つ。裏(オリジン)の面の情報(name、atkBonus、hitBonus、text)
+//   weaponType : エーススペックの武器種(例: '剣')。いまは記録だけで、戦闘では使っていない
+// カードの一覧。新しいカードは、この配列の最後に { ... }, を足していきます。
+//   id は一度付けたら変えないこと。カードを足すときは、まだ使っていない次の番号にします。
+const CARDS = [
+  { id: 'card_001', number: 1, name: '見習い兵士',
+    tags: ['type_unit', 'color_none', 'cost_1'],
+    cost: 1, atk: 500, hp: 700 },
+  { id: 'card_002', number: 2, name: '書架を駆ける少女',
+    tags: ['type_unit', 'color_blue', 'cost_2'],
+    cost: 2, atk: 500, hp: 800,
+    text: '登場時、1枚ドローする。' },
+  { id: 'card_003', number: 3, name: '王国の守護剣士',
+    tags: ['type_unit', 'color_none', 'cost_2'],
+    cost: 2, atk: 900, hp: 1200 },
+  { id: 'card_004', number: 4, name: '鉄壁の番兵',
+    tags: ['type_unit', 'color_none', 'cost_3', 'effect_taunt'],
+    cost: 3, atk: 800, hp: 2800 },
+  { id: 'card_005', number: 5, name: '水鏡の精霊術師',
+    tags: ['type_unit', 'color_blue', 'cost_4'],
+    cost: 4, atk: 1600, hp: 1700,
+    text: '破壊されたとき、マナゾーンに置かれる。' },
+  { id: 'card_006', number: 6, name: '未完の英雄アルス',
+    tags: ['type_unit', 'color_none', 'cost_5'],
+    cost: 5, atk: 1800, hp: 2000 },   // エーススペック「暁光の英雄アルス」の進化前ユニット
+  { id: 'card_007', number: 7, name: '戦陣の華エステリア',
+    tags: ['type_unit', 'color_none', 'cost_6plus'],
+    cost: 7, atk: 2800, hp: 4800,
+    text: '登場時、山札からATK2000以下の種族「騎士」をレスト状態で召喚する。' },
+  { id: 'card_008', number: 8, name: '暁光の英雄アルス',
+    tags: ['type_ace', 'color_none', 'cost_6plus'],
+    cost: 8, atk: 3500, hp: 5200, hit: 2,
+    evolveFrom: 'card_006',
+    weaponType: '剣',
+    text: '「希望」場にいる自分以外の人間ユニット1体につきATK+200。 ヒット2:このカードがライフに攻撃したときライフを2減らす。' },
+  { id: 'card_009', number: 9, name: '創世の女神ルミナ',
+    tags: ['type_anima', 'color_none'],
+    atk: 3800, hp: 4600,
+    back: { name: '聖剣エクスカリバー', atkBonus: 1500, hitBonus: 1, text: '装備時、ATK+1500、ヒット+1。' } }
+];
 
 // 持っているカードの id の一覧(まだ誰も持っていないので空)
 // 今後、Firebaseに保存した所持カードを読み込んでここに入れる予定
