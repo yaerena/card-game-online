@@ -299,10 +299,11 @@
     slideWeaponUnder(zone, index, card, (entry.under || []).length + entry.weapons.length);
     flashNote(entry.card.name + ' に ' + card.name + ' を装備(ATK +' + weaponAtk(card) + ')');
   }
-  // 装備の演出: ウェポンのカードが、ユニットのすぐ横から、ユニットの真下へ横から滑り込む(通常のカードはその場に置かれる)
+  // 装備の演出: ウェポンのカードが、ユニットのすぐ右横から、ユニットの真下へ横から滑り込む(通常のカードはその場に置かれる)
   //   終わると、ユニットの下に少しずれて重なった(影の)表示になる。n は、下に重なる何枚目か
-  function slideWeaponUnder(zone, index, card, n, facedown) {
-    const box = document.getElementById(zone === 'attack' ? 'bfAttack' : 'bfStandby');
+  function slideWeaponUnder(zone, index, card, n, facedown, side) {
+    // 相手の場のカードは180度回っているので、同じ動きでも、見た目は反対(自分から見て左側から)になる
+    const box = document.getElementById(side === 'opp' ? (zone === 'attack' ? 'oppAttack' : 'oppStandby') : (zone === 'attack' ? 'bfAttack' : 'bfStandby'));
     const el = box && box.children[index];
     if (!el) return Promise.resolve();
     let fly;
@@ -315,8 +316,8 @@
     box.appendChild(fly);
     const dx = 0.55 * n + 'cqw', dy = 0.75 * n + 'cqw';
     return fly.animate([
-      { transform: 'translate(-112%, ' + dy + ')', opacity: 1 },
-      { transform: 'translate(-112%, ' + dy + ')', opacity: 1, offset: 0.2 },
+      { transform: 'translate(112%, ' + dy + ')', opacity: 1 },
+      { transform: 'translate(112%, ' + dy + ')', opacity: 1, offset: 0.2 },
       { transform: 'translate(' + dx + ', ' + dy + ')', opacity: 1 }
     ], { duration: 650, easing: 'ease-in-out', fill: 'forwards' }).finished.catch(() => null).then(() => {
       fly.remove();
