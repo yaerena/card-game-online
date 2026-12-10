@@ -72,8 +72,9 @@
     const n = ['attack', 'standby'].flatMap(z => fieldOf(sd)[z]).filter(e => e && e !== entry && getCardType(e.card) === 'normal' && (e.card.tags || []).includes(r.race)).length;
     return n * r.per;
   }
-  const entryAtk = (entry) => cardAtk(entry.card) + perOtherAtk(entry) + (entry.weapons || []).reduce((n, w) => n + weaponAtk(w), 0);
-  const entryHit = (entry) => cardHit(entry.card) + (entry.weapons || []).reduce((n, w) => n + weaponHit(w), 0);
+  const originsOf = (entry) => (entry.under || []).filter(u => u.isOrigin);   // 下に装備されたオリジン(裏向きのアニマ)も、ATKなどを上げる
+  const entryAtk = (entry) => cardAtk(entry.card) + perOtherAtk(entry) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponAtk(w), 0);
+  const entryHit = (entry) => cardHit(entry.card) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponHit(w), 0);
   // カードの絵・能力の文字: 絵(card.image)があれば絵を、なければ名前とコストを表示し、名前の下に能力(card.text)を文字で書く
   // 効果: 速効(召喚酔いを受けない) / 守護(アタックラインにいる間、相手はライフにアタックできない) / 挑発(アタックラインにいる間、相手はこのカード以外を攻撃対象にできない)
   const KEYWORDS = [['effect_haste', '速効'], ['effect_guard', '守護'], ['effect_taunt', '挑発']];
@@ -300,19 +301,20 @@
   }
   // 装備の演出: ウェポンのカードが、ユニットのすぐ横から、ユニットの真下へ横から滑り込む(通常のカードはその場に置かれる)
   //   終わると、ユニットの下に少しずれて重なった(影の)表示になる。n は、下に重なる何枚目か
-  function slideWeaponUnder(zone, index, card, n) {
+  function slideWeaponUnder(zone, index, card, n, facedown) {
     const box = document.getElementById(zone === 'attack' ? 'bfAttack' : 'bfStandby');
     const el = box && box.children[index];
-    if (!el) return;
-    const fly = makeFieldCard(card);
-    fly.classList.remove('rested');
+    if (!el) return Promise.resolve();
+    let fly;
+    if (facedown) { fly = document.createElement('div'); fly.className = 'bf-slot filled facedown'; }   // オリジン: 裏向きで入る
+    else { fly = makeFieldCard(card); fly.classList.remove('rested'); }
     fly.style.cssText = 'position:absolute;pointer-events:none;z-index:1;margin:0;left:' + el.offsetLeft + 'px;top:' + el.offsetTop + 'px;width:' + el.offsetWidth + 'px;height:' + el.offsetHeight + 'px;';
     const prevZ = el.style.zIndex;
     el.classList.add('wp-hold');   // 滑り込みが終わるまで、影の表示は隠す
     el.style.zIndex = 2;
     box.appendChild(fly);
     const dx = 0.55 * n + 'cqw', dy = 0.75 * n + 'cqw';
-    fly.animate([
+    return fly.animate([
       { transform: 'translate(-112%, ' + dy + ')', opacity: 1 },
       { transform: 'translate(-112%, ' + dy + ')', opacity: 1, offset: 0.2 },
       { transform: 'translate(' + dx + ', ' + dy + ')', opacity: 1 }
@@ -1147,9 +1149,11 @@
     if (target.classList.contains('filled')) {
       // オリジンとして: アニマが裏向きになって、エーススペックの下に入る
       const ace = field[zone][index];
-      await flipUnder(anima, target);
+      await flipUnder(anima);
       ace.under = (ace.under || []).concat([originOf(anima)]);
-      animaHome = false; resetEther(); refreshOwnAnima(); renderField({ zone, index }); busy = false; updateDevButtons();
+      animaHome = false; resetEther(); refreshOwnAnima(); renderField({ zone, index });
+      await slideWeaponUnder(zone, index, anima, ace.under.length + (ace.weapons || []).length, true);
+      busy = false; updateDevButtons();
       flashNote(ace.card.name + ' にオリジンとして装備しました');
       return;
     }
@@ -1160,25 +1164,10 @@
     busy = false; updateDevButtons();
     flashNote(anima.name + ' を召喚しました');
   }
-  // カードが裏向きにひっくり返って(オリジンになって)、エーススペックの下へ滑り込む演出
-  async function flipUnder(anima, target) {
-    const stage = document.getElementById('battleStage');
-    const sr = stage.getBoundingClientRect(), r = target.getBoundingClientRect();
-    const card = document.createElement('div');
-    card.className = 'bf-flip';
-    card.style.left = (r.left - sr.left) + 'px'; card.style.top = (r.top - sr.top) + 'px';
-    card.style.width = r.width + 'px'; card.style.height = r.height + 'px';
-    card.innerHTML = '<div class="bf-flip-face front"><b></b><span></span></div><div class="bf-flip-face back"><span>ORIGIN</span></div>';
-    card.querySelector('b').textContent = anima.number;
-    card.querySelector('.front span').textContent = anima.name;
-    stage.appendChild(card);
-    await card.animate([
-      { transform: 'translateY(-3cqw) scale(1.2) rotateY(0deg)', opacity: 0 },
-      { transform: 'translateY(-3cqw) scale(1.25) rotateY(0deg)', opacity: 1, offset: 0.2 },
-      { transform: 'translateY(-3cqw) scale(1.25) rotateY(180deg)', opacity: 1, offset: 0.65 },
-      { transform: 'translate(0.55cqw, 0.75cqw) scale(1) rotateY(180deg)', opacity: 1 }
-    ], { duration: 800, easing: 'ease-in-out' }).finished.catch(() => null);
-    card.remove();
+  // オリジンになる演出: アニマ・エーススペックと同じ大きなカットインのあと、裏向きのカードが横からエーススペックの下へ入る(入る動きは slideWeaponUnder)
+  async function flipUnder(anima) {
+    const b = anima.back || {};
+    await aceCutin({ number: anima.number, name: b.name || anima.name, text: b.text || '' }, 'ORIGIN');
   }
   // 場のアニマをメインフェイズにドラッグして、場のエーススペックに繋ぐと、オリジン化して下に装備される(アニマからの召喚と同じ、裏向きになる演出)
   const canOrigin = (entry) => getCardType(entry.card) === 'anima' && canSummon() && !busy && !moving && !attacking && !!aceOnField();
@@ -1197,9 +1186,10 @@
     (entry.under || []).forEach(w => cardToGrave('own', w));
     renderField();
     const aceSlot = document.querySelector((slot.dataset.zone === 'attack' ? '#bfAttack' : '#bfStandby') + ' .bf-slot[data-index="' + slot.dataset.index + '"]');
-    await flipUnder(entry.card, aceSlot || slot);
+    await flipUnder(entry.card);
     ace.under = (ace.under || []).concat([originOf(entry.card)]);
     renderField({ zone: slot.dataset.zone, index: Number(slot.dataset.index) });
+    await slideWeaponUnder(slot.dataset.zone, Number(slot.dataset.index), entry.card, ace.under.length + (ace.weapons || []).length, true);
     busy = false; updateDevButtons();
     flashNote(ace.card.name + ' にオリジンを装備しました');
   }

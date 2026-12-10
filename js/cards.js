@@ -70,7 +70,17 @@ const CARDS = [
   { id: 'card_009', number: 9, name: '創世の女神ルミナ',
     tags: ['type_anima', 'color_none'],
     atk: 3800, hp: 4600,
-    back: { name: '聖剣エクスカリバー', weaponType: '剣', atkBonus: 2500, text: '装備時、ATK+2500。' } }
+    back: { name: '聖剣エクスカリバー', weaponType: '剣', atkBonus: 2500, text: '装備時、ATK+2500。' } },
+
+  // ===== 仮のカード(ウェポン。動作確認用。本物のウェポンができたら消す) =====
+  { id: 'card_901', number: 901, name: '【仮】鉄の剣',
+    tags: ['type_weapon', 'color_none', 'cost_1'],
+    cost: 1, atk: 0, hp: 0, atkBonus: 500,
+    text: '装備時、ATK+500。' },
+  { id: 'card_902', number: 902, name: '【仮】鋼の大剣',
+    tags: ['type_weapon', 'color_none', 'cost_2'],
+    cost: 2, atk: 0, hp: 0, atkBonus: 1000,
+    text: '装備時、ATK+1000。' }
 ];
 
 // 持っているカードの id の一覧(まだ誰も持っていないので空)
