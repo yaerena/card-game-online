@@ -64,7 +64,15 @@
   }
   const entryMaxHp = (entry) => cardHp(entry.card) + (entry.weapons || []).reduce((n, w) => n + (w.hpBonus || 0), 0);
   const entryHp = (entry) => Math.max(0, entryMaxHp(entry) - (entry.damage || 0));
-  const entryAtk = (entry) => cardAtk(entry.card) + (entry.weapons || []).reduce((n, w) => n + weaponAtk(w), 0);
+  // 「希望」など: 場にいる自分以外の特定種族ユニット1体につきATK上昇(card.atkPerOther = { race, per })
+  const sideOfEntry = (entry) => ['own', 'opp'].find(sd => ['attack', 'standby'].some(z => fieldOf(sd)[z].includes(entry)));
+  function perOtherAtk(entry) {
+    const r = entry.card.atkPerOther, sd = r && sideOfEntry(entry);
+    if (!sd) return 0;
+    const n = ['attack', 'standby'].flatMap(z => fieldOf(sd)[z]).filter(e => e && e !== entry && getCardType(e.card) === 'normal' && (e.card.tags || []).includes(r.race)).length;
+    return n * r.per;
+  }
+  const entryAtk = (entry) => cardAtk(entry.card) + perOtherAtk(entry) + (entry.weapons || []).reduce((n, w) => n + weaponAtk(w), 0);
   const entryHit = (entry) => cardHit(entry.card) + (entry.weapons || []).reduce((n, w) => n + weaponHit(w), 0);
   // カードの絵・能力の文字: 絵(card.image)があれば絵を、なければ名前とコストを表示し、名前の下に能力(card.text)を文字で書く
   // 効果: 速効(召喚酔いを受けない) / 守護(アタックラインにいる間、相手はライフにアタックできない) / 挑発(アタックラインにいる間、相手はこのカード以外を攻撃対象にできない)
@@ -81,7 +89,7 @@
   }
   // 色の決まり: コストを払うには、そのカードと同じ色のマナが最低1つ含まれていること。
   // いまはカードに色が付いていないので、決まりだけ入れてある(色が決まったら ENFORCE_COLOR を true にする)
-  const ENFORCE_COLOR = false;
+  const ENFORCE_COLOR = true;
   const colorsOf = (card) => (card.tags || []).filter(t => t.indexOf('color_') === 0 && t !== 'color_none');
   const sameColor = (card, manaCard) => colorsOf(card).some(c => colorsOf(manaCard).includes(c));
   // レスト中のマナ(pending)から、コストぶんの払うマナを選ぶ。払えないときは null
@@ -313,6 +321,25 @@
     const e = card.enter;
     if (!e) return;
     const run = runId;
+    if (e.summonRace) {   // 山札から、指定の種族でATK上限以下のユニットを、空いている場へ出す
+      const deck = side === 'own' ? ownDeck : oppDeck;
+      const ok = (c) => getCardType(c) === 'normal' && !c.sealed && (c.tags || []).includes(e.summonRace) && cardAtk(c) <= e.maxAtk && ['unit'].concat([]).length && (c.tags || []).includes('type_unit');
+      let found = deck.find(ok);
+      if (!found && !(side === 'own' && !gameActive)) { flashNote((side === 'own' ? '' : '相手の') + card.name + ' の効果: 山札に対象がありません'); return; }
+      if (!found) found = Object.assign({}, (() => { const pool = CARDS.filter(ok); return pool[Math.floor(Math.random() * pool.length)]; })());
+      if (!found.id) return;
+      const f = fieldOf(side);
+      const slot = ['attack', 'standby'].map(z => ({ zone: z, index: f[z].indexOf(null) })).find(x => x.index >= 0)
+        || ['attack', 'standby'].map(z => ({ zone: z, index: f[z].length < 5 ? f[z].length : -1 })).find(x => x.index >= 0);
+      if (!slot) return;
+      if (deck.includes(found)) deck.splice(deck.indexOf(found), 1);
+      if (side === 'own') deckCount = Math.max(0, deckCount - (gameActive ? 1 : 0));
+      f[slot.zone][slot.index] = { card: found, rested: !!e.rested, sick: newSick(found) };
+      flashNote((side === 'own' ? '' : '相手の') + card.name + ' の効果: ' + found.name + ' を召喚');
+      if (side === 'own') { updateDeck && updateDeck(); renderField({ zone: slot.zone, index: slot.index }); } else renderOppField({ zone: slot.zone, index: slot.index });
+      await wait(700);
+      return;
+    }
     if (e.draw) {
       flashNote((side === 'own' ? '' : '相手の') + card.name + ' の効果: ' + e.draw + '枚ドロー');
       for (let i = 0; i < e.draw; i++) {
