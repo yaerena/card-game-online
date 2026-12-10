@@ -26,6 +26,7 @@
   // 本物のコストが決まったら、ここを差し替える
   const costTable = new Map();
   function cardCost(card) {
+    if ((card.tags || []).includes('type_support')) return 0;   // サポートは、いつもコスト0
     if (card.cost != null) return card.cost;   // カードのデータに値があれば、それを使う
     if (!costTable.has(card.id)) costTable.set(card.id, 1 + Math.floor(Math.random() * 5));
     return costTable.get(card.id);
@@ -49,6 +50,17 @@
     if (card.hp != null) return card.hp;
     if (!hpTable.has(card.id)) hpTable.set(card.id, (1 + Math.floor(Math.random() * 5)) * 1000);
     return hpTable.get(card.id);
+  }
+  // HPバー: カードの右上に、バーと数字で表示する
+  function setHpBar(el, hp, max) {
+    const box = el.querySelector('.bf-hp');
+    if (!box) return;
+    const ratio = max > 0 ? Math.max(0, Math.min(1, hp / max)) : 0;
+    box.innerHTML = '<i class="bf-hp-fill"></i><b></b>';
+    const fill = box.querySelector('.bf-hp-fill');
+    fill.style.width = (ratio * 100) + '%';
+    fill.style.background = ratio > 0.5 ? '#46d36b' : ratio > 0.25 ? '#e6c63c' : '#e8514a';
+    box.querySelector('b').textContent = hp;
   }
   const entryMaxHp = (entry) => cardHp(entry.card) + (entry.weapons || []).reduce((n, w) => n + (w.hpBonus || 0), 0);
   const entryHp = (entry) => Math.max(0, entryMaxHp(entry) - (entry.damage || 0));
@@ -97,7 +109,7 @@
       el.innerHTML = '<span class="bf-cost"></span><span class="bf-hand-number"></span><span class="bf-hand-name"></span><span class="bf-hp"></span><span class="bf-atk"></span>';
       el.querySelector('.bf-cost').textContent = cardCost(card);
       el.querySelector('.bf-atk').textContent = 'ATK ' + cardAtk(card);
-      el.querySelector('.bf-hp').textContent = 'HP ' + cardHp(card);
+      setHpBar(el, cardHp(card), cardHp(card));
       el.querySelector('.bf-hand-number').textContent = card.number;
       el.querySelector('.bf-hand-name').textContent = card.name;
       decorateCard(el, card);
@@ -141,9 +153,37 @@
     return true;
   }
   // スペル/サポートの発動: コストを払って中央の枠で離すと発動し、墓地へ行く(能力の中身は、あとで実装)
+  // 回復: 一部のサポート/スペル(card.heal に回復量を書く)で、味方ユニット1体のHPを回復する(最大HPまで)
+  async function healFlow(amount) {
+    const list = ['attack', 'standby'].flatMap(z => field[z]).filter(e => e && (e.damage || 0) > 0);
+    if (!list.length) { flashNote('回復できるユニットがいません'); return; }
+    const entry = await pickBlocker('やめる(回復しない)', { title: '回復するユニットを選んでください', note: 'HPを ' + amount + ' 回復します。', list });
+    if (!entry) return;
+    const heal = Math.min(amount, entry.damage);
+    entry.damage -= heal;
+    renderField();
+    floatHeal(entry, heal);
+    flashNote(entry.card.name + ' のHPを ' + heal + ' 回復しました');
+  }
+  function floatHeal(entry, n) {
+    const el = fieldEl('own', entry);
+    if (!el) return;
+    const stage = document.getElementById('battleStage');
+    const sr = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
+    const t = document.createElement('div');
+    t.className = 'bf-dmg heal';
+    t.textContent = '+' + n;
+    t.style.left = (r.left + r.width / 2 - sr.left) + 'px';
+    t.style.top = (r.top + r.height / 3 - sr.top) + 'px';
+    stage.appendChild(t);
+    t.animate([{ transform: 'translate(-50%, 0) scale(0.6)', opacity: 0 }, { transform: 'translate(-50%, -1cqw) scale(1.2)', opacity: 1, offset: 0.25 }, { transform: 'translate(-50%, -3cqw) scale(1)', opacity: 0 }], { duration: 900 }).finished.catch(() => null).then(() => t.remove());
+  }
   async function castCard(card) {
     if (!canSummon() || !handCards.includes(card)) return;
+    const isSupport = card.tags.includes('type_support');
+    if (isSupport && gameActive && turn.supportUsed) { flashNote('サポートは1ターンに1枚までです'); return; }
     if (!payCost(card)) return;
+    if (isSupport && gameActive) turn.supportUsed = true;
     handCards = handCards.filter(c => c !== card);
     draggedFrom.cardId = null; draggedFrom.card = null;
     screen.classList.remove('bf-dropping');
@@ -166,6 +206,7 @@
     cast.remove();
     cardToGrave('own', card);
     flashNote(card.name + ' を発動しました');
+    if (card.heal) await healFlow(card.heal);
   }
   // エーススペック: コストを払って、場にある「進化前ユニット」(card.evolveFrom)の上に重ねて進化召喚する。進化前のユニットは下に入る
   const isAce = (card) => getCardType(card) === 'ace';
@@ -453,7 +494,7 @@
     el.querySelector('.bf-cost').textContent = cardCost(card);
     const atkNow = entry ? entryAtk(entry) : cardAtk(card), hitNow = entry ? entryHit(entry) : cardHit(card);
     el.querySelector('.bf-atk').textContent = 'ATK ' + atkNow;
-    el.querySelector('.bf-hp').textContent = 'HP ' + (entry ? entryHp(entry) : cardHp(card));
+    setHpBar(el, entry ? entryHp(entry) : cardHp(card), entry ? entryMaxHp(entry) : cardHp(card));
     if (entry && entry.sick) { el.classList.add('sick'); const z = document.createElement('span'); z.className = 'bf-sick'; z.textContent = 'Zzz'; el.appendChild(z); }   // 召喚酔い
     el.querySelector('.bf-hit').textContent = '⚔' + hitNow;
     el.querySelector('.bf-hit').title = 'ヒット ' + hitNow;
@@ -527,7 +568,7 @@
     document.getElementById('bfDeck').textContent = '残り' + deckCount + '枚';
   }
   // ターンの状態(ゲーム開始の流れの中でだけ使う)。ドローは、スタンドフェイズに1回だけ、山札に触れて行う
-  const turn = { started: false, my: false, phase: null, oppPhase: null, drew: false, noDraw: false, placed: false, moved: false };
+  const turn = { started: false, my: false, phase: null, oppPhase: null, drew: false, noDraw: false, placed: false, moved: false, supportUsed: false };
   let ether = 0;
   let oppEther = 0;
   let oppLifeN = 0;
@@ -851,7 +892,7 @@
     document.getElementById('bfGrave').textContent = 0;
     renderAnima(true);
     animaHome = true;
-    ether = 0; oppEther = 0; etherCards = []; renderEther(); turn.started = false; turn.my = false; turn.phase = null; turn.drew = false; turn.noDraw = false; turn.placed = false; turn.moved = false;
+    ether = 0; oppEther = 0; etherCards = []; renderEther(); turn.started = false; turn.my = false; turn.phase = null; turn.drew = false; turn.noDraw = false; turn.placed = false; turn.moved = false; turn.supportUsed = false;
     oppLifeN = 0; ownLife = []; oppLife = []; ownGrave = []; oppGrave = [];
     oppHandCards = []; oppMana = [];
     oppField.attack = new Array(ATTACK_SLOTS).fill(null);
@@ -1482,14 +1523,17 @@
   }
   // ブロックするユニットを、場のスタンド状態のユニットの中から選ぶ。やめたら null
   let blockPicker = null;
-  function pickBlocker(cancelLabel) {
+  function pickBlocker(cancelLabel, opts = {}) {
     return new Promise(resolve => {
       const o = overlayEl();
       o.textContent = '';
       o.classList.add('top');
       const box = document.createElement('div');
       box.className = 'bf-ask';
-      box.innerHTML = '<div class="bf-ask-title">ブロックするユニットを選んでください</div><div class="bf-ask-note">スタンド状態のユニットをタップします。</div><div class="bf-ask-buttons"></div>';
+      box.innerHTML = '<div class="bf-ask-title"></div><div class="bf-ask-note"></div><div class="bf-ask-buttons"></div>';
+      box.querySelector('.bf-ask-title').textContent = opts.title || 'ユニットを選んでください';
+      box.querySelector('.bf-ask-note').textContent = opts.note || 'ユニットをタップします。';
+      const candidates = () => opts.list || standingUnits('own');
       const cancel = document.createElement('button');
       cancel.type = 'button';
       cancel.className = 'menu-btn back';
@@ -1497,7 +1541,7 @@
       box.querySelector('.bf-ask-buttons').appendChild(cancel);
       o.appendChild(box);
       o.classList.remove('hidden');
-      const marked = standingUnits('own').map(e => fieldEl('own', e)).filter(Boolean);
+      const marked = candidates().map(e => fieldEl('own', e)).filter(Boolean);
       marked.forEach(el => el.classList.add('block-candidate'));
       const finish = (entry) => {
         window.removeEventListener('pointerdown', onDown, true);
@@ -1507,7 +1551,7 @@
         resolve(entry);
       };
       blockPicker = (el) => {
-        const entry = standingUnits('own').find(e => fieldEl('own', e) === el);
+        const entry = candidates().find(e => fieldEl('own', e) === el);
         if (entry) finish(entry);
       };
       // 押した瞬間に選ぶ。押された場所にあるカードを elementFromPoint で調べる(3D傾きの盤面で、イベントの対象がずれることがあるため)
@@ -1568,6 +1612,7 @@
   document.getElementById('devEtherUp').addEventListener('click', () => { if (!gameActive && animaHome && ether < ETHER_MAX) { ether++; renderEther(ether - 1); updateDevButtons(); } });
   document.getElementById('devEtherReset').addEventListener('click', () => { if (!gameActive) { resetEther(); updateDevButtons(); } });
   document.getElementById('devDestroy').addEventListener('click', (event) => { if (gameActive) return; testDestroy = !testDestroy; event.currentTarget.classList.toggle('on', testDestroy); });
+  window.battleDev.hurtOwn = (z, i, n) => { field[z][i].damage = (field[z][i].damage || 0) + n; renderField(); };   // (テスト用。あとで消す)
   window.battleDev.setEther = (n) => { ether = n; renderEther(); updateDevButtons(); };   // (テスト用。あとで消す)
   window.battleDev.destroyOwn = (zone, index) => destroyUnit('own', field[zone][index]);   // (テスト用。あとで消す)
   window.battleDev.endGame = endGame;   // (テスト用。あとで消す)
@@ -1654,7 +1699,7 @@
   async function myTurnFlow(S, noDraw) {
     await S(showBanner('あなたのターン', 1300));
     refreshOwnAnima();
-    turn.my = true; turn.phase = 'stand'; turn.drew = false; turn.noDraw = noDraw; turn.placed = false; turn.moved = false;
+    turn.my = true; turn.phase = 'stand'; turn.drew = false; turn.noDraw = noDraw; turn.placed = false; turn.moved = false; turn.supportUsed = false;
     await S(phaseCutIn('stand', false));
     // スタンドフェイズ: レスト状態のカードをすべてスタンドにする(いまはマナだけ。場のカードのレストはまだない)
     manaCards.forEach(m => { m.tapped = false; m.locked = false; });   // レストも、コストに使ってロックしたマナも、スタンドに戻る

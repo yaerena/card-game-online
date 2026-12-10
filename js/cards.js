@@ -45,6 +45,8 @@ for (let n = 1; n <= 10; n++) {
 }
 // (仮) エーススペックの進化前ユニット
 CARDS.forEach(card => { if (card.tags.includes('type_ace')) card.evolveFrom = 'card_002'; });
+// (仮) 回復のカード: card.heal に回復量。発動すると、味方ユニット1体のHPを回復する
+[['card_003', 2000, '味方ユニット1体のHPを2000回復する'], ['card_004', 1000, '味方ユニット1体のHPを1000回復する']].forEach(([id, heal, text]) => { const c = CARDS.find(x => x.id === id); if (c) { c.heal = heal; c.text = text; } });
 // アニマは表と裏(オリジン)の2つの面を持つ。裏の面の情報は back に持たせる(仮)
 CARDS.forEach(card => {
   if (card.tags.includes('type_anima')) {
