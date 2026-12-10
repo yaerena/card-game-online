@@ -1101,6 +1101,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 
 /* ウェポンを装備したユニット: カードの下に、少しずれて重なって見える */
 .bf-slot.filled.has-weapon { box-shadow: var(--wp-shadow); }
+.bf-slot.filled.wp-hold { box-shadow: none !important; }
 .bf-slot.filled.has-weapon .bf-atk { color: #ffd36b; }
 
 /* エーススペックの進化召喚: 画面いっぱいの登場演出 */

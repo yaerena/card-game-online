@@ -295,7 +295,32 @@
     renderHand();
     updateDevButtons();
     renderField({ zone, index });
+    slideWeaponUnder(zone, index, card, (entry.under || []).length + entry.weapons.length);
     flashNote(entry.card.name + ' に ' + card.name + ' を装備(ATK +' + weaponAtk(card) + ')');
+  }
+  // 装備の演出: ウェポンのカードが、ユニットのすぐ横から、ユニットの真下へ横から滑り込む(通常のカードはその場に置かれる)
+  //   終わると、ユニットの下に少しずれて重なった(影の)表示になる。n は、下に重なる何枚目か
+  function slideWeaponUnder(zone, index, card, n) {
+    const box = document.getElementById(zone === 'attack' ? 'bfAttack' : 'bfStandby');
+    const el = box && box.children[index];
+    if (!el) return;
+    const fly = makeFieldCard(card);
+    fly.classList.remove('rested');
+    fly.style.cssText = 'position:absolute;pointer-events:none;z-index:1;margin:0;left:' + el.offsetLeft + 'px;top:' + el.offsetTop + 'px;width:' + el.offsetWidth + 'px;height:' + el.offsetHeight + 'px;';
+    const prevZ = el.style.zIndex;
+    el.classList.add('wp-hold');   // 滑り込みが終わるまで、影の表示は隠す
+    el.style.zIndex = 2;
+    box.appendChild(fly);
+    const dx = 0.55 * n + 'cqw', dy = 0.75 * n + 'cqw';
+    fly.animate([
+      { transform: 'translate(-112%, ' + dy + ')', opacity: 1 },
+      { transform: 'translate(-112%, ' + dy + ')', opacity: 1, offset: 0.2 },
+      { transform: 'translate(' + dx + ', ' + dy + ')', opacity: 1 }
+    ], { duration: 650, easing: 'ease-in-out', fill: 'forwards' }).finished.catch(() => null).then(() => {
+      fly.remove();
+      el.classList.remove('wp-hold');
+      el.style.zIndex = prevZ;
+    });
   }
   function summon(zone, index) {
     const card = handCards.includes(draggedFrom.card) ? draggedFrom.card : null;
