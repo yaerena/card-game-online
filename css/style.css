@@ -1156,10 +1156,10 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-flip-face.back span { font-size: 0.75cqw; letter-spacing: 0.15cqw; color: #ffd36b; font-weight: 900; }
 
 /* HP表示、召喚酔い、ダメージの数字 */
-.bf-hp { position: absolute; right: 0.25cqw; top: 0.25cqw; width: 3.4cqw; height: 0.9cqw; background: rgba(0, 0, 0, 0.55); border: 0.08cqw solid rgba(255, 255, 255, 0.5); border-radius: 0.3cqw; overflow: hidden; z-index: 2; }
+.bf-hp { position: absolute; right: -0.8cqw; top: -1.3cqw; width: 4cqw; height: 1cqw; box-shadow: 0 0.15cqw 0.5cqw rgba(0, 0, 0, 0.6); background: rgba(0, 0, 0, 0.55); border: 0.08cqw solid rgba(255, 255, 255, 0.5); border-radius: 0.3cqw; overflow: hidden; z-index: 2; }
 .bf-hp-fill { position: absolute; left: 0; top: 0; bottom: 0; transition: width 0.3s; }
-.bf-hp b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 0.62cqw; font-weight: 900; color: #fff; text-shadow: 0 0 0.25cqw #000, 0 0 0.25cqw #000; }
-.bf-hand-card .bf-hp { right: 0.4cqw; top: 0.4cqw; width: 4cqw; height: 1.05cqw; }
+.bf-hp b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 0.7cqw; font-weight: 900; color: #fff; text-shadow: 0 0 0.25cqw #000, 0 0 0.25cqw #000; }
+.bf-hand-card .bf-hp { right: -0.6cqw; top: -1.4cqw; width: 4.4cqw; height: 1.15cqw; }
 .bf-hand-card .bf-hp b { font-size: 0.75cqw; }
 .bf-slot.filled.sick { filter: saturate(0.6) brightness(0.88); }
 .bf-sick { position: absolute; left: 50%; top: 8%; transform: translateX(-50%); font-size: 0.8cqw; font-weight: 900; color: #cfe3ff; text-shadow: 0 0 0.4cqw #000; letter-spacing: 0.1cqw; pointer-events: none; }
@@ -1167,4 +1167,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 
 .bf-dmg.heal { color: #7dffa0; text-shadow: 0 0 0.6cqw #000, 0 0 1cqw rgba(60, 255, 120, 0.8); }
 
-.bf-kw { position: absolute; right: 0.25cqw; top: 1.3cqw; font-size: 0.55cqw; font-weight: 900; color: #ffe08a; background: rgba(60, 30, 0, 0.7); padding: 0 0.3cqw; border-radius: 0.2cqw; white-space: nowrap; pointer-events: none; z-index: 2; }
+.bf-kw { position: absolute; right: 0.25cqw; top: 0.3cqw; font-size: 0.55cqw; font-weight: 900; color: #ffe08a; background: rgba(60, 30, 0, 0.7); padding: 0 0.3cqw; border-radius: 0.2cqw; white-space: nowrap; pointer-events: none; z-index: 2; }
+
+/* レスト(横向き)のカードでも、HPバーは横向きにならないよう、元に戻す */
+.bf-slot.filled.rested .bf-hp { transform: rotate(-90deg); transform-origin: right bottom; }
