@@ -28,6 +28,7 @@ const TAG_GROUPS = [
 //   evolveFrom : エーススペックだけが持つ。進化前ユニットのカードid。デッキに最低1枚そのカードが必要
 //   back   : アニマだけが持つ。裏(オリジン)の面の情報(name、weaponType、atkBonus、hitBonus、text)
 //   enter  : 登場時の効果(戦闘で動く)。いまは { draw: 枚数 } だけ。自分も相手も、場に出たときに発動する
+//   onDestroy : 破壊されたときの効果(戦闘で動く)。いまは { toMana: true }(墓地へ行かず、レスト状態でマナゾーンに置かれる)だけ
 //   weaponType : エーススペックが装備できるオリジンの武器種(例: '剣')。アニマの back.weaponType と同じときだけ装備できる(どちらかが未設定なら制限なし)
 // カードの一覧。新しいカードは、この配列の最後に { ... }, を足していきます。
 //   id は一度付けたら変えないこと。カードを足すときは、まだ使っていない次の番号にします。
@@ -49,6 +50,7 @@ const CARDS = [
   { id: 'card_005', number: 5, name: '水鏡の精霊術師',
     tags: ['type_unit', 'color_blue', 'race_human', 'cost_4'],
     cost: 4, atk: 1600, hp: 1700,
+    onDestroy: { toMana: true },
     text: '破壊されたとき、マナゾーンに置かれる。' },
   { id: 'card_006', number: 6, name: '未完の英雄アルス',
     tags: ['type_unit', 'color_none', 'race_human', 'race_knight', 'cost_5'],

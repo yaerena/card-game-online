@@ -1499,6 +1499,12 @@
     renderHand();
     if (freed) flashNote(freed.name + ' の封印が解けました');
   }
+  // 破壊されたカードを、墓地ではなくマナゾーンへ、レスト状態で置く。次のスタンドフェイズでスタンドに戻る
+  function sendToMana(side, card) {
+    if (side === 'own') { manaCards.push({ card, tapped: true, locked: false }); renderMana(); }
+    else { oppMana.push({ card, tapped: true, locked: false }); renderOppMana(); }
+    flashNote((side === 'own' ? '' : '相手の') + card.name + ' は、マナゾーンに置かれました');
+  }
   async function destroyUnit(side, entry) {
     const loc = locate(side, entry);
     if (!loc) return;
@@ -1513,6 +1519,7 @@
     if (side === 'opp' && animaHome && ether < ETHER_MAX) { ether++; renderEther(ether - 1); }   // 相手のユニットを破壊すると、エーテルが1つ溜まる
     if (side === 'own' && getCardType(entry.card) === 'anima') { animaHome = true; refreshOwnAnima(); }   // アニマは、破壊されるとアニマゾーンへ戻る
     else if (side === 'own' && getCardType(entry.card) === 'ace') sealAce(entry.card);                     // エーススペックは、封印されて手札へ戻る
+    else if (entry.card.onDestroy && entry.card.onDestroy.toMana) sendToMana(side, entry.card);   // 破壊されたとき、マナゾーンに置かれるカード
     else cardToGrave(side, entry.card);
     (entry.weapons || []).concat(entry.under || []).forEach(w => {   // 下に入っていたウェポン・進化前ユニットは墓地へ(オリジンになっていたアニマは、アニマゾーンへ)
       if (side === 'own' && w.isOrigin) { animaHome = true; refreshOwnAnima(); } else cardToGrave(side, w);
