@@ -67,7 +67,15 @@
   const entryAtk = (entry) => cardAtk(entry.card) + (entry.weapons || []).reduce((n, w) => n + weaponAtk(w), 0);
   const entryHit = (entry) => cardHit(entry.card) + (entry.weapons || []).reduce((n, w) => n + weaponHit(w), 0);
   // カードの絵・能力の文字: 絵(card.image)があれば絵を、なければ名前とコストを表示し、名前の下に能力(card.text)を文字で書く
+  // 効果: 速効(召喚酔いを受けない) / 守護(アタックラインにいる間、相手はライフにアタックできない) / 挑発(アタックラインにいる間、相手はこのカード以外を攻撃対象にできない)
+  const KEYWORDS = [['effect_haste', '速効'], ['effect_guard', '守護'], ['effect_taunt', '挑発']];
+  const hasKw = (card, id) => (card.tags || []).includes(id);
+  const newSick = (card) => gameActive && !hasKw(card, 'effect_haste');
+  const lineHas = (side, id) => fieldOf(side).attack.some(e => e && hasKw(e.card, id));
+  const tauntsOf = (side) => fieldOf(side).attack.filter(e => e && hasKw(e.card, 'effect_taunt'));
   function decorateCard(el, card) {
+    const kws = KEYWORDS.filter(([id]) => hasKw(card, id)).map(([, label]) => label);
+    if (kws.length) { const k = document.createElement('span'); k.className = 'bf-kw'; k.textContent = kws.join(' '); el.appendChild(k); }
     if (card.image) { el.style.backgroundImage = 'url("' + card.image + '")'; el.style.backgroundSize = 'cover'; el.classList.add('has-image'); }
     if (card.text) { const t = document.createElement('span'); t.className = 'bf-card-text'; t.textContent = card.text; el.appendChild(t); }
   }
@@ -225,7 +233,7 @@
     renderHand();
     busy = true; updateDevButtons();
     await aceCutin(card);   // 画面いっぱいに、固有演出つきで登場
-    field[zone][index] = { card, rested: old.rested, sick: gameActive, damage: 0, weapons: old.weapons || [], under: [old.card].concat(old.under || []) };
+    field[zone][index] = { card, rested: old.rested, sick: newSick(card), damage: 0, weapons: old.weapons || [], under: [old.card].concat(old.under || []) };
     renderField({ zone, index, ace: true });
     busy = false; updateDevButtons();
     flashNote(old.card.name + ' が ' + card.name + ' に進化しました');
@@ -286,7 +294,7 @@
     if (!card || field[zone][index] || !canSummon() || isCastCard(card) || isWeapon(card) || isAce(card)) return;
     if (!payCost(card)) return;
     handCards = handCards.filter(c => c !== card);
-    field[zone][index] = { card, rested: false, sick: gameActive };   // 場のカードは、レスト/スタンドの状態を持つ。出たターンは召喚酔い(sick)
+    field[zone][index] = { card, rested: false, sick: newSick(card) };   // 場のカードは、レスト/スタンドの状態を持つ。出たターンは召喚酔い(sick)
     draggedFrom.cardId = null; draggedFrom.card = null;
     screen.classList.remove('bf-dropping');
     renderHand();
@@ -1059,7 +1067,7 @@
       return;
     }
     await aceCutin(anima, 'ANIMA');
-    field[zone][index] = { card: anima, rested: false, sick: gameActive };
+    field[zone][index] = { card: anima, rested: false, sick: newSick(anima) };
     animaHome = false; resetEther(); refreshOwnAnima();
     renderField({ zone, index, ace: true });
     busy = false; updateDevButtons();
@@ -1172,13 +1180,14 @@
     setupPointerDrag(el, {
       noGhost: true,
       targetAt: (under) => {
-        if (canAttack(entry)) return under.closest('#oppLifePanel') || under.closest('.battle-opp .bf-slot.filled');
+        if (canAttack(entry)) { const t = under.closest('#oppLifePanel') || under.closest('.battle-opp .bf-slot.filled'); return t && attackAllowed(t) ? t : null; }
         if (canMove()) { const slot = under.closest('#bfAttack .bf-slot, #bfStandby .bf-slot'); return slot && slot.dataset.zone !== zoneOf(entry) ? slot : null; }
         if (canOrigin(entry)) return aceSlotAt(under);
         return null;
       },
       onStart: () => {
         if (!canAttack(entry) && !canMove() && !canOrigin(entry)) return;
+        if (canAttack(entry) && (tauntsOf('opp').length || lineHas('opp', 'effect_guard'))) flashNote(tauntsOf('opp').length ? '相手の挑発のため、挑発のユニットしか攻撃できません' : '相手の守護のため、ライフにアタックできません');
         aiming = true;
         aim.classList.remove('hidden');
         aim.classList.remove('on-target');
@@ -1202,6 +1211,15 @@
         else if (canOrigin(entry)) originize(entry, target);
       }
     });
+  }
+  // 相手の挑発・守護による制限: 挑発がいれば、挑発のユニット以外は攻撃対象にできない。守護がいれば、ライフにアタックできない
+  function attackAllowed(targetEl) {
+    const taunts = tauntsOf('opp');
+    if (targetEl.id === 'oppLifePanel') return !taunts.length && !lineHas('opp', 'effect_guard');
+    if (!taunts.length) return true;
+    const box = targetEl.parentElement;
+    const e = oppField[box.id === 'oppAttack' ? 'attack' : 'standby'][Array.from(box.children).indexOf(targetEl)];
+    return !!e && taunts.includes(e);
   }
   const zoneOf = (entry) => field.attack.includes(entry) ? 'attack' : 'standby';
   // スタンドフェイズに、場のカード1枚だけ、アタックライン⇔スタンバイラインを移動できる。移動先にカードがあれば入れ替える。
@@ -1805,7 +1823,7 @@
       oppHandCards.splice(oppHandCards.indexOf(card), 1);
       oppHandN = oppHandCards.length;
       renderOppHand(oppHandN);
-      oppField[slot.zone][slot.index] = { card, rested: false, sick: true };
+      oppField[slot.zone][slot.index] = { card, rested: false, sick: !hasKw(card, 'effect_haste') };
       renderOppField({ zone: slot.zone, index: slot.index });
       await pause(1000);
     }
@@ -1820,10 +1838,18 @@
       if (!entry || entry.rested || entry.sick) continue;
       const box = document.getElementById('oppAttack');
       const el = box.children[i];
-      await S(lunge(el, lifePanel));
+      // こちらの挑発・守護: 挑発がいればそのユニットだけ、守護がいればライフ以外(ユニット)を攻撃する
+      const taunts = tauntsOf('own');
+      const guarded = lineHas('own', 'effect_guard');
+      const units = ['attack', 'standby'].flatMap(z => field[z]).filter(Boolean);
+      const unitTarget = taunts.length ? taunts[Math.floor(Math.random() * taunts.length)] : guarded && units.length ? units[Math.floor(Math.random() * units.length)] : null;
+      if (!unitTarget && (taunts.length || guarded)) continue;
+      const targetEl = unitTarget ? fieldEl('own', unitTarget) : lifePanel;
+      await S(lunge(el, targetEl));
       entry.rested = true;
       el.classList.add('rested');
-      await S(resolveAttackOnOwn(entry, run));
+      if (unitTarget) await S(resolveCombat({ side: 'opp', entry }, { side: 'own', entry: unitTarget }));
+      else await S(resolveAttackOnOwn(entry, run));
       await pause(500);
     }
 

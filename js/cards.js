@@ -8,7 +8,7 @@ const TAG_GROUPS = [
   { id: 'color',  label: '色',     tags: [{ id: 'color_none', label: '無色' }, { id: 'color_white', label: '白' }, { id: 'color_black', label: '黒' }, { id: 'color_red', label: '赤' }, { id: 'color_blue', label: '青' }, { id: 'color_yellow', label: '黄' }, { id: 'color_green', label: '緑' }] },
   { id: 'race',   label: '種族',   tags: [{ id: 'race_1',   label: '種族1' },   { id: 'race_2',   label: '種族2' },   { id: 'race_3',   label: '種族3' }] },
   { id: 'cost',   label: 'コスト', tags: [{ id: 'cost_1', label: '1' }, { id: 'cost_2', label: '2' }, { id: 'cost_3', label: '3' }, { id: 'cost_4', label: '4' }, { id: 'cost_5', label: '5' }, { id: 'cost_6plus', label: '6以上' }] },
-  { id: 'effect', label: '効果',   tags: [{ id: 'effect_1', label: '効果1' },   { id: 'effect_2', label: '効果2' },   { id: 'effect_3', label: '効果3' }] }
+  { id: 'effect', label: '効果',   tags: [{ id: 'effect_haste', label: '速効' }, { id: 'effect_guard', label: '守護' }, { id: 'effect_taunt', label: '挑発' }] }
 ];
 
 // カードのデータ
@@ -20,6 +20,8 @@ const TAG_GROUPS = [
 //   cost   : コスト(数字)。戦闘で使う。なければ仮のランダム値
 //   atk    : ATK(数字)。戦闘で使う。なければ仮のランダム値
 //   hit    : ヒット(数字)。なければ1
+//   効果   : tags に effect_haste(速効: 召喚酔いを受けない) / effect_guard(守護: アタックラインにいる間、相手はライフにアタックできない) /
+//            effect_taunt(挑発: アタックラインにいる間、相手はこのカード以外を攻撃対象にできない) を付ける
 //   text   : 能力の文章。絵がないときは、名前の下に文字で表示する
 //   image  : 絵のファイル(例: 'images/cards/card_001.png')。できたらここに入れるだけで表示される
 //   evolveFrom : エーススペックだけが持つ。進化前ユニットのカードid。デッキに最低1枚そのカードが必要
@@ -39,7 +41,7 @@ for (let n = 1; n <= 10; n++) {
       COLOR_IDS[n % COLOR_IDS.length],
       'race_' + (((n + 2) % 3) + 1),
       COST_IDS[n % COST_IDS.length],
-      'effect_' + (((n * 2) % 3) + 1)
+      ['effect_haste', 'effect_guard', 'effect_taunt'][(n * 2) % 3]
     ]
   });
 }

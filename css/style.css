@@ -1166,3 +1166,5 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-dmg { position: absolute; z-index: 75; font-size: 2.2cqw; font-weight: 900; color: #ff7a7a; text-shadow: 0 0 0.6cqw #000, 0 0 1cqw rgba(255, 60, 60, 0.8); pointer-events: none; }
 
 .bf-dmg.heal { color: #7dffa0; text-shadow: 0 0 0.6cqw #000, 0 0 1cqw rgba(60, 255, 120, 0.8); }
+
+.bf-kw { position: absolute; right: 0.25cqw; top: 1.3cqw; font-size: 0.55cqw; font-weight: 900; color: #ffe08a; background: rgba(60, 30, 0, 0.7); padding: 0 0.3cqw; border-radius: 0.2cqw; white-space: nowrap; pointer-events: none; z-index: 2; }
