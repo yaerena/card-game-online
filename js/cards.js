@@ -27,6 +27,7 @@ const TAG_GROUPS = [
 //   image  : 絵のファイル(例: 'images/cards/card_001.png')。できたらここに入れるだけで表示される
 //   evolveFrom : エーススペックだけが持つ。進化前ユニットのカードid。デッキに最低1枚そのカードが必要
 //   back   : アニマだけが持つ。裏(オリジン)の面の情報(name、weaponType、atkBonus、hitBonus、text)
+//   enter  : 登場時の効果(戦闘で動く)。いまは { draw: 枚数 } だけ。自分も相手も、場に出たときに発動する
 //   weaponType : エーススペックが装備できるオリジンの武器種(例: '剣')。アニマの back.weaponType と同じときだけ装備できる(どちらかが未設定なら制限なし)
 // カードの一覧。新しいカードは、この配列の最後に { ... }, を足していきます。
 //   id は一度付けたら変えないこと。カードを足すときは、まだ使っていない次の番号にします。
@@ -37,6 +38,7 @@ const CARDS = [
   { id: 'card_002', number: 2, name: '書架を駆ける少女',
     tags: ['type_unit', 'color_blue', 'race_human', 'cost_2'],
     cost: 2, atk: 500, hp: 800,
+    enter: { draw: 1 },
     text: '登場時、1枚ドローする。' },
   { id: 'card_003', number: 3, name: '王国の守護剣士',
     tags: ['type_unit', 'color_none', 'race_human', 'race_knight', 'cost_2'],

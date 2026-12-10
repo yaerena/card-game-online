@@ -300,6 +300,38 @@
     renderHand();
     updateDevButtons();
     renderField({ zone, index });
+    if (card.enter) {                       // 登場時の効果が終わるまで、ほかの操作を止める
+      const run = runId;
+      busy = true; updateDevButtons();
+      onEnter('own', card, sleep).catch(() => null).then(() => { if (run === runId) { busy = false; updateDevButtons(); } });
+    }
+  }
+  // ===== 登場時の効果 =====
+  // card.enter に書かれた効果を、ユニットが場に出たときに発動する。side は 'own'(自分) か 'opp'(相手)。wait は演出の待ち時間。
+  //   draw: 枚数 → 山札から引く。山札が空か、手札が上限のときは引けない
+  async function onEnter(side, card, wait) {
+    const e = card.enter;
+    if (!e) return;
+    const run = runId;
+    if (e.draw) {
+      flashNote((side === 'own' ? '' : '相手の') + card.name + ' の効果: ' + e.draw + '枚ドロー');
+      for (let i = 0; i < e.draw; i++) {
+        if (run !== runId) return;
+        if (side === 'own') {
+          if (deckCount < 1 || handCards.length >= MAX_HAND) break;
+          const pool = CARDS.filter(c => getCardType(c) === 'normal');
+          const drawn = gameActive ? ownDeck.shift() : Object.assign({}, pool[Math.floor(Math.random() * pool.length)]);
+          if (!drawn) break;
+          await drawCardAnim(drawn, 520);
+        } else {
+          if (!oppDeck.length || oppHandCards.length >= MAX_HAND) break;
+          oppHandCards.push(oppDeck.shift());
+          oppHandN = oppHandCards.length;
+          renderOppHand(oppHandN);
+          await wait(600);
+        }
+      }
+    }
   }
 
   function renderField(justSummoned) {
@@ -1828,6 +1860,7 @@
       renderOppHand(oppHandN);
       oppField[slot.zone][slot.index] = { card, rested: false, sick: !hasKw(card, 'effect_haste') };
       renderOppField({ zone: slot.zone, index: slot.index });
+      await S(onEnter('opp', card, pause));
       await pause(1000);
     }
 
