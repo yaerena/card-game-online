@@ -604,7 +604,18 @@
     el.querySelector('.bf-anima-number').textContent = card.number;
     el.querySelector('.bf-anima-name').textContent = card.name;
     decorateCard(el, card);
-    el.addEventListener('click', () => openCardZoom(card, { reveal: true, noFlip: true }));
+    // 装備しているカード(ウェポン・オリジン)を、すごく小さいカードにして、右端に縦に並べて表示する
+    const equips = entry ? weapons.concat(originsOf(entry)) : [];
+    equips.forEach((w, i) => {
+      const mini = document.createElement('span');
+      mini.className = 'bf-eq' + (w.isOrigin ? ' origin' : '');
+      mini.style.top = (0.4 + i * 1.55) + 'cqw';
+      mini.title = w.name;
+      el.appendChild(mini);
+    });
+    // クリックで拡大表示。装備しているカードがあれば、「本体」と装備カードを切り替えて、それぞれの詳細も見られる
+    const tabs = equips.length ? [{ label: '本体', card }].concat(equips.map(w => ({ label: w.isOrigin ? 'オリジン: ' + w.name : w.name, card: w }))) : null;
+    el.addEventListener('click', () => openCardZoom(card, { reveal: true, noFlip: true, tabs, active: 0 }));
     return el;
   }
 
@@ -1112,7 +1123,7 @@
   // 場のアニマは、エーススペックが場にいるとき、メインフェイズにクリックしてオリジン化し、エースの下に装備させられる。
   const canSummonAnima = () => !busy && animaHome && ether >= ETHER_MAX && (!gameActive || (turn.my && turn.phase === 'main'));
   const aceOnField = () => ['attack', 'standby'].map(z => field[z].find(e => e && getCardType(e.card) === 'ace')).find(Boolean) || null;
-  const originOf = (anima) => Object.assign({}, anima, { atkBonus: (anima.back && anima.back.atkBonus) || 0, hitBonus: (anima.back && anima.back.hitBonus) || 0, name: (anima.back && anima.back.name) || anima.name + '(オリジン)', isOrigin: true, baseAnima: anima });
+  const originOf = (anima) => Object.assign({}, anima, { atkBonus: (anima.back && anima.back.atkBonus) || 0, hitBonus: (anima.back && anima.back.hitBonus) || 0, text: (anima.back && anima.back.text) || '', name: (anima.back && anima.back.name) || anima.name + '(オリジン)', isOrigin: true, baseAnima: anima });
   // オリジンの武器種が、エーススペックの装備できる武器種と合うか(どちらかが未設定なら制限なし)
   const originFits = (aceCard, anima) => { const need = anima.back && anima.back.weaponType, have = aceCard.weaponType; return !need || !have || need === have; };
   let animaDragReady = false;

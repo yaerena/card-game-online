@@ -419,6 +419,10 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .zoom-card.owned .zoom-front { background: linear-gradient(160deg, #2a4d8f, #0f1f45); color: #f4d99a; }
 .zoom-card.owned .zoom-back { background: linear-gradient(160deg, #7a2f2f, #2a0f1a); color: #f4d99a; }
 .zoom-hint { min-height: 1.2em; color: #a9c1e1; font-size: 0.9rem; cursor: default; }
+.zoom-text { max-width: 28rem; min-height: 1.2em; color: #dfe9fb; font-size: 0.95rem; text-align: center; line-height: 1.5; cursor: default; }
+.zoom-equips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; cursor: default; }
+.zoom-tab { padding: 6px 14px; border-radius: 8px; border: 1px solid #c9b27a; background: rgba(15, 31, 69, 0.9); color: #f4d99a; font-weight: 700; cursor: pointer; }
+.zoom-tab.active { background: #f4d99a; color: #3b2a00; }
 .zoom-name { color: #fff; font-size: 1.4rem; font-weight: 850; cursor: default; }
 
 /* ===== ショップ画面 ===== */
@@ -1172,3 +1176,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 
 /* レスト(横向き)のカードでも、HPバーは横向きにならないよう、元に戻す */
 .bf-slot.filled.rested .bf-hp { transform: rotate(-90deg); transform-origin: right bottom; }
+
+/* 装備しているカード(ウェポン・オリジン)を、すごく小さくしてカードの右端に表示 */
+.bf-slot.filled .bf-eq { position: absolute; left: 100%; margin-left: -0.35cqw; width: 0.95cqw; height: 1.33cqw; border-radius: 0.12cqw; border: 0.1cqw solid #f4d99a; background: linear-gradient(160deg, #2a4d8f, #0f1f45); box-shadow: 0 0.1cqw 0.25cqw rgba(0, 0, 0, 0.6); pointer-events: none; z-index: 3; }
+.bf-slot.filled .bf-eq.origin { background: linear-gradient(160deg, #7a2f2f, #2a0f1a); }

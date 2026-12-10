@@ -545,14 +545,28 @@ function updateCardZoomView(flipped) {
   const zoomCard = $('zoomCard');
   zoomCard.classList.toggle('flipped', flipped);
   const face = flipped ? zoomedCard.back : zoomedCard;
-  $('zoomName').textContent = isCardOwned(zoomedCard) ? face.name : UNKNOWN_NAME;
+  $('zoomName').textContent = (zoomReveal || isCardOwned(zoomedCard)) ? face.name : UNKNOWN_NAME;
+  $('zoomText').textContent = (zoomReveal || isCardOwned(zoomedCard)) ? (face.text || '') : '';
   if (zoomCard.classList.contains('flippable')) {
     $('zoomHint').textContent = (flipped ? '裏(オリジン)' : '表(ユニット)') + '　押すと裏返ります';
   }
 }
 
 // opts.reveal: 持っていなくても表を見せる(バトル用) / opts.noFlip: 押しても裏返さない(アニマは解放まで裏を見せない)
+let zoomReveal = false;
+// opts.tabs: [{ label, card }] を渡すと、拡大表示の下に切り替えボタンが並ぶ(バトルで、装備しているカードの詳細を見る用)。opts.active: いま選んでいる番号
 function openCardZoom(card, opts = {}) {
+  zoomReveal = !!opts.reveal;
+  const tabsBox = $('zoomEquips');
+  tabsBox.textContent = '';
+  (opts.tabs || []).forEach((tab, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'zoom-tab' + (i === opts.active ? ' active' : '');
+    b.textContent = tab.label;
+    b.addEventListener('click', (event) => { event.stopPropagation(); openCardZoom(tab.card, Object.assign({}, opts, { active: i })); });
+    tabsBox.appendChild(b);
+  });
   const owned = opts.reveal || isCardOwned(card);
   const flippable = owned && !!card.back && !opts.noFlip;
   const zoomCard = $('zoomCard');
@@ -591,7 +605,7 @@ $('closeZukan').addEventListener('click', () => {
 });
 // 拡大されたカード以外の場所を押すと図鑑に戻る
 $('cardZoom').addEventListener('click', (event) => {
-  if (!event.target.closest('.zoom-card')) closeCardZoom();
+  if (!event.target.closest('.zoom-card, .zoom-equips')) closeCardZoom();
 });
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !$('cardZoom').classList.contains('hidden')) closeCardZoom();
