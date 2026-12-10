@@ -1269,6 +1269,7 @@
     setupPointerDrag(el, {
       noGhost: true,
       targetAt: (under) => {
+        if (canOrigin(entry)) { const a = aceSlotAt(under, entry.card); if (a) return a; }   // エーススペックの上なら、アタックより先に「オリジン化」を優先(テストプレイでは、アタックラインのアニマもアタックできるため)
         if (canAttack(entry)) { const t = under.closest('#oppLifePanel') || under.closest('.battle-opp .bf-slot.filled'); return t && attackAllowed(t) ? t : null; }
         if (canMove()) { const slot = under.closest('#bfAttack .bf-slot, #bfStandby .bf-slot'); return slot && slot.dataset.zone !== zoneOf(entry) ? slot : null; }
         if (canOrigin(entry)) return aceSlotAt(under, entry.card);
@@ -1295,7 +1296,8 @@
       },
       onDrop: (target) => {
         target.classList.remove('drop-target');
-        if (canAttack(entry)) doAttack(el, entry, target);
+        if (canOrigin(entry) && aceSlotAt(target, entry.card) === target) originize(entry, target);
+        else if (canAttack(entry)) doAttack(el, entry, target);
         else if (canMove()) moveField(zoneOf(entry), field[zoneOf(entry)].indexOf(entry), target.dataset.zone, Number(target.dataset.index));
         else if (canOrigin(entry)) originize(entry, target);
       }
@@ -1510,7 +1512,7 @@
   document.getElementById('battleStage').addEventListener('pointerdown', (event) => {
     if (!event.isTrusted) return;
     const hit = document.elementFromPoint(event.clientX, event.clientY);
-    const card = hit && hit.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled');
+    const card = hit && hit.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled, #bfHand .bf-hand-card');   // 手札も、浮き上がる動きのせいで同じことが起こる
     if (card && !card.contains(event.target)) card.dispatchEvent(new PointerEvent('pointerdown', event));
   }, true);
   window.battleDev = { damageLife: (side, hit) => damageLife(side, hit) };   // (テスト用。あとで消す)

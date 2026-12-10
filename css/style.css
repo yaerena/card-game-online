@@ -1180,3 +1180,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 /* 装備しているカード(ウェポン・オリジン)を、すごく小さくしてカードの右端に表示 */
 .bf-slot.filled .bf-eq { position: absolute; left: 100%; margin-left: -0.35cqw; width: 0.95cqw; height: 1.33cqw; border-radius: 0.12cqw; border: 0.1cqw solid #f4d99a; background: linear-gradient(160deg, #2a4d8f, #0f1f45); box-shadow: 0 0.1cqw 0.25cqw rgba(0, 0, 0, 0.6); pointer-events: none; z-index: 3; }
 .bf-slot.filled .bf-eq.origin { background: linear-gradient(160deg, #7a2f2f, #2a0f1a); }
+
+/* HPバーなどの飾りが、ドラッグの落とし先(後ろの枠)を隠さないようにする */
+.bf-hp, .bf-kw, .bf-sick { pointer-events: none; }
+.battle-stage { -webkit-user-select: none; user-select: none; }

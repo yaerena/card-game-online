@@ -170,6 +170,9 @@ $('backToLobby').addEventListener('click', () => {
 //   opts.onHover(場所, 前の場所) : 落とせる場所の上に来た・離れたとき
 //   opts.ghostParent : 動くカードの見た目を入れる親(省略時は body)
 //   opts.horizontalOnTouch : タッチでは、横方向に動かしたときだけドラッグにする(縦は一覧のスクロール)
+// ブラウザ標準のドラッグ(選択した文字や画像のドラッグ)が始まると、ポインターの動きが打ち切られて(pointercancel)、
+// カードのドラッグが急に効かなくなる。このゲームは標準のドラッグを使わないので、ぜんぶ止めておく
+document.addEventListener('dragstart', (event) => event.preventDefault(), true);
 function setupPointerDrag(el, opts) {
   const THRESHOLD = 8;
   let start = null;
