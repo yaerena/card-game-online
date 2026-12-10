@@ -283,11 +283,12 @@
   function weaponTarget(under) {
     const slot = under.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled');
     const entry = slot && field[slot.dataset.zone][Number(slot.dataset.index)];
-    return entry && getCardType(entry.card) !== 'ace' ? slot : null;
+    return entry && getCardType(entry.card) !== 'ace' && !(entry.weapons || []).length ? slot : null;   // ウェポンは、ユニット1体につき1枚まで
   }
   function equipWeapon(card, zone, index) {
     const entry = field[zone][index];
     if (!entry || getCardType(entry.card) === 'ace' || !canSummon() || !handCards.includes(card)) return;
+    if ((entry.weapons || []).length) { flashNote(entry.card.name + ' には、すでにウェポンが装備されています(1体につき1枚まで)'); return; }
     if (!payCost(card)) return;
     handCards = handCards.filter(c => c !== card);
     (entry.weapons = entry.weapons || []).push(card);
