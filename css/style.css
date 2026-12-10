@@ -1154,3 +1154,10 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-flip-face.front span { font-size: 0.7cqw; }
 .bf-flip-face.back { transform: rotateY(180deg); background: linear-gradient(160deg, #5a2a6e, #1c1033); }
 .bf-flip-face.back span { font-size: 0.75cqw; letter-spacing: 0.15cqw; color: #ffd36b; font-weight: 900; }
+
+/* HP表示、召喚酔い、ダメージの数字 */
+.bf-hp { position: absolute; right: 0.2cqw; bottom: 0.95cqw; font-size: 0.7cqw; font-weight: 900; color: #b8ffc4; text-shadow: 0 0 0.3cqw #000; }
+.bf-hand-card .bf-hp { bottom: 1.4cqw; right: 0.5cqw; }
+.bf-slot.filled.sick { filter: saturate(0.6) brightness(0.88); }
+.bf-sick { position: absolute; left: 50%; top: 8%; transform: translateX(-50%); font-size: 0.8cqw; font-weight: 900; color: #cfe3ff; text-shadow: 0 0 0.4cqw #000; letter-spacing: 0.1cqw; pointer-events: none; }
+.bf-dmg { position: absolute; z-index: 75; font-size: 2.2cqw; font-weight: 900; color: #ff7a7a; text-shadow: 0 0 0.6cqw #000, 0 0 1cqw rgba(255, 60, 60, 0.8); pointer-events: none; }

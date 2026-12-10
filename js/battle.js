@@ -43,6 +43,15 @@
   const isWeapon = (card) => (card.tags || []).includes('type_weapon');
   const weaponAtk = (card) => (card.atkBonus != null ? card.atkBonus : 1000);
   const weaponHit = (card) => (card.hitBonus != null ? card.hitBonus : 0);
+  // HP: カードごとの体力。いまのカードにはまだ値がないので、ためしに1000〜5000をランダムに振る。受けたダメージは entry.damage にためる
+  const hpTable = new Map();
+  function cardHp(card) {
+    if (card.hp != null) return card.hp;
+    if (!hpTable.has(card.id)) hpTable.set(card.id, (1 + Math.floor(Math.random() * 5)) * 1000);
+    return hpTable.get(card.id);
+  }
+  const entryMaxHp = (entry) => cardHp(entry.card) + (entry.weapons || []).reduce((n, w) => n + (w.hpBonus || 0), 0);
+  const entryHp = (entry) => Math.max(0, entryMaxHp(entry) - (entry.damage || 0));
   const entryAtk = (entry) => cardAtk(entry.card) + (entry.weapons || []).reduce((n, w) => n + weaponAtk(w), 0);
   const entryHit = (entry) => cardHit(entry.card) + (entry.weapons || []).reduce((n, w) => n + weaponHit(w), 0);
   // カードの絵・能力の文字: 絵(card.image)があれば絵を、なければ名前とコストを表示し、名前の下に能力(card.text)を文字で書く
@@ -85,9 +94,10 @@
       el.setAttribute('role', 'button');
       el.tabIndex = 0;
       el.style.setProperty('--offset', i - mid);
-      el.innerHTML = '<span class="bf-cost"></span><span class="bf-hand-number"></span><span class="bf-hand-name"></span><span class="bf-atk"></span>';
+      el.innerHTML = '<span class="bf-cost"></span><span class="bf-hand-number"></span><span class="bf-hand-name"></span><span class="bf-hp"></span><span class="bf-atk"></span>';
       el.querySelector('.bf-cost').textContent = cardCost(card);
       el.querySelector('.bf-atk').textContent = 'ATK ' + cardAtk(card);
+      el.querySelector('.bf-hp').textContent = 'HP ' + cardHp(card);
       el.querySelector('.bf-hand-number').textContent = card.number;
       el.querySelector('.bf-hand-name').textContent = card.name;
       decorateCard(el, card);
@@ -174,7 +184,7 @@
     renderHand();
     busy = true; updateDevButtons();
     await aceCutin(card);   // 画面いっぱいに、固有演出つきで登場
-    field[zone][index] = { card, rested: old.rested, weapons: old.weapons || [], under: [old.card].concat(old.under || []) };
+    field[zone][index] = { card, rested: old.rested, sick: gameActive, damage: 0, weapons: old.weapons || [], under: [old.card].concat(old.under || []) };
     renderField({ zone, index, ace: true });
     busy = false; updateDevButtons();
     flashNote(old.card.name + ' が ' + card.name + ' に進化しました');
@@ -235,7 +245,7 @@
     if (!card || field[zone][index] || !canSummon() || isCastCard(card) || isWeapon(card) || isAce(card)) return;
     if (!payCost(card)) return;
     handCards = handCards.filter(c => c !== card);
-    field[zone][index] = { card, rested: false };   // 場のカードは、レスト/スタンドの状態を持つ
+    field[zone][index] = { card, rested: false, sick: gameActive };   // 場のカードは、レスト/スタンドの状態を持つ。出たターンは召喚酔い(sick)
     draggedFrom.cardId = null; draggedFrom.card = null;
     screen.classList.remove('bf-dropping');
     renderHand();
@@ -439,10 +449,12 @@
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'bf-slot filled';
-    el.innerHTML = '<span class="bf-cost"></span><span class="bf-hit"></span><span class="bf-atk"></span><span class="bf-anima-number"></span><span class="bf-anima-name"></span>';
+    el.innerHTML = '<span class="bf-cost"></span><span class="bf-hit"></span><span class="bf-hp"></span><span class="bf-atk"></span><span class="bf-anima-number"></span><span class="bf-anima-name"></span>';
     el.querySelector('.bf-cost').textContent = cardCost(card);
     const atkNow = entry ? entryAtk(entry) : cardAtk(card), hitNow = entry ? entryHit(entry) : cardHit(card);
     el.querySelector('.bf-atk').textContent = 'ATK ' + atkNow;
+    el.querySelector('.bf-hp').textContent = 'HP ' + (entry ? entryHp(entry) : cardHp(card));
+    if (entry && entry.sick) { el.classList.add('sick'); const z = document.createElement('span'); z.className = 'bf-sick'; z.textContent = 'Zzz'; el.appendChild(z); }   // 召喚酔い
     el.querySelector('.bf-hit').textContent = '⚔' + hitNow;
     el.querySelector('.bf-hit').title = 'ヒット ' + hitNow;
     // ウェポンは、カードの下に入って、すこしずらして重なっているのがわかるようにする
@@ -531,7 +543,7 @@
   const canSummon = () => !gameActive || (turn.my && turn.phase === 'main');
   // ※ ゲーム開始の流れの外(テストプレイ)では、ターンの決まりなしに、好きなだけ操作できる
   const canTapMana = () => gameActive && turn.my && turn.phase === 'main';
-  const canAttack = (entry) => gameActive && turn.my && turn.phase === 'attack' && !entry.rested && !attacking && field.attack.includes(entry);
+  const canAttack = (entry) => gameActive && turn.my && turn.phase === 'attack' && !entry.rested && !entry.sick && !attacking && field.attack.includes(entry);
   const canMove = () => gameActive && turn.my && turn.phase === 'stand' && !turn.moved && !attacking && !moving;
   let moving = false;
   const canPlaceMana = () => handCards.length > 0 && (!gameActive || (turn.my && turn.phase === 'stand' && !turn.placed));
@@ -1006,7 +1018,7 @@
       return;
     }
     await aceCutin(anima, 'ANIMA');
-    field[zone][index] = { card: anima, rested: false };
+    field[zone][index] = { card: anima, rested: false, sick: gameActive };
     animaHome = false; resetEther(); refreshOwnAnima();
     renderField({ zone, index, ace: true });
     busy = false; updateDevButtons();
@@ -1414,20 +1426,37 @@
     if (side === 'own') renderField(); else renderOppField();
     updateDevButtons();
   }
-  // blocked=true: ライフへのアタックをブロックしたとき。ブロックなので、攻撃側は壊れない
-  //   (攻撃側のATKが、ブロックした側と同じかそれ以上ならブロックした側だけ破壊。低ければどちらも壊れない)
-  // blocked=false: ユニットへのアタック。攻撃側が高い→受けた側を破壊 / 同じ→どちらも / 低い→攻撃側を破壊
-  async function resolveCombat(atk, def, blocked) {
+  // ユニット同士の戦闘: 攻撃側が、攻撃先にATK分のダメージを与える。
+  //   受けた側のHPが0になれば破壊(反撃なし)。HPが残って破壊されなければ、受けた側が攻撃側へ、自分のATK分の反撃ダメージを与える
+  function floatDamage(side, entry, n) {
+    const el = fieldEl(side, entry);
+    if (!el) return;
+    const stage = document.getElementById('battleStage');
+    const sr = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
+    const t = document.createElement('div');
+    t.className = 'bf-dmg';
+    t.textContent = '-' + n;
+    t.style.left = (r.left + r.width / 2 - sr.left) + 'px';
+    t.style.top = (r.top + r.height / 3 - sr.top) + 'px';
+    stage.appendChild(t);
+    t.animate([{ transform: 'translate(-50%, 0) scale(0.6)', opacity: 0 }, { transform: 'translate(-50%, -1cqw) scale(1.2)', opacity: 1, offset: 0.25 }, { transform: 'translate(-50%, -3cqw) scale(1)', opacity: 0 }], { duration: 900 }).finished.catch(() => null).then(() => t.remove());
+    el.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(2.2) saturate(2)', offset: 0.2 }, { filter: 'brightness(1)' }], { duration: 400 });
+  }
+  // side のユニットに n ダメージ。HPが0になったら破壊して true を返す
+  async function dealDamage(side, entry, n) {
+    entry.damage = (entry.damage || 0) + n;
+    floatDamage(side, entry, n);
+    await sleep(550);
+    if (entryHp(entry) <= 0) { await destroyUnit(side, entry); return true; }
+    if (side === 'own') renderField(); else renderOppField();   // HPの表示を更新
+    return false;
+  }
+  async function resolveCombat(atk, def) {
     const a = entryAtk(atk.entry), d = entryAtk(def.entry);
-    if (blocked) {
-      if (a >= d) { await destroyUnit(def.side, def.entry); flashNote('ブロックしたユニットが破壊されました'); }
-      else flashNote('ブロックされました(どちらも破壊されません)');
-      return;
-    }
-    if (a > d) await destroyUnit(def.side, def.entry);
-    else if (a === d) { await destroyUnit(atk.side, atk.entry); await destroyUnit(def.side, def.entry); }
-    else await destroyUnit(atk.side, atk.entry);
-    flashNote(a > d ? '攻撃側の勝ち: 受けたユニットを破壊' : a === d ? '同じATK: どちらも破壊' : '攻撃側の負け: 攻撃したユニットが破壊');
+    if (await dealDamage(def.side, def.entry, a)) { flashNote('受けたユニットを破壊しました'); return; }
+    flashNote('耐えた! 反撃で ' + d + ' ダメージ');
+    await sleep(250);
+    if (await dealDamage(atk.side, atk.entry, d)) flashNote('反撃を受けて、攻撃したユニットが破壊されました');
   }
 
   function askChoice(title, note, options) {
@@ -1500,38 +1529,12 @@
 
   // こちらのライフへのアタック(相手が攻撃してきたとき)
   async function resolveAttackOnOwn(atkEntry, run) {
-    const direct = ownLife.length === 0;
-    let choice = 'take';
-    if (standingUnits('own').length) {
-      choice = await askChoice(direct ? '直接攻撃!' : 'ライフにアタック!',
-        '「' + atkEntry.card.name + '」(ATK ' + entryAtk(atkEntry) + ')の攻撃。' + (direct ? 'ライフが0なので、通ると負けです。' : 'ライフで受けるか、ユニットでブロックするか選んでください。'),
-        [[direct ? '直接攻撃を受ける(敗北)' : 'ライフで受ける', 'take'], ['ユニットでブロックする', 'block']]);
-      if (run !== runId) return;
-    }
-    if (choice === 'block') {
-      const blocker = await pickBlocker(direct ? 'やめる(直接攻撃を受ける)' : 'やめる(ライフで受ける)');
-      if (run !== runId) return;
-      if (blocker) {
-        setRested('own', blocker);                       // ブロックしたユニットはレストになる
-        await resolveCombat({ side: 'opp', entry: atkEntry }, { side: 'own', entry: blocker }, true);
-        return;
-      }
-    }
-    if (direct) { endGame(false); return; }
+    if (ownLife.length === 0) { endGame(false); return; }   // ライフが0なら直接攻撃。通ったら負け(ブロックはない)
     await damageLife('own', entryHit(atkEntry), run);
   }
-  // 相手のライフへのアタック(こちらが攻撃したとき)。相手は自動で、ブロックするかを選ぶ
+  // 相手のライフへのアタック(こちらが攻撃したとき)
   async function resolveAttackOnOpp(atkEntry, run) {
-    const direct = oppLife.length === 0;
-    const blockers = standingUnits('opp');
-    if (blockers.length && Math.random() < (direct ? 0.85 : 0.5)) {
-      const blocker = blockers[Math.floor(Math.random() * blockers.length)];
-      setRested('opp', blocker);
-      flashNote('相手がユニットでブロック!');
-      await resolveCombat({ side: 'own', entry: atkEntry }, { side: 'opp', entry: blocker }, true);
-      return;
-    }
-    if (direct) { endGame(true); return; }
+    if (oppLife.length === 0) { endGame(true); return; }
     await damageLife('opp', entryHit(atkEntry), run);
   }
 
@@ -1657,6 +1660,8 @@
     manaCards.forEach(m => { m.tapped = false; m.locked = false; });   // レストも、コストに使ってロックしたマナも、スタンドに戻る
     renderMana();
     untapField();
+    ['attack', 'standby'].forEach(z => field[z].forEach(e => { if (e) e.sick = false; }));   // 召喚酔いは、自分の次のターンで解ける
+    renderField();
     if (!noDraw && handCards.length >= MAX_HAND) {   // 手札がいっぱいなら、ドローはできない(マナに置いて枚数を減らしても引けない)
       turn.drew = true;
       const note = document.getElementById('bfDeckNote');
@@ -1714,7 +1719,7 @@
     turn.oppPhase = 'stand'; updatePhaseUI();
     await S(phaseCutIn('stand', true));
     oppMana.forEach(m => { m.tapped = false; m.locked = false; });
-    ['attack', 'standby'].forEach(z => oppField[z].forEach(e => { if (e) e.rested = false; }));
+    ['attack', 'standby'].forEach(z => oppField[z].forEach(e => { if (e) { e.rested = false; e.sick = false; } }));
     renderOppMana(); renderOppField();
     await pause(600);
     if (!oppFirstTurn && oppDeck.length) {                         // 先攻1ターン目だけドローしない
@@ -1755,7 +1760,7 @@
       oppHandCards.splice(oppHandCards.indexOf(card), 1);
       oppHandN = oppHandCards.length;
       renderOppHand(oppHandN);
-      oppField[slot.zone][slot.index] = { card, rested: false };
+      oppField[slot.zone][slot.index] = { card, rested: false, sick: true };
       renderOppField({ zone: slot.zone, index: slot.index });
       await pause(1000);
     }
@@ -1767,7 +1772,7 @@
     const lifePanel = document.getElementById('bfLife').closest('.bf-life');   // こちら(自分)のライフ
     for (let i = 0; i < oppField.attack.length; i++) {            // アタックできるのは、アタックラインのユニットだけ
       const entry = oppField.attack[i];
-      if (!entry || entry.rested) continue;
+      if (!entry || entry.rested || entry.sick) continue;
       const box = document.getElementById('oppAttack');
       const el = box.children[i];
       await S(lunge(el, lifePanel));
