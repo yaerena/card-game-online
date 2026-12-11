@@ -3,7 +3,10 @@
 /* ロビーの背景。いまは「試し」の新しい画像。以前の画像に戻すときは、下の --lobby-bg を var(--lobby-bg-old) にするだけ */
 --lobby-bg-old:url("../天空のクリスタル王国と浮遊島.png");
 --lobby-bg-new:url("../images/lobby-bg-new.png");
---lobby-bg:var(--lobby-bg-new)}
+--lobby-bg:var(--lobby-bg-new);
+/* カードの色(ロゴの紫に近づけた単色)。アニマ以外のカードの裏は、ロゴ入り。あとからスリーブをつけるときは、--card-back-bg を差し替える */
+--card-face:#3c2a70;
+--card-back-bg:url("../images/logo.png") center/74% auto no-repeat, #2a1a52}
 html,body{margin:0;min-height:100%;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;background:#0b1730}
 body{min-height:100vh}
 .lobby{position:relative;min-height:100vh;overflow:hidden;background:
@@ -372,7 +375,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   transition: transform 0.15s, filter 0.15s;
 }
 .card-face.unowned { background: linear-gradient(160deg, #1a1a22, #050508); border-color: #6b6b78; }
-.card-face.owned { background: linear-gradient(160deg, #2a4d8f, #0f1f45); color: #f4d99a; font-weight: 850; }
+.card-face.owned { background: var(--card-face); color: #f4d99a; font-weight: 850; }
 .zukan-name { font-size: 0.95rem; font-weight: 700; text-align: center; }
 
 /* カードの拡大表示 */
@@ -420,7 +423,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 }
 .zoom-back { transform: rotateY(180deg); }
 .zoom-card.unowned .zoom-face { background: linear-gradient(160deg, #1a1a22, #050508); border-color: #6b6b78; }
-.zoom-card.owned .zoom-front { background: linear-gradient(160deg, #2a4d8f, #0f1f45); color: #f4d99a; }
+.zoom-card.owned .zoom-front { background: var(--card-face); color: #f4d99a; }
 .zoom-card.owned .zoom-back { background: linear-gradient(160deg, #7a2f2f, #2a0f1a); color: #f4d99a; }
 .zoom-hint { min-height: 1.2em; color: #a9c1e1; font-size: 0.9rem; cursor: default; }
 .zoom-text { max-width: 28rem; min-height: 1.2em; color: #dfe9fb; font-size: 0.95rem; text-align: center; line-height: 1.5; cursor: default; }
@@ -650,7 +653,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   text-align: center;
 }
 .deck-slot.special .deck-slot-frame { border-color: #a9c9ed; }
-.deck-slot.filled .deck-slot-frame { border-color: #f4d99a; background: linear-gradient(160deg, #2a4d8f, #0f1f45); color: #f4d99a; font-weight: 850; font-size: 1.1rem; cursor: pointer; }
+.deck-slot.filled .deck-slot-frame { border-color: #f4d99a; background: var(--card-face); color: #f4d99a; font-weight: 850; font-size: 1.1rem; cursor: pointer; }
 .deck-slot-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.72rem; color: #e8f1ff; }
 .deck-slot-remove {
   position: absolute;
@@ -728,9 +731,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   box-sizing: border-box;
   border: 0.12cqw solid #c9b27a;
   border-radius: 0.5cqw;
-  background:
-    radial-gradient(circle at 50% 50%, rgba(200, 220, 255, 0.55) 0 8%, transparent 9%),
-    linear-gradient(160deg, #26468a, #0f2150);
+  background: var(--card-back-bg);
 }
 .bf-pile-empty { width: 100%; height: 100%; box-sizing: border-box; border: 0.15cqw dashed rgba(200, 220, 255, 0.5); border-radius: 0.5cqw; }
 /* ライフ: 裏向きのカードを少しずつずらして重ねる */
@@ -775,7 +776,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   padding: 0;
   border: 0.2cqw solid #c9b27a;
   border-radius: 0.8cqw;
-  background: linear-gradient(160deg, #2a4d8f, #0f1f45);
+  background: var(--card-face);
   color: #f4d99a;
   font: inherit;
   cursor: pointer;
@@ -835,7 +836,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   padding: 0;
   border: 0.15cqw solid #c9b27a;
   border-radius: 0.5cqw;
-  background: linear-gradient(160deg, #2a4d8f, #0f1f45);
+  background: var(--card-face);
   color: #f4d99a;
   font: inherit;
   font-size: 1.5cqw;
@@ -862,9 +863,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   width: var(--w); height: var(--h); left: calc(var(--w) / -2); top: calc(var(--h) / -2);
   transform: translateZ(calc(var(--t) / 2));
   border: 0.14cqw solid #c9b27a; border-radius: 0.5cqw;
-  background:
-    radial-gradient(circle at 50% 50%, rgba(200, 220, 255, 0.55) 0 8%, transparent 9%),
-    linear-gradient(160deg, #2c4f96, #0f2150);
+  background: var(--card-back-bg);
 }
 .bf-mana-row { height: 11.4cqw; }
 .bf-mana-card { width: 3.8cqw; height: 5.3cqw; font-size: 1.3cqw; }
@@ -874,7 +873,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   flex-direction: column;
   gap: 0.3cqw;
   border-color: #c9b27a;
-  background: linear-gradient(160deg, #2c4f96, #0f2150);
+  background: var(--card-face);
   color: #f4d99a;
   cursor: pointer;
 }
@@ -897,9 +896,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .battle-opp .bf-hand-card { top: calc(-5.5cqw - var(--offset) * var(--offset) * 0.15cqw); transform: rotate(calc(var(--offset) * -3deg)); transform-origin: 50% -20%; cursor: default; }
 .battle-opp .bf-hand-card:hover { transform: rotate(calc(var(--offset) * -3deg)); }
 .bf-hand-card.back {
-  background:
-    radial-gradient(circle at 50% 50%, rgba(200, 220, 255, 0.55) 0 8%, transparent 9%),
-    linear-gradient(160deg, #26468a, #0f2150);
+  background: var(--card-back-bg);
 }
 
 /* 手札からのドラッグ&ドロップ(召喚) */
@@ -915,7 +912,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   box-sizing: border-box;
   border: 0.2cqw solid #f4d99a;
   border-radius: 8px;
-  background: linear-gradient(160deg, #2a4d8f, #0f1f45);
+  background: var(--card-face);
   color: #f4d99a;
   text-align: center;
   opacity: 0.92;
@@ -955,11 +952,9 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   backface-visibility: hidden;
 }
 .bf-fly-back {
-  background:
-    radial-gradient(circle at 50% 50%, rgba(200, 220, 255, 0.55) 0 8%, transparent 9%),
-    linear-gradient(160deg, #2c4f96, #0f2150);
+  background: var(--card-back-bg);
 }
-.bf-fly-front { transform: rotateX(180deg); background: linear-gradient(160deg, #2a4d8f, #0f1f45); color: #f4d99a; text-align: center; }
+.bf-fly-front { transform: rotateX(180deg); background: var(--card-face); color: #f4d99a; text-align: center; }
 
 /* ===== ゲーム開始の演出(準備・引き直しの確認・コイントス・先攻後攻) ===== */
 .bf-overlay { position: absolute; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqw; pointer-events: none; }
@@ -1102,7 +1097,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-spell-frame { position: absolute; left: 50%; top: 46%; width: 34cqw; height: 22cqw; transform: translate(-50%, -50%); z-index: 50; border: 0.25cqw dashed rgba(255, 235, 170, 0.7); border-radius: 1cqw; background: rgba(255, 245, 210, 0.12); display: flex; align-items: center; justify-content: center; color: rgba(255, 245, 210, 0.8); font-size: 1.4cqw; font-weight: 800; pointer-events: auto; }
 .bf-spell-frame.hidden { display: none; }
 .bf-spell-frame.drop-target { background: rgba(255, 245, 210, 0.28); border-style: solid; }
-.bf-cast { position: absolute; left: 50%; top: 46%; width: 18cqw; padding: 2cqw 1.6cqw; z-index: 70; text-align: center; border-radius: 1cqw; background: linear-gradient(160deg, #3a4f9a, #1b2a5e); border: 0.2cqw solid #f4d99a; box-shadow: 0 0 3cqw rgba(255, 220, 140, 0.8); color: #fff; pointer-events: none; }
+.bf-cast { position: absolute; left: 50%; top: 46%; width: 18cqw; padding: 2cqw 1.6cqw; z-index: 70; text-align: center; border-radius: 1cqw; background: var(--card-face); border: 0.2cqw solid #f4d99a; box-shadow: 0 0 3cqw rgba(255, 220, 140, 0.8); color: #fff; pointer-events: none; }
 .bf-cast-kind { font-size: 1cqw; color: #f4d99a; letter-spacing: 0.2cqw; }
 .bf-cast-name { font-size: 2cqw; font-weight: 900; margin: 0.4cqw 0; }
 .bf-cast-text { font-size: 1cqw; line-height: 1.4; opacity: 0.9; }
@@ -1158,7 +1153,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 /* オリジンになる演出: カードが裏向きにひっくり返る */
 .bf-flip { position: absolute; z-index: 80; perspective: 40cqw; transform-style: preserve-3d; pointer-events: none; }
 .bf-flip-face { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 0.6cqw; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; border: 0.15cqw solid #f4d99a; }
-.bf-flip-face.front { background: linear-gradient(160deg, #3a4f9a, #1b2a5e); }
+.bf-flip-face.front { background: var(--card-face); }
 .bf-flip-face.front b { font-size: 2cqw; color: #f4d99a; }
 .bf-flip-face.front span { font-size: 0.7cqw; }
 .bf-flip-face.back { transform: rotateY(180deg); background: linear-gradient(160deg, #5a2a6e, #1c1033); }
@@ -1182,7 +1177,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-slot.filled.rested .bf-hp { transform: rotate(-90deg); transform-origin: right bottom; }
 
 /* 装備しているカード(ウェポン・オリジン)を、すごく小さくしてカードの右端に表示 */
-.bf-slot.filled .bf-eq { position: absolute; left: 100%; margin-left: -0.35cqw; width: 0.95cqw; height: 1.33cqw; border-radius: 0.12cqw; border: 0.1cqw solid #f4d99a; background: linear-gradient(160deg, #2a4d8f, #0f1f45); box-shadow: 0 0.1cqw 0.25cqw rgba(0, 0, 0, 0.6); pointer-events: none; z-index: 3; }
+.bf-slot.filled .bf-eq { position: absolute; left: 100%; margin-left: -0.35cqw; width: 0.95cqw; height: 1.33cqw; border-radius: 0.12cqw; border: 0.1cqw solid #f4d99a; background: var(--card-face); box-shadow: 0 0.1cqw 0.25cqw rgba(0, 0, 0, 0.6); pointer-events: none; z-index: 3; }
 .bf-slot.filled .bf-eq.origin { background: linear-gradient(160deg, #7a2f2f, #2a0f1a); }
 
 /* HPバーなどの飾りが、ドラッグの落とし先(後ろの枠)を隠さないようにする */
@@ -1197,5 +1192,8 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-look { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.7cqw; margin-bottom: 1.4cqw; }
 .bf-look-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2cqw; width: 11cqw; height: 5.2cqw; padding: 0.3cqw; border-radius: 0.5cqw; border: 1px solid #55627f; background: rgba(40, 50, 80, 0.7); color: #8c98b4; font-size: 1cqw; cursor: default; }
 .bf-look-card b { font-size: 1.05cqw; }
-.bf-look-card.ok { border-color: #f4d99a; background: linear-gradient(160deg, #3a4f9a, #1b2a5e); color: #fff; box-shadow: 0 0 0.8cqw rgba(255, 224, 138, 0.7); cursor: pointer; }
+.bf-look-card.ok { border-color: #f4d99a; background: var(--card-face); color: #fff; box-shadow: 0 0 0.8cqw rgba(255, 224, 138, 0.7); cursor: pointer; }
 .bf-look-card.ok:hover { filter: brightness(1.25); }
+
+/* ロビーのロゴ(右下、ボタンの下) */
+.lobby-logo { position: absolute; right: 58px; bottom: 60px; width: clamp(100px, 10.5vw, 170px); z-index: 1; pointer-events: none; filter: drop-shadow(0 0 10px rgba(10, 6, 30, 0.55)); }
