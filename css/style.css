@@ -1,9 +1,10 @@
 *{box-sizing:border-box}
 :root{--gold:#f5d58a;--blue:#1268bd;--deep:#0a1b3a;
-/* ロビーの背景。いまは「試し」の新しい画像。以前の画像に戻すときは、下の --lobby-bg を var(--lobby-bg-old) にするだけ */
+/* ロビーの背景。いまは「試し」の新しい画像。以前の画像に戻すときは、下の --lobby-bg を var(--lobby-bg-old) にするだけ(1枚目の試し画像は --lobby-bg-new) */
 --lobby-bg-old:url("../天空のクリスタル王国と浮遊島.png");
 --lobby-bg-new:url("../images/lobby-bg-new.png");
---lobby-bg:var(--lobby-bg-new)}
+--lobby-bg-new2:url("../images/lobby-bg-new2.png");   /* 2枚目の試し画像(いま使用中) */
+--lobby-bg:var(--lobby-bg-new2)}
 html,body{margin:0;min-height:100%;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;background:#0b1730}
 body{min-height:100vh}
 .lobby{position:relative;min-height:100vh;overflow:hidden;background:
