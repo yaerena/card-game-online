@@ -1,12 +1,12 @@
 *{box-sizing:border-box}
 :root{--gold:#f5d58a;--blue:#1268bd;--deep:#0a1b3a;
-/* ロビーの背景。いまは「試し」の新しい画像。以前の画像に戻すときは、下の --lobby-bg を var(--lobby-bg-old) にするだけ */
+/* ロビーの背景。いまは元の画像(old)。桜の試し画像(new)に切り替えるときは、下の --lobby-bg を var(--lobby-bg-new) にするだけ */
 --lobby-bg-old:url("../天空のクリスタル王国と浮遊島.png");
 --lobby-bg-new:url("../images/lobby-bg-new.png");
---lobby-bg:var(--lobby-bg-new);
+--lobby-bg:var(--lobby-bg-old);
 /* カードの色(ロゴの紫に近づけた単色)。アニマ以外のカードの裏は、ロゴ入り。あとからスリーブをつけるときは、--card-back-bg を差し替える */
---card-face:#3c2a70;
---card-back-bg:url("../images/logo.png") center/74% auto no-repeat, #2a1a52}
+--card-face:#4b3792;
+--card-back-bg:url("../images/logo.png") center/74% auto no-repeat, #48348e}
 html,body{margin:0;min-height:100%;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;background:#0b1730}
 body{min-height:100vh}
 .lobby{position:relative;min-height:100vh;overflow:hidden;background:
