@@ -358,9 +358,8 @@
       if (!found) found = Object.assign({}, (() => { const pool = CARDS.filter(ok); return pool[Math.floor(Math.random() * pool.length)]; })());
       if (!found.id) return;
       const f = fieldOf(side);
-      const slot = ['attack', 'standby'].map(z => ({ zone: z, index: f[z].indexOf(null) })).find(x => x.index >= 0)
-        || ['attack', 'standby'].map(z => ({ zone: z, index: f[z].length < 5 ? f[z].length : -1 })).find(x => x.index >= 0);
-      if (!slot) return;
+      const slot = ['attack', 'standby'].map(z => ({ zone: z, index: f[z].indexOf(null) })).find(x => x.index >= 0);   // 盤面の枠(アタック3・待機5)の中の、空いている場所だけ
+      if (!slot) { flashNote((side === 'own' ? '' : '相手の') + card.name + ' の効果: 場に空きがありません'); return; }   // 空きがなければ召喚せず、山札も減らさない
       if (deck.includes(found)) deck.splice(deck.indexOf(found), 1);
       if (side === 'own') deckCount = Math.max(0, deckCount - (gameActive ? 1 : 0));
       f[slot.zone][slot.index] = { card: found, rested: !!e.rested, sick: newSick(found) };
