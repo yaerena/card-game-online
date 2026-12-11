@@ -1,10 +1,14 @@
 *{box-sizing:border-box}
-:root{--gold:#f5d58a;--blue:#1268bd;--deep:#0a1b3a}
+:root{--gold:#f5d58a;--blue:#1268bd;--deep:#0a1b3a;
+/* ロビーの背景。いまは「試し」の新しい画像。以前の画像に戻すときは、下の --lobby-bg を var(--lobby-bg-old) にするだけ */
+--lobby-bg-old:url("../天空のクリスタル王国と浮遊島.png");
+--lobby-bg-new:url("../images/lobby-bg-new.png");
+--lobby-bg:var(--lobby-bg-new)}
 html,body{margin:0;min-height:100%;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;background:#0b1730}
 body{min-height:100vh}
 .lobby{position:relative;min-height:100vh;overflow:hidden;background:
 linear-gradient(90deg,rgba(5,15,35,.03) 0%,rgba(5,15,35,.12) 48%,rgba(4,13,32,.83) 100%),
-url("../天空のクリスタル王国と浮遊島.png") center/cover no-repeat}
+var(--lobby-bg) center/cover no-repeat}
 .topbar{position:absolute;z-index:2;top:0;left:0;right:0;height:88px;padding:12px 24px;display:flex;align-items:center;justify-content:space-between;
 background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bottom:1px solid #d6c18a44;backdrop-filter:blur(2px)}
 .profile{display:flex;align-items:center;gap:13px}
