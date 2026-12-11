@@ -358,8 +358,11 @@
       if (!found) found = Object.assign({}, (() => { const pool = CARDS.filter(ok); return pool[Math.floor(Math.random() * pool.length)]; })());
       if (!found.id) return;
       const f = fieldOf(side);
-      const slot = ['attack', 'standby'].map(z => ({ zone: z, index: f[z].indexOf(null) })).find(x => x.index >= 0);   // 盤面の枠(アタック3・待機5)の中の、空いている場所だけ
-      if (!slot) { flashNote((side === 'own' ? '' : '相手の') + card.name + ' の効果: 場に空きがありません'); return; }   // 空きがなければ召喚せず、山札も減らさない
+      const empties = ['attack', 'standby'].flatMap(z => f[z].map((v, i) => v ? null : { zone: z, index: i }).filter(Boolean));   // 盤面の枠(アタック3・待機5)の中の、空いている場所だけ
+      if (!empties.length) { flashNote((side === 'own' ? '' : '相手の') + card.name + ' の効果: 場に空きがありません'); return; }   // 空きがなければ召喚せず、山札も減らさない
+      // 自分は、召喚する場所を、空いている枠から自分で選ぶ(空きが1つだけなら、そこに出る)。相手は自動で、手前の空きに出る
+      const slot = side === 'own' && empties.length > 1 ? await pickEmptySlot(found.name + ' を召喚する、空いている枠を選んでください', empties) : empties[0];
+      if (run !== runId || !slot) return;
       if (deck.includes(found)) deck.splice(deck.indexOf(found), 1);
       if (side === 'own') deckCount = Math.max(0, deckCount - (gameActive ? 1 : 0));
       f[slot.zone][slot.index] = { card: found, rested: !!e.rested, sick: newSick(found) };
@@ -1638,6 +1641,35 @@
   }
   // ブロックするユニットを、場のスタンド状態のユニットの中から選ぶ。やめたら null
   let blockPicker = null;
+  // 空いている枠を、自分で選ぶ。押した枠 { zone, index } を返す(candidates は選べる枠の一覧)
+  function pickEmptySlot(title, candidates) {
+    return new Promise(resolve => {
+      const o = overlayEl();
+      o.textContent = '';
+      o.classList.add('top');
+      const box = document.createElement('div');
+      box.className = 'bf-ask';
+      box.innerHTML = '<div class="bf-ask-title"></div><div class="bf-ask-note">光っている空きの枠を押します。</div>';
+      box.querySelector('.bf-ask-title').textContent = title;
+      o.appendChild(box);
+      o.classList.remove('hidden');
+      const elOf = (c) => document.querySelectorAll((c.zone === 'attack' ? '#bfAttack' : '#bfStandby') + ' .bf-slot')[c.index];
+      const marked = candidates.map(elOf).filter(Boolean);
+      marked.forEach(el => el.classList.add('slot-pick'));
+      const onDown = (event) => {
+        const hit = document.elementFromPoint(event.clientX, event.clientY);   // 3D傾きの盤面では、イベントの対象がずれることがあるので、押した場所から調べる
+        const el = hit && hit.closest('#bfAttack .bf-slot, #bfStandby .bf-slot');
+        const chosen = el && candidates.find(c => elOf(c) === el);
+        if (!chosen) return;
+        event.stopPropagation(); event.preventDefault();
+        window.removeEventListener('pointerdown', onDown, true);
+        marked.forEach(m => m.classList.remove('slot-pick'));
+        hideOverlay();
+        resolve(chosen);
+      };
+      window.addEventListener('pointerdown', onDown, true);
+    });
+  }
   function pickBlocker(cancelLabel, opts = {}) {
     return new Promise(resolve => {
       const o = overlayEl();

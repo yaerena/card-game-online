@@ -1184,3 +1184,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 /* HPバーなどの飾りが、ドラッグの落とし先(後ろの枠)を隠さないようにする */
 .bf-hp, .bf-kw, .bf-sick { pointer-events: none; }
 .battle-stage { -webkit-user-select: none; user-select: none; }
+
+/* 効果で召喚する場所を選ぶとき、選べる空きの枠を光らせる */
+.bf-slot.slot-pick { box-shadow: 0 0 1.2cqw 0.3cqw rgba(255, 224, 138, 0.95), inset 0 0 0.8cqw rgba(255, 224, 138, 0.6) !important; border-color: #ffe08a !important; animation: bf-slot-pick 0.9s ease-in-out infinite alternate; cursor: pointer; }
+@keyframes bf-slot-pick { from { opacity: 0.75; } to { opacity: 1; } }
