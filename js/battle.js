@@ -358,16 +358,8 @@
       const empties = ['attack', 'standby'].flatMap(z => f[z].map((v, i) => v ? null : { zone: z, index: i }).filter(Boolean));   // 盤面の枠(アタック3・待機5)の中の、空いている場所だけ
       if (!empties.length) { flashNote(who + '場に空きがないため、発動しません'); return; }
       const deck = side === 'own' ? ownDeck : oppDeck;
-      const testPlay = side === 'own' && !gameActive;   // テストプレイは山札がないので、カードの一覧から10枚を作る(対象が最低1枚は入る)
-      if (!testPlay && !deck.length) { flashNote(who + '山札がないため、発動しません'); return; }
-      const n = e.look || 10;
-      let looked;
-      if (testPlay) {
-        const pool = CARDS.filter(c => getCardType(c) === 'normal');
-        const okPool = pool.filter(c => (c.tags || []).includes(e.summonRace) && cardAtk(c) <= e.maxAtk);
-        looked = shuffled(pool.concat(pool)).slice(0, n).map(c => Object.assign({}, c));
-        if (okPool.length && !looked.some(c => okPool.some(o => o.id === c.id))) looked[0] = Object.assign({}, okPool[0]);
-      } else looked = deck.slice(0, n);
+      if (!deck.length) { flashNote(who + '山札がないため、発動しません'); return; }   // 見るのは、実際に山札に残っているカードだけ(10枚に満たなければ、残り全部)
+      const looked = deck.slice(0, e.look || 10);
       const isTarget = (c) => getCardType(c) === 'normal' && (c.tags || []).includes('type_unit') && (c.tags || []).includes(e.summonRace) && cardAtk(c) <= e.maxAtk;
       let chosen = null;
       if (side === 'own') chosen = await pickFromLooked(card.name + ' の効果', '山札の上から ' + looked.length + ' 枚を見ています。召喚する騎士を選びます(召喚しないこともできます)。', looked, isTarget);
@@ -379,7 +371,7 @@
       if (run !== runId) return;
       if (!slot) chosen = null;
       // 見た10枚のうち、召喚するカード以外は山札に戻してシャッフルする
-      if (!testPlay) {
+      {
         const rest = deck.splice(0, looked.length).filter(c => c !== chosen);
         deck.push(...rest);
         const mixed = shuffled(deck);
