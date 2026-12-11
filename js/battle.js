@@ -359,6 +359,7 @@
       if (!empties.length) { flashNote(who + '場に空きがないため、発動しません'); return; }
       const deck = side === 'own' ? ownDeck : oppDeck;
       const testPlay = side === 'own' && !gameActive;   // テストプレイは山札がないので、カードの一覧から10枚を作る(対象が最低1枚は入る)
+      if (!testPlay && !deck.length) { flashNote(who + '山札がないため、発動しません'); return; }
       const n = e.look || 10;
       let looked;
       if (testPlay) {
@@ -367,7 +368,7 @@
         looked = shuffled(pool.concat(pool)).slice(0, n).map(c => Object.assign({}, c));
         if (okPool.length && !looked.some(c => okPool.some(o => o.id === c.id))) looked[0] = Object.assign({}, okPool[0]);
       } else looked = deck.slice(0, n);
-      const isTarget = (c) => getCardType(c) === 'normal' && (c.tags || []).includes(e.summonRace) && cardAtk(c) <= e.maxAtk;
+      const isTarget = (c) => getCardType(c) === 'normal' && (c.tags || []).includes('type_unit') && (c.tags || []).includes(e.summonRace) && cardAtk(c) <= e.maxAtk;
       let chosen = null;
       if (side === 'own') chosen = await pickFromLooked(card.name + ' の効果', '山札の上から ' + looked.length + ' 枚を見ています。召喚する騎士を選びます(召喚しないこともできます)。', looked, isTarget);
       else chosen = looked.find(isTarget) || null;
@@ -390,6 +391,8 @@
       flashNote(who + chosen.name + ' を召喚');
       if (side === 'own') renderField({ zone: slot.zone, index: slot.index }); else renderOppField({ zone: slot.zone, index: slot.index });
       await wait(700);
+      if (run !== runId) return;
+      await onEnter(side, chosen, wait);   // 召喚されたユニットの「登場時」効果も発動する
       return;
     }
     if (e.draw) {
