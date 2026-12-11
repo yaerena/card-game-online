@@ -350,24 +350,45 @@
     const e = card.enter;
     if (!e) return;
     const run = runId;
-    if (e.summonRace) {   // 山札から、指定の種族でATK上限以下のユニットを、空いている場へ出す
-      const deck = side === 'own' ? ownDeck : oppDeck;
-      const ok = (c) => getCardType(c) === 'normal' && !c.sealed && (c.tags || []).includes(e.summonRace) && cardAtk(c) <= e.maxAtk && ['unit'].concat([]).length && (c.tags || []).includes('type_unit');
-      let found = deck.find(ok);
-      if (!found && !(side === 'own' && !gameActive)) { flashNote((side === 'own' ? '' : '相手の') + card.name + ' の効果: 山札に対象がありません'); return; }
-      if (!found) found = Object.assign({}, (() => { const pool = CARDS.filter(ok); return pool[Math.floor(Math.random() * pool.length)]; })());
-      if (!found.id) return;
+    if (e.summonRace) {
+      // 山札の上から e.look 枚を見て、その中の対象(種族・ATK上限以下)を、任意で1枚選んで空いている枠に召喚する。残りは山札に戻してシャッフルする。
+      // 空いている枠がなければ、効果は発動しない(山札も見ない)。対象がいても、召喚しないことを選べる
+      const who = (side === 'own' ? '' : '相手の') + card.name + ' の効果: ';
       const f = fieldOf(side);
       const empties = ['attack', 'standby'].flatMap(z => f[z].map((v, i) => v ? null : { zone: z, index: i }).filter(Boolean));   // 盤面の枠(アタック3・待機5)の中の、空いている場所だけ
-      if (!empties.length) { flashNote((side === 'own' ? '' : '相手の') + card.name + ' の効果: 場に空きがありません'); return; }   // 空きがなければ召喚せず、山札も減らさない
-      // 自分は、召喚する場所を、空いている枠から自分で選ぶ(空きが1つだけなら、そこに出る)。相手は自動で、手前の空きに出る
-      const slot = side === 'own' && empties.length > 1 ? await pickEmptySlot(found.name + ' を召喚する、空いている枠を選んでください', empties) : empties[0];
-      if (run !== runId || !slot) return;
-      if (deck.includes(found)) deck.splice(deck.indexOf(found), 1);
-      if (side === 'own') deckCount = Math.max(0, deckCount - (gameActive ? 1 : 0));
-      f[slot.zone][slot.index] = { card: found, rested: !!e.rested, sick: newSick(found) };
-      flashNote((side === 'own' ? '' : '相手の') + card.name + ' の効果: ' + found.name + ' を召喚');
-      if (side === 'own') { updateDeck && updateDeck(); renderField({ zone: slot.zone, index: slot.index }); } else renderOppField({ zone: slot.zone, index: slot.index });
+      if (!empties.length) { flashNote(who + '場に空きがないため、発動しません'); return; }
+      const deck = side === 'own' ? ownDeck : oppDeck;
+      const testPlay = side === 'own' && !gameActive;   // テストプレイは山札がないので、カードの一覧から10枚を作る(対象が最低1枚は入る)
+      const n = e.look || 10;
+      let looked;
+      if (testPlay) {
+        const pool = CARDS.filter(c => getCardType(c) === 'normal');
+        const okPool = pool.filter(c => (c.tags || []).includes(e.summonRace) && cardAtk(c) <= e.maxAtk);
+        looked = shuffled(pool.concat(pool)).slice(0, n).map(c => Object.assign({}, c));
+        if (okPool.length && !looked.some(c => okPool.some(o => o.id === c.id))) looked[0] = Object.assign({}, okPool[0]);
+      } else looked = deck.slice(0, n);
+      const isTarget = (c) => getCardType(c) === 'normal' && (c.tags || []).includes(e.summonRace) && cardAtk(c) <= e.maxAtk;
+      let chosen = null;
+      if (side === 'own') chosen = await pickFromLooked(card.name + ' の効果', '山札の上から ' + looked.length + ' 枚を見ています。召喚する騎士を選びます(召喚しないこともできます)。', looked, isTarget);
+      else chosen = looked.find(isTarget) || null;
+      if (run !== runId) return;
+      // 召喚する枠: 自分は、空いている枠から自分で選ぶ(空きが1つだけなら、そこに出る)。相手は自動で、手前の空きに出る
+      let slot = null;
+      if (chosen) slot = side === 'own' && empties.length > 1 ? await pickEmptySlot(chosen.name + ' を召喚する、空いている枠を選んでください', empties) : empties[0];
+      if (run !== runId) return;
+      if (!slot) chosen = null;
+      // 見た10枚のうち、召喚するカード以外は山札に戻してシャッフルする
+      if (!testPlay) {
+        const rest = deck.splice(0, looked.length).filter(c => c !== chosen);
+        deck.push(...rest);
+        const mixed = shuffled(deck);
+        deck.length = 0; deck.push(...mixed);
+        if (side === 'own') { deckCount = deck.length; updateDeck && updateDeck(); await shuffleAnim('bfDeckPile', 1); }
+      }
+      if (!chosen) { flashNote(who + (looked.some(isTarget) ? '召喚しませんでした' : '対象がいませんでした') + '(山札をシャッフル)'); return; }
+      f[slot.zone][slot.index] = { card: chosen, rested: !!e.rested, sick: newSick(chosen) };
+      flashNote(who + chosen.name + ' を召喚');
+      if (side === 'own') renderField({ zone: slot.zone, index: slot.index }); else renderOppField({ zone: slot.zone, index: slot.index });
       await wait(700);
       return;
     }
@@ -1641,6 +1662,40 @@
   }
   // ブロックするユニットを、場のスタンド状態のユニットの中から選ぶ。やめたら null
   let blockPicker = null;
+  // 山札の上から見たカードの一覧を出して、対象(isTarget)から1枚を選ぶ。「召喚しない」を選ぶと null を返す
+  function pickFromLooked(title, note, list, isTarget) {
+    return new Promise(resolve => {
+      const o = overlayEl();
+      o.textContent = '';
+      o.classList.add('top');
+      const box = document.createElement('div');
+      box.className = 'bf-ask';
+      box.innerHTML = '<div class="bf-ask-title"></div><div class="bf-ask-note"></div><div class="bf-look"></div><div class="bf-ask-buttons"></div>';
+      box.querySelector('.bf-ask-title').textContent = title;
+      box.querySelector('.bf-ask-note').textContent = note;
+      const finish = (c) => { hideOverlay(); resolve(c); };
+      list.forEach(c => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        const ok = isTarget(c);
+        b.className = 'bf-look-card' + (ok ? ' ok' : '');
+        b.disabled = !ok;
+        b.innerHTML = '<b></b><span></span>';
+        b.querySelector('b').textContent = c.name;
+        b.querySelector('span').textContent = (getCardType(c) === 'normal' ? 'ATK ' + cardAtk(c) + ' / HP ' + cardHp(c) : '');
+        if (ok) b.addEventListener('click', () => finish(c));
+        box.querySelector('.bf-look').appendChild(b);
+      });
+      const none = document.createElement('button');
+      none.type = 'button';
+      none.className = 'menu-btn back';
+      none.textContent = '召喚しない';
+      none.addEventListener('click', () => finish(null));
+      box.querySelector('.bf-ask-buttons').appendChild(none);
+      o.appendChild(box);
+      o.classList.remove('hidden');
+    });
+  }
   // 空いている枠を、自分で選ぶ。押した枠 { zone, index } を返す(candidates は選べる枠の一覧)
   function pickEmptySlot(title, candidates) {
     return new Promise(resolve => {

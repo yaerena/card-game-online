@@ -1188,3 +1188,10 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 /* 効果で召喚する場所を選ぶとき、選べる空きの枠を光らせる */
 .bf-slot.slot-pick { box-shadow: 0 0 1.2cqw 0.3cqw rgba(255, 224, 138, 0.95), inset 0 0 0.8cqw rgba(255, 224, 138, 0.6) !important; border-color: #ffe08a !important; animation: bf-slot-pick 0.9s ease-in-out infinite alternate; cursor: pointer; }
 @keyframes bf-slot-pick { from { opacity: 0.75; } to { opacity: 1; } }
+
+/* 山札の上から見たカードの一覧(エステリアの効果) */
+.bf-look { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.7cqw; margin-bottom: 1.4cqw; }
+.bf-look-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2cqw; width: 11cqw; height: 5.2cqw; padding: 0.3cqw; border-radius: 0.5cqw; border: 1px solid #55627f; background: rgba(40, 50, 80, 0.7); color: #8c98b4; font-size: 1cqw; cursor: default; }
+.bf-look-card b { font-size: 1.05cqw; }
+.bf-look-card.ok { border-color: #f4d99a; background: linear-gradient(160deg, #3a4f9a, #1b2a5e); color: #fff; box-shadow: 0 0 0.8cqw rgba(255, 224, 138, 0.7); cursor: pointer; }
+.bf-look-card.ok:hover { filter: brightness(1.25); }
