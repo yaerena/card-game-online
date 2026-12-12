@@ -646,14 +646,13 @@
     renderPile(document.getElementById('oppDeckPile'), OPP_PILE_LOOK);
     renderPile(document.getElementById('oppGravePile'), OPP_PILE_LOOK);
 
-    makeSlots(document.getElementById('oppAttack'), ATTACK_SLOTS);
-    makeSlots(document.getElementById('oppStandby'), STANDBY_SLOTS);
-    const place = (boxId, cards) => {
-      const slots = document.getElementById(boxId).children;
-      cards.forEach((card, i) => slots[i].replaceWith(makeFieldCard(card)));
-    };
-    place('oppAttack', normals.slice(0, 2));
-    place('oppStandby', normals.slice(2, 5));
+    // テストプレイの相手の場: 飾りではなく、本物のユニットとして置く(アタックの対象になり、ダメージ・破壊・挑発や守護も働く)
+    const mk = (card) => ({ card: Object.assign({}, card), rested: false, sick: false, damage: 0, weapons: [], under: [] });
+    oppField.attack = new Array(ATTACK_SLOTS).fill(null);
+    oppField.standby = new Array(STANDBY_SLOTS).fill(null);
+    normals.slice(0, 2).forEach((c, i) => { oppField.attack[i] = mk(c); });
+    normals.slice(2, 5).forEach((c, i) => { oppField.standby[i] = mk(c); });
+    renderOppField();
 
     const anima = document.getElementById('oppAnima');
     anima.textContent = '';
@@ -1283,9 +1282,9 @@
     };
     setupPointerDrag(el, {
       noGhost: true,
-      targetAt: (under) => {
+      targetAt: (under, x, y) => {
         if (canOrigin(entry)) { const a = aceSlotAt(under, entry.card); if (a) return a; }   // エーススペックの上なら、アタックより先に「オリジン化」を優先(テストプレイでは、アタックラインのアニマもアタックできるため)
-        if (canAttack(entry)) { const t = under.closest('#oppLifePanel') || under.closest('.battle-opp .bf-slot.filled'); return t && attackAllowed(t) ? t : null; }
+        if (canAttack(entry)) { const t = under.closest('#oppLifePanel') || under.closest('.battle-opp .bf-slot.filled') || oppCardAt(x, y); return t && attackAllowed(t) ? t : null; }
         if (canMove()) { const slot = under.closest('#bfAttack .bf-slot, #bfStandby .bf-slot'); return slot && slot.dataset.zone !== zoneOf(entry) ? slot : null; }
         if (canOrigin(entry)) return aceSlotAt(under, entry.card);
         return null;
@@ -1317,6 +1316,15 @@
         else if (canOrigin(entry)) originize(entry, target);
       }
     });
+  }
+  // 相手のカードの上にいるかを、位置から調べる。相手の盤面は上下逆さまに傾けてあるため、ブラウザの判定(elementFromPoint)が
+  // カードではなく盤面を返してしまうことがあり、そのままだとアタックの対象にならない
+  function oppCardAt(x, y) {
+    const hit = Array.from(document.querySelectorAll('#oppAttack .bf-slot.filled, #oppStandby .bf-slot.filled')).filter(el => {
+      const r = el.getBoundingClientRect();
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    });
+    return hit[0] || null;
   }
   // 相手の挑発・守護による制限: 挑発がいれば、挑発のユニット以外は攻撃対象にできない。守護がいれば、ライフにアタックできない
   function attackAllowed(targetEl) {

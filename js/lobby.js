@@ -165,7 +165,7 @@ $('backToLobby').addEventListener('click', () => {
 // ===== ドラッグ操作(マウス・タッチ画面・ペンで同じように動く) =====
 // el をドラッグして、落とせる場所(targetAt が返す要素)で離すと opts.onDrop(落とした場所) が呼ばれる。
 // ドラッグせずに離したときは、ふつうのクリックとして動く。
-//   opts.targetAt(指の下の要素) : 落とせる場所の要素を返す(なければ null)
+//   opts.targetAt(指の下の要素, x, y) : 落とせる場所の要素を返す(なければ null)
 //   opts.onStart() / opts.onEnd() : ドラッグの開始・終了
 //   opts.onHover(場所, 前の場所) : 落とせる場所の上に来た・離れたとき
 //   opts.ghostParent : 動くカードの見た目を入れる親(省略時は body)
@@ -245,7 +245,7 @@ function setupPointerDrag(el, opts) {
     moveGhost(event);
     if (opts.onMove) opts.onMove(event);
     const under = document.elementFromPoint(event.clientX, event.clientY);
-    const next = under && opts.targetAt ? opts.targetAt(under) : null;
+    const next = under && opts.targetAt ? opts.targetAt(under, event.clientX, event.clientY) : null;
     if (next !== target) {
       if (opts.onHover) opts.onHover(next, target);
       target = next;
