@@ -808,8 +808,6 @@ async function renderBag() {
 // 開けて手に入ったカードを、一覧で見せる(番号順。右の「×4」は枚数)
 function showOpenResult(item) {
   return new Promise(resolve => {
-    const total = Object.values(item.cards).reduce((a, b) => a + b, 0);
-    $('openResultTitle').textContent = item.name + ' を開けました!(' + total + '枚)';
     const list = $('openResultList');
     list.textContent = '';
     CARDS.slice().sort((a, b) => a.number - b.number).filter(c => item.cards[c.id]).forEach(card => {
