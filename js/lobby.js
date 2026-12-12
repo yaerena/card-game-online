@@ -157,7 +157,31 @@ $('closeRoom').addEventListener('click', () => {
 document.querySelector('[data-placeholder="編成"]').addEventListener('click', () => {
   $('mainMenu').classList.add('hidden');
   $('deckScreen').classList.remove('hidden');
+  updateDeckCovers();
 });
+
+// 編成の枠に、そのデッキのエーススペックを出す(エーススペックが入っていなければ「デッキ1」などの文字のまま)
+async function updateDeckCovers() {
+  if (!window.getDeck) return;
+  for (const id of [1, 2, 3]) {
+    const cover = $('deckCover' + id);
+    const ids = await window.getDeck(id);
+    const ace = Array.isArray(ids) ? CARDS.find(c => ids.includes(c.id) && c.tags.includes('type_ace')) : null;
+    cover.textContent = '';
+    cover.classList.toggle('has-ace', !!ace);
+    if (ace) {
+      const num = document.createElement('div');
+      num.className = 'cover-num';
+      num.textContent = ace.number;
+      const name = document.createElement('div');
+      name.className = 'cover-name';
+      name.textContent = ace.name;
+      cover.append(num, name);
+    } else {
+      cover.textContent = 'デッキ' + id;
+    }
+  }
+}
 
 $('backToLobby').addEventListener('click', () => {
   $('deckScreen').classList.add('hidden');
@@ -496,6 +520,7 @@ $('saveDeckAndBack').addEventListener('click', async () => {
     return;
   }
   $('deckEditScreen').classList.add('hidden');
+  updateDeckCovers();
 });
 
 // ===== 図鑑画面 =====

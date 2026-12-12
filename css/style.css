@@ -230,10 +230,12 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .deck-edit-layout {
   display: grid;
   grid-template-columns: minmax(300px, 38%) 1fr;
+  grid-template-rows: minmax(0, 1fr);   /* 画面の高さにおさめて、中身は各枠の中でスクロールさせる */
   gap: 28px;
   height: 100%;
 }
 .deck-edit-left {
+  min-height: 0;
   box-sizing: border-box;
   border: 2px solid #a9c9ed;
   border-radius: 14px;
@@ -286,6 +288,12 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   background: rgba(255, 255, 255, 0.06);
   overflow-y: auto;
 }
+.deck-edit-card-list.zukan-list { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 18px 14px; padding: 16px; }
+.deck-edit-card-list.zukan-list .zukan-name { font-size: 0.8rem; }
+/* 編成の枠に出す、エーススペック */
+.deck-cover.has-ace { flex-direction: column; gap: 4px; padding: 4px; box-sizing: border-box; background: var(--card-face); border-color: #f4d99a; color: #f4d99a; font-weight: 850; text-align: center; }
+.deck-cover.has-ace .cover-num { font-size: 1.5rem; line-height: 1; }
+.deck-cover.has-ace .cover-name { color: #fff; font-size: 0.62rem; line-height: 1.25; }
 .deck-edit-footer {
   display: flex;
   align-items: center;
