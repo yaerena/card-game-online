@@ -52,15 +52,13 @@
     return hpTable.get(card.id);
   }
   // HPバー: カードの右上に、バーと数字で表示する
-  function setHpBar(el, hp, max) {
-    const box = el.querySelector('.bf-hp');
+  // カードの真下に「ATK 500 / HP 700」と表示する(HPバーはなし)。増えたATK・HPは緑、減ったHPは赤で、変わったあとの数字を書く
+  //   atk/hp = いまの値、baseAtk/baseHp = カードに書かれている元の値
+  function setStat(el, atk, baseAtk, hp, baseHp) {
+    const box = el.querySelector('.bf-stat');
     if (!box) return;
-    const ratio = max > 0 ? Math.max(0, Math.min(1, hp / max)) : 0;
-    box.innerHTML = '<i class="bf-hp-fill"></i><b></b>';
-    const fill = box.querySelector('.bf-hp-fill');
-    fill.style.width = (ratio * 100) + '%';
-    fill.style.background = ratio > 0.5 ? '#46d36b' : ratio > 0.25 ? '#e6c63c' : '#e8514a';
-    box.querySelector('b').textContent = hp;
+    const cls = (now, base) => now > base ? 'up' : now < base ? 'down' : '';
+    box.innerHTML = '<span class="' + cls(atk, baseAtk) + '">ATK ' + atk + '</span><i class="sep">/</i><span class="' + cls(hp, baseHp) + '">HP ' + hp + '</span>';
   }
   const entryMaxHp = (entry) => cardHp(entry.card) + (entry.weapons || []).reduce((n, w) => n + (w.hpBonus || 0), 0);
   const entryHp = (entry) => Math.max(0, entryMaxHp(entry) - (entry.damage || 0));
@@ -123,10 +121,9 @@
       el.setAttribute('role', 'button');
       el.tabIndex = 0;
       el.style.setProperty('--offset', i - mid);
-      el.innerHTML = '<span class="bf-cost"></span><span class="bf-hand-number"></span><span class="bf-hand-name"></span><span class="bf-hp"></span><span class="bf-atk"></span>';
+      el.innerHTML = '<span class="bf-cost"></span><span class="bf-hand-number"></span><span class="bf-hand-name"></span><span class="bf-stat"></span>';
       el.querySelector('.bf-cost').textContent = cardCost(card);
-      el.querySelector('.bf-atk').textContent = 'ATK ' + cardAtk(card);
-      setHpBar(el, cardHp(card), cardHp(card));
+      setStat(el, cardAtk(card), cardAtk(card), cardHp(card), cardHp(card));
       el.querySelector('.bf-hand-number').textContent = card.number;
       el.querySelector('.bf-hand-name').textContent = card.name;
       decorateCard(el, card);
@@ -604,11 +601,10 @@
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'bf-slot filled';
-    el.innerHTML = '<span class="bf-cost"></span><span class="bf-hit"></span><span class="bf-hp"></span><span class="bf-atk"></span><span class="bf-anima-number"></span><span class="bf-anima-name"></span>';
+    el.innerHTML = '<span class="bf-cost"></span><span class="bf-hit"></span><span class="bf-stat"></span><span class="bf-anima-number"></span><span class="bf-anima-name"></span>';
     el.querySelector('.bf-cost').textContent = cardCost(card);
     const atkNow = entry ? entryAtk(entry) : cardAtk(card), hitNow = entry ? entryHit(entry) : cardHit(card);
-    el.querySelector('.bf-atk').textContent = 'ATK ' + atkNow;
-    setHpBar(el, entry ? entryHp(entry) : cardHp(card), entry ? entryMaxHp(entry) : cardHp(card));
+    setStat(el, atkNow, cardAtk(card), entry ? entryHp(entry) : cardHp(card), cardHp(card));
     if (entry && entry.sick) { el.classList.add('sick'); const z = document.createElement('span'); z.className = 'bf-sick'; z.textContent = 'Zzz'; el.appendChild(z); }   // 召喚酔い
     el.querySelector('.bf-hit').textContent = '⚔' + hitNow;
     el.querySelector('.bf-hit').title = 'ヒット ' + hitNow;
