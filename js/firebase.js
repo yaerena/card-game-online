@@ -368,7 +368,7 @@ window.getPurchasedItemIds = async function() {
 // ショップで商品を買う。結果は { ok: true } または { ok: false, reason }
 //   reason: 'login'(ログイン前) / 'bought'(買い済み) / 'gems'(石が足りない) / 'error'
 // once が true の商品は、購入済みの記録を先に取り(二重購入を防ぐ)、石を引いてから、カードを渡す
-window.purchaseShopItem = async function(itemId, price, cards, once) {   // cards: { カードid: 枚数 }
+window.purchaseShopItem = async function(itemId, price, once) {   // 買った商品は、バックに入る
   if (!currentUser) return { ok: false, reason: 'login' };
   const base = 'players/' + currentUser.uid;
   const flagRef = ref(database, base + '/purchases/' + itemId);
@@ -382,6 +382,40 @@ window.purchaseShopItem = async function(itemId, price, cards, once) {   // card
       if (once) await set(flagRef, null);   // 石が足りなかったので、購入済みの記録を戻す
       return { ok: false, reason: 'gems' };
     }
+    await runTransaction(ref(database, base + '/bag/' + itemId), (current) => (typeof current === 'number' ? current : 0) + 1);
+    return { ok: true };
+  } catch (error) {
+    console.error('購入エラー:', error);
+    return { ok: false, reason: 'error' };
+  }
+};
+
+// バックの中身 { 商品id: 個数 }(取得できないときは null)
+window.getBagItems = async function() {
+  if (!currentUser) return null;
+  try {
+    const snapshot = await get(ref(database, 'players/' + currentUser.uid + '/bag'));
+    const value = snapshot.exists() ? snapshot.val() : {};
+    const items = {};
+    Object.keys(value).forEach((id) => { if (typeof value[id] === 'number' && value[id] > 0) items[id] = value[id]; });
+    return items;
+  } catch (error) {
+    console.error('バックの取得エラー:', error);
+    return null;
+  }
+};
+
+// バックの商品を1個開けて、中のカードを所持カードに加える。cards: { カードid: 枚数 }
+// 結果は { ok: true } または { ok: false, reason }('empty'(もう無い) / 'login' / 'error')
+window.openBagItem = async function(itemId, cards) {
+  if (!currentUser) return { ok: false, reason: 'login' };
+  const base = 'players/' + currentUser.uid;
+  try {
+    const taken = await runTransaction(ref(database, base + '/bag/' + itemId), (current) => {
+      if (typeof current !== 'number' || current < 1) return;   // 無ければ何もしない
+      return current > 1 ? current - 1 : null;
+    });
+    if (!taken.committed) return { ok: false, reason: 'empty' };
     const ownedRef = ref(database, base + '/ownedCards');
     const snapshot = await get(ownedRef);
     const counts = normalizeOwnedCards(snapshot.exists() ? snapshot.val() : null);
@@ -389,7 +423,7 @@ window.purchaseShopItem = async function(itemId, price, cards, once) {   // card
     await set(ownedRef, counts);
     return { ok: true };
   } catch (error) {
-    console.error('購入エラー:', error);
+    console.error('バックを開ける処理のエラー:', error);
     return { ok: false, reason: 'error' };
   }
 };

@@ -133,6 +133,8 @@ document.querySelectorAll('[data-placeholder]').forEach(button => {
       openZukan();
     } else if (button.dataset.placeholder === 'ショップ') {
       openShop();
+    } else if (button.dataset.placeholder === 'バック') {
+      openBag();
     } else if (button.dataset.placeholder === '現在の編成') {
       openCurrentDeck();
     } else if (button.dataset.placeholder === 'ミッション') {
@@ -696,11 +698,10 @@ async function buyShopItem(item) {
   if (!window.purchaseShopItem) { alert('ログインが終わっていないため、まだ買えません。'); return; }
   if (!confirm(item.name + ' を ' + item.price.toLocaleString() + ' 石で買いますか?' + (item.once ? '\n(1回しか買えません)' : ''))) return;
   shopBusy = true;
-  const result = await window.purchaseShopItem(item.id, item.price, item.cards, item.once);
+  const result = await window.purchaseShopItem(item.id, item.price, item.once);
   shopBusy = false;
   if (result.ok) {
-    await refreshOwnedCards();
-    alert(item.name + ' を購入しました!(カード ' + Object.values(item.cards).reduce((a, b) => a + b, 0) + '枚が手に入りました)');
+    alert(item.name + ' を購入しました!バックに入れました。バックから開けると、カードが手に入ります。');
   } else {
     alert({ bought: 'この商品はすでに購入済みです。', gems: '石が足りません。', login: 'ログインが終わっていないため、まだ買えません。' }[result.reason] || '購入に失敗しました。もう一度お試しください。');
   }
@@ -716,6 +717,69 @@ document.querySelectorAll('.shop-category').forEach(button => {
 $('closeShop').addEventListener('click', () => {
   $('shopScreen').classList.add('hidden');
 });
+
+// ===== バック(買った商品が入る。開けるとカードが手に入る) =====
+async function openBag() {
+  $('bagScreen').classList.remove('hidden');
+  await renderBag();
+}
+async function renderBag() {
+  const items = window.getBagItems ? await window.getBagItems() : null;
+  const box = $('bagItems');
+  box.textContent = '';
+  const grid = document.createElement('div');
+  grid.className = 'shop-grid';
+  let any = false;
+  SHOP_ITEMS.forEach(item => {
+    const n = items ? (items[item.id] || 0) : 0;
+    if (n < 1) return;
+    any = true;
+    const tile = document.createElement('div');
+    tile.className = 'shop-item';
+    const img = document.createElement('img');
+    img.className = 'shop-item-image';
+    img.src = item.image;
+    img.alt = item.name;
+    const name = document.createElement('div');
+    name.className = 'shop-item-name';
+    name.textContent = item.name;
+    const count = document.createElement('div');
+    count.className = 'shop-item-count';
+    count.innerHTML = '所持 <b></b> 個';
+    count.querySelector('b').textContent = n;
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'shop-buy';
+    open.textContent = '開ける';
+    open.addEventListener('click', () => openBagItemFor(item));
+    tile.append(img, name, count, open);
+    grid.appendChild(tile);
+  });
+  if (!any) {
+    const empty = document.createElement('div');
+    empty.className = 'shop-item-note';
+    empty.style.padding = '18px';
+    empty.textContent = items ? 'バックは空です。' : 'バックを読み込めませんでした。';
+    box.appendChild(empty);
+    return;
+  }
+  box.appendChild(grid);
+}
+async function openBagItemFor(item) {
+  if (shopBusy) return;
+  if (!confirm(item.name + ' を開けますか?')) return;
+  shopBusy = true;
+  const result = await window.openBagItem(item.id, item.cards);
+  shopBusy = false;
+  if (result.ok) {
+    await refreshOwnedCards();
+    alert(item.name + ' を開けました!カード ' + Object.values(item.cards).reduce((a, b) => a + b, 0) + '枚が手に入りました。');
+  } else {
+    alert(result.reason === 'empty' ? 'バックに入っていません。' : '開けるのに失敗しました。もう一度お試しください。');
+  }
+  renderBag();
+}
+$('closeBag').addEventListener('click', () => $('bagScreen').classList.add('hidden'));
 
 // カードパックの一覧(左のボタン)を表示し、選んだものだけ枠を金色にする
 function renderPackList() {
