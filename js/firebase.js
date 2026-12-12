@@ -339,6 +339,54 @@ window.getOwnedCardIds = async function() {
   }
 };
 
+// ショップの購入済み商品の id の一覧(取得できないときは null)
+window.getPurchasedItemIds = async function() {
+  if (!currentUser) return null;
+  try {
+    const snapshot = await get(ref(database, 'players/' + currentUser.uid + '/purchases'));
+    if (!snapshot.exists()) return [];
+    const value = snapshot.val();
+    return Object.keys(value).filter((id) => value[id]);
+  } catch (error) {
+    console.error('購入済み商品の取得エラー:', error);
+    return null;
+  }
+};
+
+// ショップで商品を買う。結果は { ok: true } または { ok: false, reason }
+//   reason: 'login'(ログイン前) / 'bought'(買い済み) / 'gems'(石が足りない) / 'error'
+// once が true の商品は、購入済みの記録を先に取り(二重購入を防ぐ)、石を引いてから、カードを渡す
+window.purchaseShopItem = async function(itemId, price, cardIds, once) {
+  if (!currentUser) return { ok: false, reason: 'login' };
+  const base = 'players/' + currentUser.uid;
+  const flagRef = ref(database, base + '/purchases/' + itemId);
+  try {
+    if (once) {
+      const flag = await runTransaction(flagRef, (current) => (current ? undefined : true));
+      if (!flag.committed) return { ok: false, reason: 'bought' };
+    }
+    const gems = await addGems(-price);
+    if (gems === null) {
+      if (once) await set(flagRef, null);   // 石が足りなかったので、購入済みの記録を戻す
+      return { ok: false, reason: 'gems' };
+    }
+    const updates = {};
+    cardIds.forEach((id) => { updates[id] = true; });
+    const ownedRef = ref(database, base + '/ownedCards');
+    const snapshot = await get(ownedRef);
+    if (snapshot.exists() && Array.isArray(snapshot.val())) {
+      snapshot.val().forEach((id) => { if (typeof id === 'string') updates[id] = true; });
+      await set(ownedRef, updates);   // 配列で保存されていたときは、{カードid: true} の形にそろえる
+    } else {
+      await update(ownedRef, updates);
+    }
+    return { ok: true };
+  } catch (error) {
+    console.error('購入エラー:', error);
+    return { ok: false, reason: 'error' };
+  }
+};
+
 // ===== Googleアカウントとの連携 =====
 
 // 連携の状態を返す。ログイン処理中なら null

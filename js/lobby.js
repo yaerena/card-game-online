@@ -640,6 +640,67 @@ function openShop() {
   selectShopTab('shop');
   selectShopCategory('general');
   $('shopScreen').classList.remove('hidden');
+  renderShopItems();
+}
+
+// 汎用カードの欄に商品を並べる。1回限りの商品は、買ったあとは「購入済み」になる
+let purchasedItemIds = [];
+let shopBusy = false;
+async function renderShopItems() {
+  const ids = window.getPurchasedItemIds ? await window.getPurchasedItemIds() : null;
+  if (Array.isArray(ids)) purchasedItemIds = ids;
+  const box = $('shopItems-general');
+  box.textContent = '';
+  const grid = document.createElement('div');
+  grid.className = 'shop-grid';
+  SHOP_ITEMS.forEach(item => {
+    const bought = item.once && purchasedItemIds.includes(item.id);
+    const tile = document.createElement('div');
+    tile.className = 'shop-item' + (bought ? ' bought' : '');
+    const img = document.createElement('img');
+    img.className = 'shop-item-image';
+    img.src = item.image;
+    img.alt = item.name;
+    const name = document.createElement('div');
+    name.className = 'shop-item-name';
+    name.textContent = item.name;
+    const note = document.createElement('div');
+    note.className = 'shop-item-note';
+    note.textContent = item.once ? '1回限り' : '';
+    const buy = document.createElement('button');
+    buy.type = 'button';
+    buy.className = 'shop-buy';
+    buy.disabled = bought;
+    if (bought) {
+      buy.textContent = '購入済み';
+    } else {
+      const gem = document.createElement('img');
+      gem.className = 'gem-icon';
+      gem.src = 'images/gem.png';
+      gem.alt = '石';
+      buy.append(gem, document.createTextNode(item.price.toLocaleString()));
+      buy.addEventListener('click', () => buyShopItem(item));
+    }
+    tile.append(img, name, note, buy);
+    grid.appendChild(tile);
+  });
+  box.appendChild(grid);
+}
+
+async function buyShopItem(item) {
+  if (shopBusy) return;
+  if (!window.purchaseShopItem) { alert('ログインが終わっていないため、まだ買えません。'); return; }
+  if (!confirm(item.name + ' を ' + item.price.toLocaleString() + ' 石で買いますか?' + (item.once ? '\n(1回しか買えません)' : ''))) return;
+  shopBusy = true;
+  const result = await window.purchaseShopItem(item.id, item.price, item.cardIds, item.once);
+  shopBusy = false;
+  if (result.ok) {
+    await refreshOwnedCards();
+    alert(item.name + ' を購入しました!(カード ' + item.cardIds.length + '種が図鑑・デッキ編集に追加されます)');
+  } else {
+    alert({ bought: 'この商品はすでに購入済みです。', gems: '石が足りません。', login: 'ログインが終わっていないため、まだ買えません。' }[result.reason] || '購入に失敗しました。もう一度お試しください。');
+  }
+  renderShopItems();
 }
 
 document.querySelectorAll('.shop-tab').forEach(button => {

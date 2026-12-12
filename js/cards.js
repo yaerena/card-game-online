@@ -102,6 +102,16 @@ const CARDS = [
     text: '装備可能:騎士。装備時、ATK+800。' }
 ];
 
+// ショップで売る商品(汎用カードの欄に、上から順に並ぶ)
+//   id    : 商品の id。一度付けたら変えないこと(購入済みの記録に使う)
+//   price : 値段(石)
+//   once  : true なら、1人1回しか買えない
+//   cardIds : 買うと手に入るカードの id の一覧
+const SHOP_ITEMS = [
+  { id: 'starter_deck', name: 'スターターデッキ', image: 'images/starter-deck.png', price: 3000, once: true,
+    cardIds: CARDS.map(c => c.id) }   // 今あるカードがすべて入る。中身を決めたら、ここを id の一覧に書き換える
+];
+
 // 持っているカードの id の一覧(まだ誰も持っていないので空)
 // 今後、Firebaseに保存した所持カードを読み込んでここに入れる予定
 let ownedCardIds = [];
