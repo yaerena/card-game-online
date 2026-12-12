@@ -424,6 +424,7 @@
     const c = card.onCast;
     if (!c) return;
     if (c.draw) await drawCards(side, card, c.draw, wait);
+    if (c.graveToMana) await graveToMana(side, card);
   }
 
   function renderField(justSummoned) {
@@ -1599,6 +1600,29 @@
     renderHand();
     if (freed) flashNote(freed.name + ' の封印が解けました');
   }
+  // 墓地からカードを取り除く(枚数の表示も更新する)
+  function removeFromGrave(side, card) {
+    if (side === 'own') {
+      const i = ownGrave.indexOf(card); if (i >= 0) ownGrave.splice(i, 1);
+      renderPile(document.getElementById('bfGravePile'), ownGrave.length);
+      document.getElementById('bfGrave').textContent = ownGrave.length;
+    } else {
+      const i = oppGrave.indexOf(card); if (i >= 0) oppGrave.splice(i, 1);
+    }
+  }
+  // 墓地から1枚を選んで、レスト状態でマナゾーンに置く(魔力回収の護符)。発動したカード自身は選べない。
+  // 相手のCPUはサポートを発動しないので、いまは自分の側だけ
+  async function graveToMana(side, card) {
+    if (side !== 'own') return;
+    const run = runId;
+    const list = ownGrave.filter(c => c !== card);
+    if (!list.length) { flashNote(card.name + ' の効果: 墓地にカードがありません'); return; }
+    const chosen = await pickFromLooked('「' + card.name + '」: 墓地から1枚を選んでください', 'レスト状態でマナゾーンに置かれます。', list, () => true, '置かない');
+    if (run !== runId) return;
+    if (!chosen) { flashNote('マナゾーンには置きませんでした'); return; }
+    removeFromGrave('own', chosen);
+    sendToMana('own', chosen);
+  }
   // 破壊されたカードを、墓地ではなくマナゾーンへ、レスト状態で置く。次のスタンドフェイズでスタンドに戻る
   function sendToMana(side, card) {
     if (side === 'own') { manaCards.push({ card, tapped: true, locked: false }); renderMana(); }
@@ -1683,7 +1707,8 @@
   // ブロックするユニットを、場のスタンド状態のユニットの中から選ぶ。やめたら null
   let blockPicker = null;
   // 山札の上から見たカードの一覧を出して、対象(isTarget)から1枚を選ぶ。「召喚しない」を選ぶと null を返す
-  function pickFromLooked(title, note, list, isTarget) {
+  const typeLabelOf = (c) => { const g = TAG_GROUPS.find(g => g.id === 'type'); const t = g && g.tags.find(t => (c.tags || []).includes(t.id)); return t ? t.label : ''; };
+  function pickFromLooked(title, note, list, isTarget, cancelLabel) {
     return new Promise(resolve => {
       const o = overlayEl();
       o.textContent = '';
@@ -1702,14 +1727,14 @@
         b.disabled = !ok;
         b.innerHTML = '<b></b><span></span>';
         b.querySelector('b').textContent = c.name;
-        b.querySelector('span').textContent = (getCardType(c) === 'normal' ? 'ATK ' + cardAtk(c) + ' / HP ' + cardHp(c) : '');
+        b.querySelector('span').textContent = (c.atk != null && c.hp != null ? 'ATK ' + cardAtk(c) + ' / HP ' + cardHp(c) : typeLabelOf(c));   // スペルなどは、仮のATK/HPを出さず種類を出す
         if (ok) b.addEventListener('click', () => finish(c));
         box.querySelector('.bf-look').appendChild(b);
       });
       const none = document.createElement('button');
       none.type = 'button';
       none.className = 'menu-btn back';
-      none.textContent = '召喚しない';
+      none.textContent = cancelLabel || '召喚しない';
       none.addEventListener('click', () => finish(null));
       box.querySelector('.bf-ask-buttons').appendChild(none);
       o.appendChild(box);

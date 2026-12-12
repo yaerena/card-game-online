@@ -28,7 +28,7 @@ const TAG_GROUPS = [
 //   evolveFrom : エーススペックだけが持つ。進化前ユニットのカードid。デッキに最低1枚そのカードが必要
 //   back   : アニマだけが持つ。裏(オリジン)の面の情報(name、weaponType、atkBonus、hitBonus、text)
 //   trigger : true にすると、ライフトリガーを持つ(ライフが減って手札に入るとき、無償で発動するか、手札に加えるかを選べる)。効果の中身は、これから実装
-//   onCast : スペル・サポートの効果(戦闘で動く)。いまは { draw: 枚数 } だけ。手札から発動したときと、トリガーで無償発動したときに動く
+//   onCast : スペル・サポートの効果(戦闘で動く)。{ draw: 枚数 } か { graveToMana: true }(墓地から1枚を選んで、レスト状態でマナゾーンに置く)。手札から発動したときと、トリガーで無償発動したときに動く
 //   enter  : 登場時の効果(戦闘で動く)。いまは { draw: 枚数 } だけ。自分も相手も、場に出たときに発動する
 //   onDestroy : 破壊されたときの効果(戦闘で動く)。いまは { toMana: true }(墓地へ行かず、レスト状態でマナゾーンに置かれる)だけ
 //   equipRace : ウェポンだけが持つ。装備できる種族のタグid(例: 'race_knight')。未設定なら制限なし
@@ -96,6 +96,7 @@ const CARDS = [
   { id: 'card_014', number: 14, name: '魔力回収の護符',
     tags: ['type_support', 'color_none', 'cost_0'],
     cost: 0,
+    onCast: { graveToMana: true },
     text: '墓地から1枚をマナゾーンに置く。' },
   // ---- ウェポン ----
   { id: 'card_015', number: 15, name: 'ロングソード',
