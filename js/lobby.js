@@ -793,8 +793,8 @@ $('closeShop').addEventListener('click', () => {
 });
 
 // ===== バッグ(買った商品が入る。開けるとカードが手に入る) =====
-// 上のページ: カード(持っているカード)/ デッキ(デッキのレシピ)/ サプライ(まだ開けていない商品)
-let bagTab = 'supply';
+// 上のページ: カード(持っているカード)/ パック(まだ開けていないカードパック・構築済みデッキ)/ デッキ(デッキのレシピ)/ サプライ(これから)
+let bagTab = 'packs';
 async function openBag() {
   $('bagScreen').classList.remove('hidden');
   await renderBag();
@@ -843,7 +843,8 @@ async function renderBag() {
   box.textContent = '';
   if (bagTab === 'cards') return renderBagCards(box);
   if (bagTab === 'decks') return renderBagDecks(box);
-  return renderBagSupply(box);
+  if (bagTab === 'supply') return bagMessage(box, 'サプライは準備中です。');
+  return renderBagPacks(box);
 }
 
 // カード: 持っているカードを、枚数つきで並べる
@@ -877,7 +878,7 @@ async function renderBagDecks(box) {
   const ids = window.getRecipeIds ? await window.getRecipeIds() : null;
   if (!ids) return bagMessage(box, 'レシピを読み込めませんでした。');
   const items = SHOP_ITEMS.filter(item => item.recipe && ids.includes(item.id));
-  if (!items.length) return bagMessage(box, 'デッキのレシピはまだありません。デッキの商品を買って、サプライから開けると手に入ります。');
+  if (!items.length) return bagMessage(box, 'デッキのレシピはまだありません。デッキの商品を買って、パックから開けると手に入ります。');
   const grid = document.createElement('div');
   grid.className = 'shop-grid';
   items.forEach(item => {
@@ -907,8 +908,8 @@ async function useRecipe(item) {
   await noticeDialog(saved ? 'デッキ' + (picked + 1) + 'に ' + item.name + ' を適応しました。' : '適応に失敗しました。もう一度お試しください。');
 }
 
-// サプライ: まだ開けていない商品
-async function renderBagSupply(box) {
+// パック: まだ開けていないカードパック・構築済みデッキ
+async function renderBagPacks(box) {
   const items = window.getBagItems ? await window.getBagItems() : null;
   const grid = document.createElement('div');
   grid.className = 'shop-grid';
@@ -919,7 +920,7 @@ async function renderBagSupply(box) {
     any = true;
     grid.appendChild(makeItemTile(item, '所持 ' + n + ' 個', '開ける', () => openBagItemFor(item)));
   });
-  if (!any) return bagMessage(box, items ? 'サプライはありません。' : 'バッグを読み込めませんでした。');
+  if (!any) return bagMessage(box, items ? 'パックはありません。' : 'バッグを読み込めませんでした。');
   box.appendChild(grid);
 }
 
