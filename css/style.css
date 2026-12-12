@@ -748,8 +748,8 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-standby-label { left: 50%; top: 31.5%; }
 .bf-hand-label { left: 50%; top: 63.5%; z-index: 3; }
 /* ライン: カードを縦にしたときの形(5:7) */
-.bf-attack { left: 50%; top: 2%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, 6.6cqw); gap: 1.2cqw; }
-.bf-standby { left: 50%; top: 38%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(5, 6.6cqw); gap: 1.2cqw; }
+.bf-attack { left: 50%; top: 0%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, 6.6cqw); gap: 2.4cqw; }   /* 枠の間を広めにして、カードの下の数字(ATK/HP)を読みやすくする */
+.bf-standby { left: 50%; top: 41.5%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(5, 6.6cqw); gap: 2.4cqw; }
 .bf-slot {
   display: flex;
   align-items: center;
@@ -886,8 +886,8 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .battle-opp .bf-grave:hover { filter: none; }
 .battle-opp .bf-deck { left: 2.8%; top: 1%; width: 10.4%; height: 56%; cursor: default; }
 .battle-opp .bf-anima { left: 14.4%; top: 2%; width: 9.2%; height: 36%; }
-.battle-opp .bf-standby { top: 20%; }
-.battle-opp .bf-attack { top: 54%; }
+.battle-opp .bf-standby { top: 17%; }
+.battle-opp .bf-attack { top: 58.5%; }
 .battle-opp .bf-hand { left: 23.4%; top: 0; width: 53%; height: 20%; }
 .battle-opp .bf-hand-card { top: calc(-5.5cqw - var(--offset) * var(--offset) * 0.15cqw); transform: rotate(calc(var(--offset) * -3deg)); transform-origin: 50% -20%; cursor: default; }
 .battle-opp .bf-hand-card:hover { transform: rotate(calc(var(--offset) * -3deg)); }
@@ -1193,3 +1193,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-stat .down { color: #ff8f8f; }
 /* レスト(横向き)のカードでも、数字は読める向き・カードの真下に出す */
 .bf-slot.filled.rested .bf-stat { left: calc(100% + 0.9cqw); top: 50%; translate: -50% -50%; rotate: -90deg; margin-top: 0; }
+
+/* 相手のカードの数字は、盤面が上下逆さまでも、自分から読める向き(正立)にする */
+.battle-opp .bf-stat { rotate: 180deg; }
+.battle-opp .bf-slot.filled.rested .bf-stat { rotate: 90deg; }
