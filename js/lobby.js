@@ -256,9 +256,9 @@ $('deckDelete').addEventListener('click', async () => {
   const id = settingsDeckId;
   if (!await askDialog('「' + deckName(id) + '」を削除しますか?\n(中のカードは、ほかの編成で使えるようになります)', '削除する')) return;
   const rest = deckList.filter(d => d.id !== id);
-  const saved = await window.saveDeckList(rest);
-  if (!saved) { message.textContent = '削除に失敗しました。もう一度お試しください。'; return; }
-  await window.saveDeck(id, []);
+  // 先にデッキのデータ(入れていたカードの記録)を消し、そのあと一覧から外す。途中で失敗しても、データだけが残ることはない
+  if (!await window.saveDeck(id, [])) { message.textContent = '削除に失敗しました。もう一度お試しください。'; return; }
+  if (!await window.saveDeckList(rest)) { message.textContent = '削除に失敗しました。もう一度お試しください。'; return; }
   if (window.getCurrentDeckId && await window.getCurrentDeckId() === id) await window.setCurrentDeckId(rest[0].id);   // 使用中だった編成なら、先頭の編成に切り替える
   $('deckSettings').classList.add('hidden');
   await renderDeckScreen();
