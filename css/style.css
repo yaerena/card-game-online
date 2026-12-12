@@ -522,7 +522,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .oa-card { position: absolute; z-index: 5; left: 50%; top: 50%; width: 240px; height: 336px; margin: -168px 0 0 -120px; display: none;
   transform-style: preserve-3d; cursor: pointer; }
 .oa-card.show { display: block; }
-.oa-next { z-index: 4; cursor: default; pointer-events: none; translate: 56px 18px; scale: 0.97; filter: brightness(0.8); }
+.oa-next { z-index: 4; cursor: default; pointer-events: none; filter: brightness(0.85); }   /* 手前のカードの真下にぴったり重ねる。カードをずらすと見える */
 .oa-face { position: absolute; inset: 0; box-sizing: border-box; border: 3px solid #f4d99a; border-radius: 14px; backface-visibility: hidden;
   box-shadow: 0 16px 36px #000b; }
 .oa-back { background: var(--card-back-bg); }

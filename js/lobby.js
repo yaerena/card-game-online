@@ -1032,7 +1032,6 @@ function playOpenAnimation(item) {
       card.classList.add('show');
       if (i < ids.length - 1) { fillFront(next, CARDS.find(x => x.id === ids[i + 1])); next.classList.add('show'); }
       else next.classList.remove('show');
-      if (i > 0) card.animate([{ translate: '56px 18px', scale: '0.97' }, { translate: '0 0', scale: '1' }], { duration: 160, easing: 'ease-out' });   // 下のカードが手前に来る
       count.textContent = (i + 1) + ' / ' + ids.length;
       hint.textContent = i === ids.length - 1 ? 'クリックで一覧を見る' : 'クリックで右へ(スライドはずらした向きへ)めくる';
       exitDir = 1;
