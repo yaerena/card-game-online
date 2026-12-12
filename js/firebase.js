@@ -323,21 +323,33 @@ window.setCurrentDeckId = async function(deckId) {
   }
 };
 
-// 持っているカードの id の一覧(未保存なら空配列、取得できないときは null)
-// Firebaseの players/{ユーザーID}/ownedCards に、id の配列、または {カードid: true} の形で入れておく
-window.getOwnedCardIds = async function() {
+// 持っているカードの枚数 { カードid: 枚数 }(未保存なら {}、取得できないときは null)
+// Firebaseの players/{ユーザーID}/ownedCards に、{カードid: 枚数} の形で入れておく
+// (昔の形式の id の配列や {カードid: true} は、1種4枚あるものとして読む)
+window.getOwnedCardCounts = async function() {
   if (!currentUser) return null;
   try {
     const snapshot = await get(ref(database, 'players/' + currentUser.uid + '/ownedCards'));
-    if (!snapshot.exists()) return [];
-    const value = snapshot.val();
-    if (Array.isArray(value)) return value.filter((id) => typeof id === 'string');
-    return Object.keys(value).filter((id) => value[id]);
+    return normalizeOwnedCards(snapshot.exists() ? snapshot.val() : null);
   } catch (error) {
     console.error('所持カードの取得エラー:', error);
     return null;
   }
 };
+const LEGACY_COPIES = 4;
+function normalizeOwnedCards(value) {
+  const counts = {};
+  if (Array.isArray(value)) {
+    value.forEach((id) => { if (typeof id === 'string') counts[id] = LEGACY_COPIES; });
+  } else if (value && typeof value === 'object') {
+    Object.keys(value).forEach((id) => {
+      const v = value[id];
+      if (typeof v === 'number' && v > 0) counts[id] = v;
+      else if (v === true) counts[id] = LEGACY_COPIES;
+    });
+  }
+  return counts;
+}
 
 // ショップの購入済み商品の id の一覧(取得できないときは null)
 window.getPurchasedItemIds = async function() {
@@ -356,7 +368,7 @@ window.getPurchasedItemIds = async function() {
 // ショップで商品を買う。結果は { ok: true } または { ok: false, reason }
 //   reason: 'login'(ログイン前) / 'bought'(買い済み) / 'gems'(石が足りない) / 'error'
 // once が true の商品は、購入済みの記録を先に取り(二重購入を防ぐ)、石を引いてから、カードを渡す
-window.purchaseShopItem = async function(itemId, price, cardIds, once) {
+window.purchaseShopItem = async function(itemId, price, cards, once) {   // cards: { カードid: 枚数 }
   if (!currentUser) return { ok: false, reason: 'login' };
   const base = 'players/' + currentUser.uid;
   const flagRef = ref(database, base + '/purchases/' + itemId);
@@ -370,16 +382,11 @@ window.purchaseShopItem = async function(itemId, price, cardIds, once) {
       if (once) await set(flagRef, null);   // 石が足りなかったので、購入済みの記録を戻す
       return { ok: false, reason: 'gems' };
     }
-    const updates = {};
-    cardIds.forEach((id) => { updates[id] = true; });
     const ownedRef = ref(database, base + '/ownedCards');
     const snapshot = await get(ownedRef);
-    if (snapshot.exists() && Array.isArray(snapshot.val())) {
-      snapshot.val().forEach((id) => { if (typeof id === 'string') updates[id] = true; });
-      await set(ownedRef, updates);   // 配列で保存されていたときは、{カードid: true} の形にそろえる
-    } else {
-      await update(ownedRef, updates);
-    }
+    const counts = normalizeOwnedCards(snapshot.exists() ? snapshot.val() : null);
+    Object.keys(cards).forEach((id) => { counts[id] = (counts[id] || 0) + cards[id]; });
+    await set(ownedRef, counts);
     return { ok: true };
   } catch (error) {
     console.error('購入エラー:', error);

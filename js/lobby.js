@@ -272,10 +272,11 @@ let editingDeckId = null;
 let editingDeckCards = []; // デッキに入れたカード(カード実装後に使用)
 let editingDeckLoaded = false; // 保存済みのデッキを読み込めたか
 
+let ownedCardCounts = {};   // 持っているカードの枚数 { カードid: 枚数 }
 // 持っているカードの記録を、Firebaseから読み込み直す(取得できないときは、いまの記録のまま)
 async function refreshOwnedCards() {
-  const ids = window.getOwnedCardIds ? await window.getOwnedCardIds() : null;
-  if (Array.isArray(ids)) ownedCardIds = ids;
+  const counts = window.getOwnedCardCounts ? await window.getOwnedCardCounts() : null;
+  if (counts) { ownedCardCounts = counts; ownedCardIds = Object.keys(counts); }
 }
 
 // デッキに入っている、そのカードの枚数
@@ -310,7 +311,7 @@ function renderCardList() {
       const count = countInDeck(card.id);
       if (count > 0) {
         info.textContent = getCardType(card) === 'normal'
-          ? 'デッキ内 ' + count + '/' + DECK_RULES.maxCopies
+          ? 'デッキ内 ' + count + '/' + Math.min(DECK_RULES.maxCopies, ownedCardCounts[card.id] || 0)
           : 'デッキに入っています';
       }
       item.append(face, name, info);
@@ -405,8 +406,11 @@ function addCardToDeck(card) {
       message.textContent = '通常のカードは' + DECK_RULES.normalCount + '枚までです。';
       return;
     }
-    if (countInDeck(card.id) >= DECK_RULES.maxCopies) {
-      message.textContent = '「' + card.name + '」は' + DECK_RULES.maxCopies + '枚までです。';
+    const limit = Math.min(DECK_RULES.maxCopies, ownedCardCounts[card.id] || 0);
+    if (countInDeck(card.id) >= limit) {
+      message.textContent = limit < DECK_RULES.maxCopies
+        ? '「' + card.name + '」は' + limit + '枚しか持っていません。'
+        : '「' + card.name + '」は' + DECK_RULES.maxCopies + '枚までです。';
       return;
     }
   } else {
@@ -692,11 +696,11 @@ async function buyShopItem(item) {
   if (!window.purchaseShopItem) { alert('ログインが終わっていないため、まだ買えません。'); return; }
   if (!confirm(item.name + ' を ' + item.price.toLocaleString() + ' 石で買いますか?' + (item.once ? '\n(1回しか買えません)' : ''))) return;
   shopBusy = true;
-  const result = await window.purchaseShopItem(item.id, item.price, item.cardIds, item.once);
+  const result = await window.purchaseShopItem(item.id, item.price, item.cards, item.once);
   shopBusy = false;
   if (result.ok) {
     await refreshOwnedCards();
-    alert(item.name + ' を購入しました!(カード ' + item.cardIds.length + '種が図鑑・デッキ編集に追加されます)');
+    alert(item.name + ' を購入しました!(カード ' + Object.values(item.cards).reduce((a, b) => a + b, 0) + '枚が手に入りました)');
   } else {
     alert({ bought: 'この商品はすでに購入済みです。', gems: '石が足りません。', login: 'ログインが終わっていないため、まだ買えません。' }[result.reason] || '購入に失敗しました。もう一度お試しください。');
   }

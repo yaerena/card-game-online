@@ -106,10 +106,12 @@ const CARDS = [
 //   id    : 商品の id。一度付けたら変えないこと(購入済みの記録に使う)
 //   price : 値段(石)
 //   once  : true なら、1人1回しか買えない
-//   cardIds : 買うと手に入るカードの id の一覧
+//   cards : 買うと手に入るカード。{ カードid: 枚数 } の形
 const SHOP_ITEMS = [
   { id: 'starter_deck', name: 'スターターデッキ', image: 'images/starter-deck.png', price: 3000, once: true,
-    cardIds: CARDS.map(c => c.id) }   // 今あるカードがすべて入る。中身を決めたら、ここを id の一覧に書き換える
+    // 今あるカードがすべて入る: ユニット・スペル・サポートは4枚ずつ、エーススペック・アニマは1枚ずつ、ウェポンは2枚
+    cards: Object.fromEntries(CARDS.map(c => [c.id,
+      c.tags.includes('type_ace') || c.tags.includes('type_anima') ? 1 : c.tags.includes('type_weapon') ? 2 : 4])) }
 ];
 
 // 持っているカードの id の一覧(まだ誰も持っていないので空)
