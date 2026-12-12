@@ -332,6 +332,9 @@ function renderCardList() {
       const name = document.createElement('div');
       name.className = 'zukan-name';
       name.textContent = card.name;
+      const owned = document.createElement('div');
+      owned.className = 'open-result-count';
+      owned.textContent = '×' + (ownedCardCounts[card.id] || 0);   // 持っている枚数
       const info = document.createElement('div');
       info.className = 'deck-copy-info';
       const count = countInDeck(card.id);
@@ -340,7 +343,7 @@ function renderCardList() {
           ? 'デッキ内 ' + count + '/' + Math.min(DECK_RULES.maxCopies, ownedCardCounts[card.id] || 0)
           : 'デッキに入っています';
       }
-      item.append(face, name, info);
+      item.append(face, name, owned, info);
       item.addEventListener('click', () => openCardZoom(card));
       // ドラッグして左のデッキの枠に落とすと、デッキに入る
       setupPointerDrag(item, {
