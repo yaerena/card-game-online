@@ -7,7 +7,7 @@ const TAG_GROUPS = [
   { id: 'type',   label: '種類',   tags: [{ id: 'type_ace', label: 'エーススペック' }, { id: 'type_anima', label: 'アニマ' }, { id: 'type_unit', label: 'ユニット' }, { id: 'type_spell', label: 'スペル' }, { id: 'type_support', label: 'サポート' }, { id: 'type_weapon', label: 'ウェポン' }] },
   { id: 'color',  label: '色',     tags: [{ id: 'color_none', label: '無色' }, { id: 'color_white', label: '白' }, { id: 'color_black', label: '黒' }, { id: 'color_red', label: '赤' }, { id: 'color_blue', label: '青' }, { id: 'color_yellow', label: '黄' }, { id: 'color_green', label: '緑' }] },
   { id: 'race',   label: '種族',   tags: [{ id: 'race_human',  label: '人間' },  { id: 'race_knight', label: '騎士' }] },
-  { id: 'cost',   label: 'コスト', tags: [{ id: 'cost_1', label: '1' }, { id: 'cost_2', label: '2' }, { id: 'cost_3', label: '3' }, { id: 'cost_4', label: '4' }, { id: 'cost_5', label: '5' }, { id: 'cost_6plus', label: '6以上' }] },
+  { id: 'cost',   label: 'コスト', tags: [{ id: 'cost_0', label: '0' }, { id: 'cost_1', label: '1' }, { id: 'cost_2', label: '2' }, { id: 'cost_3', label: '3' }, { id: 'cost_4', label: '4' }, { id: 'cost_5', label: '5' }, { id: 'cost_6plus', label: '6以上' }] },
   { id: 'effect', label: '効果',   tags: [{ id: 'effect_haste', label: '速効' }, { id: 'effect_guard', label: '守護' }, { id: 'effect_taunt', label: '挑発' }] }
 ];
 
@@ -27,6 +27,7 @@ const TAG_GROUPS = [
 //   image  : 絵のファイル(例: 'images/cards/card_001.png')。できたらここに入れるだけで表示される
 //   evolveFrom : エーススペックだけが持つ。進化前ユニットのカードid。デッキに最低1枚そのカードが必要
 //   back   : アニマだけが持つ。裏(オリジン)の面の情報(name、weaponType、atkBonus、hitBonus、text)
+//   trigger : true にすると、ライフトリガーを持つ(ライフが減って手札に入るとき、無償で発動するか、手札に加えるかを選べる)。効果の中身は、これから実装
 //   enter  : 登場時の効果(戦闘で動く)。いまは { draw: 枚数 } だけ。自分も相手も、場に出たときに発動する
 //   onDestroy : 破壊されたときの効果(戦闘で動く)。いまは { toMana: true }(墓地へ行かず、レスト状態でマナゾーンに置かれる)だけ
 //   weaponType : エーススペックが装備できるオリジンの武器種(例: '剣')。アニマの back.weaponType と同じときだけ装備できる(どちらかが未設定なら制限なし)
@@ -71,6 +72,28 @@ const CARDS = [
     tags: ['type_anima', 'color_none'],
     atk: 3800, hp: 4600,
     back: { name: '聖剣エクスカリバー', weaponType: '剣', atkBonus: 2500, text: '装備時、ATK+2500。' } },
+  // ---- スペル ----
+  { id: 'card_010', number: 10, name: '知識の探求',
+    tags: ['type_spell', 'color_none', 'cost_1'],
+    cost: 1, trigger: true,
+    text: '2枚ドローする。' },
+  { id: 'card_011', number: 11, name: '運命の再編',
+    tags: ['type_spell', 'color_blue', 'cost_3'],
+    cost: 3,
+    text: '手札をすべて山札に戻して、5枚ドローする。' },
+  { id: 'card_012', number: 12, name: '勇者の結束',
+    tags: ['type_spell', 'color_none', 'cost_6plus'],
+    cost: 7,
+    text: 'エーススペックが場にいるときしか使えない。エーススペック以外の場にいる人間ユニット1体のATKを、次の自分のターンまで+2000する。' },
+  // ---- サポート(いつもコスト0・1ターンに1枚まで) ----
+  { id: 'card_013', number: 13, name: '運命の羅針盤',
+    tags: ['type_support', 'color_none', 'cost_0'],
+    cost: 0,
+    text: '山札の上から2枚を見て、1枚を手札に加え、もう1枚を山札の一番下に置く。' },
+  { id: 'card_014', number: 14, name: '魔力回収の護符',
+    tags: ['type_support', 'color_none', 'cost_0'],
+    cost: 0,
+    text: '墓地から1枚をマナゾーンに置く。' },
 
   // ===== 仮のカード(ウェポン。動作確認用。本物のウェポンができたら消す) =====
   { id: 'card_901', number: 901, name: '【仮】鉄の剣',

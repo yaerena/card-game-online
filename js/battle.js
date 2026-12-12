@@ -2003,7 +2003,7 @@
     for (;;) {
       const free = oppMana.filter(m => !m.tapped && !m.locked);
       const slot = ['attack', 'standby'].map(z => ({ zone: z, index: oppField[z].indexOf(null) })).find(s => s.index >= 0);
-      const options = oppHandCards.filter(c => cardCost(c) <= free.length);
+      const options = oppHandCards.filter(c => cardCost(c) <= free.length && !isCastCard(c));   // スペル・サポートは場に出さない(相手はまだ発動できない)
       if (!slot || !options.length) break;
       const card = options[Math.floor(Math.random() * options.length)];
       free.slice(0, cardCost(card)).forEach(m => { m.tapped = true; m.locked = true; });   // コストぶんのマナを横向きにして暗くする
