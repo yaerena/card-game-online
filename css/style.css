@@ -493,6 +493,14 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .shop-item-count { color: #fff; font-size: 0.9rem; }
 .shop-item-count b { font-size: 1.1rem; }
 
+/* 画面の真ん中に出す確認・お知らせの窓 */
+.dialog-box { width: min(420px, 90vw); gap: 22px; align-items: center; }
+.dialog-message { margin: 0; color: #fff; text-align: center; line-height: 1.7; white-space: pre-line; }
+.dialog-buttons { display: flex; justify-content: center; gap: 16px; }
+.dialog-btn { min-width: 130px; padding: 10px 18px; border: 2px solid #f4d99a; border-radius: 10px; background: linear-gradient(180deg, #2a4d8f, #1a2f5c); color: #fff; font: inherit; font-weight: 850; cursor: pointer; }
+.dialog-btn.cancel { border-color: #a9c9ed; background: rgba(169, 201, 237, 0.18); color: #a9c1e1; }
+.dialog-btn:hover { filter: brightness(1.25); }
+
 /* 商品の並び(汎用カードなど) */
 .shop-grid { display: flex; flex-wrap: wrap; gap: 18px; padding: 18px; }
 .shop-item {

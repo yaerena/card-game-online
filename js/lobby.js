@@ -620,6 +620,28 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !$('cardZoom').classList.contains('hidden')) closeCardZoom();
 });
 
+// 画面の真ん中に出す窓。askDialog は「購入する/やめる」を選ばせ、noticeDialog は「OK」だけ。押した結果を待てる
+function showDialog(message, okLabel, cancelLabel) {
+  return new Promise(resolve => {
+    const modal = $('dialogModal');
+    $('dialogMessage').textContent = message;
+    $('dialogOk').textContent = okLabel;
+    $('dialogCancel').textContent = cancelLabel || '';
+    $('dialogCancel').style.display = cancelLabel ? '' : 'none';
+    modal.classList.remove('hidden');
+    const done = (value) => {
+      modal.classList.add('hidden');
+      $('dialogOk').onclick = $('dialogCancel').onclick = null;
+      resolve(value);
+    };
+    $('dialogOk').onclick = () => done(true);
+    $('dialogCancel').onclick = () => done(false);
+    $('dialogOk').focus();
+  });
+}
+const askDialog = (message, okLabel = 'OK', cancelLabel = 'やめる') => showDialog(message, okLabel, cancelLabel);
+const noticeDialog = (message) => showDialog(message, 'OK', '');
+
 // ===== ショップ画面 =====
 // 選んだボタンだけを濃い色(active)にして、対応するページを表示する
 function selectShopTab(tab) {
@@ -695,15 +717,15 @@ async function renderShopItems() {
 
 async function buyShopItem(item) {
   if (shopBusy) return;
-  if (!window.purchaseShopItem) { alert('ログインが終わっていないため、まだ買えません。'); return; }
-  if (!confirm(item.name + ' を ' + item.price.toLocaleString() + ' 石で買いますか?' + (item.once ? '\n(1回しか買えません)' : ''))) return;
+  if (!window.purchaseShopItem) { await noticeDialog('ログインが終わっていないため、まだ買えません。'); return; }
+  if (!await askDialog(item.name + ' を ' + item.price.toLocaleString() + ' 石で買いますか?' + (item.once ? '\n(1回しか買えません)' : ''), '購入する')) return;
   shopBusy = true;
   const result = await window.purchaseShopItem(item.id, item.price, item.once);
   shopBusy = false;
   if (result.ok) {
-    alert(item.name + ' を購入しました!バッグに入れました。バッグから開けると、カードが手に入ります。');
+    await noticeDialog(item.name + ' を購入しました!バッグに入れました。バッグから開けると、カードが手に入ります。');
   } else {
-    alert({ bought: 'この商品はすでに購入済みです。', gems: '石が足りません。', login: 'ログインが終わっていないため、まだ買えません。' }[result.reason] || '購入に失敗しました。もう一度お試しください。');
+    await noticeDialog({ bought: 'この商品はすでに購入済みです。', gems: '石が足りません。', login: 'ログインが終わっていないため、まだ買えません。' }[result.reason] || '購入に失敗しました。もう一度お試しください。');
   }
   renderShopItems();
 }
@@ -767,15 +789,15 @@ async function renderBag() {
 }
 async function openBagItemFor(item) {
   if (shopBusy) return;
-  if (!confirm(item.name + ' を開けますか?')) return;
+  if (!await askDialog(item.name + ' を開けますか?', '開ける')) return;
   shopBusy = true;
   const result = await window.openBagItem(item.id, item.cards);
   shopBusy = false;
   if (result.ok) {
     await refreshOwnedCards();
-    alert(item.name + ' を開けました!カード ' + Object.values(item.cards).reduce((a, b) => a + b, 0) + '枚が手に入りました。');
+    await noticeDialog(item.name + ' を開けました!カード ' + Object.values(item.cards).reduce((a, b) => a + b, 0) + '枚が手に入りました。');
   } else {
-    alert(result.reason === 'empty' ? 'バッグに入っていません。' : '開けるのに失敗しました。もう一度お試しください。');
+    await noticeDialog(result.reason === 'empty' ? 'バッグに入っていません。' : '開けるのに失敗しました。もう一度お試しください。');
   }
   renderBag();
 }
