@@ -221,6 +221,12 @@
     cardToGrave('own', card);
     flashNote(card.name + ' を発動しました');
     if (card.heal) await healFlow(card.heal);
+    if (card.onCast) {                      // 効果が終わるまで、ほかの操作を止める
+      const run = runId;
+      busy = true; updateDevButtons();
+      try { await castEffect('own', card, sleep); }
+      finally { if (run === runId) { busy = false; updateDevButtons(); } }
+    }
   }
   // エーススペック: コストを払って、場にある「進化前ユニット」(card.evolveFrom)の上に重ねて進化召喚する。進化前のユニットは下に入る
   const isAce = (card) => getCardType(card) === 'ace';
@@ -390,25 +396,34 @@
       await onEnter(side, chosen, wait);   // 召喚されたユニットの「登場時」効果も発動する
       return;
     }
-    if (e.draw) {
-      flashNote((side === 'own' ? '' : '相手の') + card.name + ' の効果: ' + e.draw + '枚ドロー');
-      for (let i = 0; i < e.draw; i++) {
-        if (run !== runId) return;
-        if (side === 'own') {
-          if (deckCount < 1 || handCards.length >= MAX_HAND) break;
-          const pool = CARDS.filter(c => getCardType(c) === 'normal');
-          const drawn = gameActive ? ownDeck.shift() : Object.assign({}, pool[Math.floor(Math.random() * pool.length)]);
-          if (!drawn) break;
-          await drawCardAnim(drawn, 520);
-        } else {
-          if (!oppDeck.length || oppHandCards.length >= MAX_HAND) break;
-          oppHandCards.push(oppDeck.shift());
-          oppHandN = oppHandCards.length;
-          renderOppHand(oppHandN);
-          await wait(600);
-        }
+    if (e.draw) await drawCards(side, card, e.draw, wait);
+  }
+  // 山札から n 枚引く(登場時・スペル・トリガーの効果で共通)。山札が空か、手札が上限なら、引けるところまで
+  async function drawCards(side, card, n, wait) {
+    const run = runId;
+    flashNote((side === 'own' ? '' : '相手の') + card.name + ' の効果: ' + n + '枚ドロー');
+    for (let i = 0; i < n; i++) {
+      if (run !== runId) return;
+      if (side === 'own') {
+        if (deckCount < 1 || handCards.length >= MAX_HAND) break;
+        const pool = CARDS.filter(c => getCardType(c) === 'normal');
+        const drawn = gameActive ? ownDeck.shift() : Object.assign({}, pool[Math.floor(Math.random() * pool.length)]);
+        if (!drawn) break;
+        await drawCardAnim(drawn, 520);
+      } else {
+        if (!oppDeck.length || oppHandCards.length >= MAX_HAND) break;
+        oppHandCards.push(oppDeck.shift());
+        oppHandN = oppHandCards.length;
+        renderOppHand(oppHandN);
+        await wait(600);
       }
     }
+  }
+  // スペル・サポートの効果(card.onCast)。手札から発動したときと、トリガーで無償発動したときに動く
+  async function castEffect(side, card, wait) {
+    const c = card.onCast;
+    if (!c) return;
+    if (c.draw) await drawCards(side, card, c.draw, wait);
   }
 
   function renderField(justSummoned) {
@@ -1528,7 +1543,9 @@
       if (run !== undefined && run !== runId) return;
       if (choice === 'activate') {
         cardToGrave(side, card);
-        await showBanner((side === 'own' ? '' : '相手が') + 'トリガー発動: ' + card.name, 1400);   // 効果の中身は、まだ決まっていない
+        await showBanner((side === 'own' ? '' : '相手が') + 'トリガー発動: ' + card.name, 1400);
+        if (run !== undefined && run !== runId) return;
+        await castEffect(side, card, sleep);   // 手札から発動したときと同じ効果
       } else {
         cardToHand(side, card);
       }

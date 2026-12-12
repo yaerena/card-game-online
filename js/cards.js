@@ -28,6 +28,7 @@ const TAG_GROUPS = [
 //   evolveFrom : エーススペックだけが持つ。進化前ユニットのカードid。デッキに最低1枚そのカードが必要
 //   back   : アニマだけが持つ。裏(オリジン)の面の情報(name、weaponType、atkBonus、hitBonus、text)
 //   trigger : true にすると、ライフトリガーを持つ(ライフが減って手札に入るとき、無償で発動するか、手札に加えるかを選べる)。効果の中身は、これから実装
+//   onCast : スペル・サポートの効果(戦闘で動く)。いまは { draw: 枚数 } だけ。手札から発動したときと、トリガーで無償発動したときに動く
 //   enter  : 登場時の効果(戦闘で動く)。いまは { draw: 枚数 } だけ。自分も相手も、場に出たときに発動する
 //   onDestroy : 破壊されたときの効果(戦闘で動く)。いまは { toMana: true }(墓地へ行かず、レスト状態でマナゾーンに置かれる)だけ
 //   equipRace : ウェポンだけが持つ。装備できる種族のタグid(例: 'race_knight')。未設定なら制限なし
@@ -77,6 +78,7 @@ const CARDS = [
   { id: 'card_010', number: 10, name: '知識の探求',
     tags: ['type_spell', 'color_none', 'cost_1'],
     cost: 1, trigger: true,
+    onCast: { draw: 2 },
     text: '2枚ドローする。' },
   { id: 'card_011', number: 11, name: '運命の再編',
     tags: ['type_spell', 'color_blue', 'cost_3'],
