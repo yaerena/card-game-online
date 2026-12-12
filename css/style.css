@@ -131,8 +131,15 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 
 #deckScreen h2 {
   font-size: 32px;
-  margin-bottom: 30px;
+  margin: 0;
 }
+.deck-screen-inner { display: flex; flex-direction: column; height: 100%; }
+.deck-screen-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+.deck-add-btn { padding: 10px 22px; border: 2px solid #f4d99a; border-radius: 10px; background: linear-gradient(180deg, #2a4d8f, #1a2f5c); color: #fff; font: inherit; font-weight: 850; cursor: pointer; }
+.deck-add-btn:hover { filter: brightness(1.25); }
+#deckScreen .deck-list { flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: none; margin: 0; padding: 0 8px 80px 0; box-sizing: border-box; }
+.current-deck-options { max-height: 50vh; overflow-y: auto; }
+.owned-card.unavailable { opacity: 0.45; }
 
 .deck-list {
   display: flex;

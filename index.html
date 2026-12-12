@@ -33,37 +33,15 @@
  </nav>
  <button class="test-btn" id="testBattleButton">テスト</button><!-- 開発用: あとで消す -->
  <section id="deckScreen" class="hidden">
-  <h2>デッキ編成</h2>
-
-<div class="deck-item">
-  <div class="deck-cover" id="deckCover1">デッキ1</div>
-  <div class="deck-name">デッキ1</div>
-  <div class="deck-buttons">
-    <button class="deck-edit-btn" data-deck-id="1">編集</button>
-    <button>設定</button>
+  <div class="deck-screen-inner">
+   <div class="deck-screen-head">
+    <h2>デッキ編成</h2>
+    <button type="button" id="addDeck" class="deck-add-btn">＋ 追加</button>
+   </div>
+   <div class="deck-list" id="deckListBox"></div>
+   <button id="backToLobby">ロビーに戻る</button>
   </div>
-</div>
-
-<div class="deck-item">
-  <div class="deck-cover" id="deckCover2">デッキ2</div>
-  <div class="deck-name">デッキ2</div>
-  <div class="deck-buttons">
-    <button class="deck-edit-btn" data-deck-id="2">編集</button>
-    <button>設定</button>
-  </div>
-</div>
-
-<div class="deck-item">
-  <div class="deck-cover" id="deckCover3">デッキ3</div>
-  <div class="deck-name">デッキ3</div>
-  <div class="deck-buttons">
-    <button class="deck-edit-btn" data-deck-id="3">編集</button>
-    <button>設定</button>
-  </div>
-</div>
-
-  <button id="backToLobby">ロビーに戻る</button>
-</section>
+ </section>
 
  <section id="deckEditScreen" class="hidden" aria-label="デッキ編集">
   <div class="deck-edit-layout">
@@ -79,6 +57,19 @@
      <button type="button" id="saveDeckAndBack" class="deck-edit-save">保存して戻る</button>
     </div>
    </div>
+  </div>
+ </section>
+
+ <section id="deckSettings" class="card-filter-overlay hidden" role="dialog" aria-modal="true" style="z-index:300">
+  <div class="card-filter-box dialog-box">
+   <h2>編成の設定</h2>
+   <input type="text" id="deckNameInput" class="card-search" maxlength="20" placeholder="編成の名前" autocomplete="off" style="width:100%">
+   <div class="dialog-buttons">
+    <button type="button" id="deckNameSave" class="dialog-btn">名前を保存</button>
+    <button type="button" id="deckDelete" class="dialog-btn cancel">編成を削除</button>
+   </div>
+   <p id="deckSettingsMessage" class="deck-edit-message" aria-live="polite"></p>
+   <button type="button" id="deckSettingsClose" class="dialog-btn cancel">閉じる</button>
   </div>
  </section>
 
@@ -337,9 +328,6 @@
    <button class="close-mypage" id="closeCurrentDeck" type="button" aria-label="閉じる">×</button>
    <h2 id="currentDeckTitle">現在の編成</h2>
    <div class="current-deck-options">
-    <button type="button" class="current-deck-option" data-deck-id="1"><span class="current-deck-name">デッキ1</span><span class="current-deck-status"></span></button>
-    <button type="button" class="current-deck-option" data-deck-id="2"><span class="current-deck-name">デッキ2</span><span class="current-deck-status"></span></button>
-    <button type="button" class="current-deck-option" data-deck-id="3"><span class="current-deck-name">デッキ3</span><span class="current-deck-status"></span></button>
    </div>
    <p class="mypage-message" id="currentDeckMessage" aria-live="polite"></p>
   </div>

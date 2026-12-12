@@ -274,6 +274,37 @@ window.setLoginBonusDate = async function(dateString) {
 
 const getDeckRef = (deckId) => ref(database, 'players/' + currentUser.uid + '/decks/deck' + deckId);
 
+// 編成の一覧 [{ id, name }](未保存なら、デッキ1〜3。取得できないときは null)
+// Firebaseの players/{ユーザーID}/deckList に保存。カードの中身は、これとは別に decks/deck{id} にある
+window.getDeckList = async function() {
+  if (!currentUser) return null;
+  const defaults = [1, 2, 3].map((n) => ({ id: String(n), name: 'デッキ' + n }));
+  try {
+    const snapshot = await get(ref(database, 'players/' + currentUser.uid + '/deckList'));
+    if (!snapshot.exists()) return defaults;
+    const value = snapshot.val();
+    const list = (Array.isArray(value) ? value : Object.values(value))
+      .filter((d) => d && d.id !== undefined)
+      .map((d) => ({ id: String(d.id), name: typeof d.name === 'string' && d.name ? d.name : 'デッキ' + d.id }));
+    return list.length ? list : defaults;
+  } catch (error) {
+    console.error('編成の一覧の取得エラー:', error);
+    return null;
+  }
+};
+
+// 編成の一覧を保存(成功したら true)
+window.saveDeckList = async function(list) {
+  if (!currentUser) return false;
+  try {
+    await set(ref(database, 'players/' + currentUser.uid + '/deckList'), list.map((d) => ({ id: String(d.id), name: d.name })));
+    return true;
+  } catch (error) {
+    console.error('編成の一覧の保存エラー:', error);
+    return false;
+  }
+};
+
 // デッキに入れたカードの一覧を取得(未保存なら空配列)
 window.getDeck = async function(deckId) {
   if (!currentUser) return [];

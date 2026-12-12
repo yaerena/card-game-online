@@ -157,15 +157,54 @@ $('closeRoom').addEventListener('click', () => {
 document.querySelector('[data-placeholder="編成"]').addEventListener('click', () => {
   $('mainMenu').classList.add('hidden');
   $('deckScreen').classList.remove('hidden');
-  updateDeckCovers();
+  renderDeckScreen();
 });
 
-// 編成の枠に、そのデッキのエーススペックを出す(エーススペックが入っていなければ「デッキ1」などの文字のまま)
+// ===== 編成の一覧(好きなだけ作れる。多いときはスクロール) =====
+let deckList = [];   // [{ id, name }]
+async function loadDeckList() {
+  const list = window.getDeckList ? await window.getDeckList() : null;
+  if (list) deckList = list;
+}
+const deckName = (id) => { const d = deckList.find(x => x.id === String(id)); return d ? d.name : 'デッキ' + id; };
+
+async function renderDeckScreen() {
+  await loadDeckList();
+  const box = $('deckListBox');
+  box.textContent = '';
+  deckList.forEach(deck => {
+    const item = document.createElement('div');
+    item.className = 'deck-item';
+    const cover = document.createElement('div');
+    cover.className = 'deck-cover';
+    cover.dataset.cover = deck.id;
+    cover.textContent = deck.name;
+    const name = document.createElement('div');
+    name.className = 'deck-name';
+    name.textContent = deck.name;
+    const buttons = document.createElement('div');
+    buttons.className = 'deck-buttons';
+    const edit = document.createElement('button');
+    edit.className = 'deck-edit-btn';
+    edit.textContent = '編集';
+    edit.addEventListener('click', () => openDeckEditor(deck.id));
+    const settings = document.createElement('button');
+    settings.textContent = '設定';
+    settings.addEventListener('click', () => openDeckSettings(deck.id));
+    buttons.append(edit, settings);
+    item.append(cover, name, buttons);
+    box.appendChild(item);
+  });
+  updateDeckCovers();
+}
+
+// 編成の枠に、そのデッキのエーススペックを出す(エーススペックが入っていなければ、編成の名前のまま)
 async function updateDeckCovers() {
   if (!window.getDeck) return;
-  for (const id of [1, 2, 3]) {
-    const cover = $('deckCover' + id);
-    const ids = await window.getDeck(id);
+  for (const deck of deckList) {
+    const ids = await window.getDeck(deck.id);
+    const cover = document.querySelector('[data-cover="' + deck.id + '"]');
+    if (!cover) continue;
     const ace = Array.isArray(ids) ? CARDS.find(c => ids.includes(c.id) && c.tags.includes('type_ace')) : null;
     cover.textContent = '';
     cover.classList.toggle('has-ace', !!ace);
@@ -178,10 +217,52 @@ async function updateDeckCovers() {
       name.textContent = ace.name;
       cover.append(num, name);
     } else {
-      cover.textContent = 'デッキ' + id;
+      cover.textContent = deck.name;
     }
   }
 }
+
+// 追加: 新しい編成を、いちばん下に作る
+$('addDeck').addEventListener('click', async () => {
+  const id = String(deckList.reduce((m, d) => Math.max(m, Number(d.id) || 0), 0) + 1);
+  const saved = await window.saveDeckList(deckList.concat([{ id, name: 'デッキ' + id }]));
+  if (!saved) { await noticeDialog('編成を追加できませんでした。もう一度お試しください。'); return; }
+  await renderDeckScreen();
+  const box = $('deckListBox');
+  box.scrollTop = box.scrollHeight;
+});
+
+// 設定: 編成の名前を変える/編成を削除する
+let settingsDeckId = null;
+function openDeckSettings(id) {
+  settingsDeckId = String(id);
+  $('deckNameInput').value = deckName(id);
+  $('deckSettingsMessage').textContent = '';
+  $('deckSettings').classList.remove('hidden');
+}
+$('deckSettingsClose').addEventListener('click', () => $('deckSettings').classList.add('hidden'));
+$('deckNameSave').addEventListener('click', async () => {
+  const name = $('deckNameInput').value.trim();
+  const message = $('deckSettingsMessage');
+  if (!name) { message.textContent = '名前を入れてください。'; return; }
+  const saved = await window.saveDeckList(deckList.map(d => d.id === settingsDeckId ? { id: d.id, name } : d));
+  if (!saved) { message.textContent = '保存に失敗しました。もう一度お試しください。'; return; }
+  $('deckSettings').classList.add('hidden');
+  await renderDeckScreen();
+});
+$('deckDelete').addEventListener('click', async () => {
+  const message = $('deckSettingsMessage');
+  if (deckList.length <= 1) { message.textContent = '最後の編成は削除できません。'; return; }
+  const id = settingsDeckId;
+  if (!await askDialog('「' + deckName(id) + '」を削除しますか?\n(中のカードは、ほかの編成で使えるようになります)', '削除する')) return;
+  const rest = deckList.filter(d => d.id !== id);
+  const saved = await window.saveDeckList(rest);
+  if (!saved) { message.textContent = '削除に失敗しました。もう一度お試しください。'; return; }
+  await window.saveDeck(id, []);
+  if (window.getCurrentDeckId && await window.getCurrentDeckId() === id) await window.setCurrentDeckId(rest[0].id);   // 使用中だった編成なら、先頭の編成に切り替える
+  $('deckSettings').classList.add('hidden');
+  await renderDeckScreen();
+});
 
 $('backToLobby').addEventListener('click', () => {
   $('deckScreen').classList.add('hidden');
@@ -297,6 +378,7 @@ function setupPointerDrag(el, opts) {
 let editingDeckId = null;
 let editingDeckCards = []; // デッキに入れたカード(カード実装後に使用)
 let editingDeckLoaded = false; // 保存済みのデッキを読み込めたか
+let editingOtherUsed = {}; // ほかの編成が使っているカードの枚数 { カードid: 枚数 }
 
 let ownedCardCounts = {};   // 持っているカードの枚数 { カードid: 枚数 }
 // 持っているカードの記録を、Firebaseから読み込み直す(取得できないときは、いまの記録のまま)
@@ -334,14 +416,17 @@ function renderCardList() {
       name.textContent = card.name;
       const owned = document.createElement('div');
       owned.className = 'open-result-count';
-      owned.textContent = '×' + (ownedCardCounts[card.id] || 0);   // 持っている枚数
+      owned.textContent = '×' + availableCopies(card);   // この編成に入れられる枚数(持っている枚数 - ほかの編成で使っている枚数)
       const info = document.createElement('div');
       info.className = 'deck-copy-info';
       const count = countInDeck(card.id);
       if (count > 0) {
         info.textContent = getCardType(card) === 'normal'
-          ? 'デッキ内 ' + count + '/' + Math.min(DECK_RULES.maxCopies, ownedCardCounts[card.id] || 0)
+          ? 'デッキ内 ' + count + '/' + Math.min(DECK_RULES.maxCopies, availableCopies(card))
           : 'デッキに入っています';
+      } else if (availableCopies(card) < 1) {
+        info.textContent = '他の編成で使用中';
+        item.classList.add('unavailable');
       }
       face.appendChild(owned);
       item.append(face, name, info);
@@ -403,7 +488,7 @@ function renderDeckArea() {
   top.className = 'deck-top-row';
   const title = document.createElement('div');
   title.className = 'deck-title';
-  title.textContent = 'デッキ';
+  title.textContent = deckName(editingDeckId);
   const count = document.createElement('small');
   count.textContent = (normals.length + (ace ? 1 : 0) + (anima ? 1 : 0)) + '/' + DECK_TOTAL + '枚';
   title.appendChild(count);
@@ -436,14 +521,21 @@ function addCardToDeck(card) {
       message.textContent = '通常のカードは' + DECK_RULES.normalCount + '枚までです。';
       return;
     }
-    const limit = Math.min(DECK_RULES.maxCopies, ownedCardCounts[card.id] || 0);
+    const limit = Math.min(DECK_RULES.maxCopies, availableCopies(card));
     if (countInDeck(card.id) >= limit) {
-      message.textContent = limit < DECK_RULES.maxCopies
-        ? '「' + card.name + '」は' + limit + '枚しか持っていません。'
-        : '「' + card.name + '」は' + DECK_RULES.maxCopies + '枚までです。';
+      const other = editingOtherUsed[card.id] || 0;
+      message.textContent = limit >= DECK_RULES.maxCopies
+        ? '「' + card.name + '」は' + DECK_RULES.maxCopies + '枚までです。'
+        : other > 0
+          ? '「' + card.name + '」は、ほかの編成で' + other + '枚使っているため、' + limit + '枚までです。'
+          : '「' + card.name + '」は' + limit + '枚しか持っていません。';
       return;
     }
   } else {
+    if (!editingDeckCards.includes(card.id) && availableCopies(card) < 1) {
+      message.textContent = '「' + card.name + '」は、ほかの編成で使っているため入れられません。';
+      return;
+    }
     editingDeckCards = editingDeckCards.filter(id => {
       const c = CARDS.find(x => x.id === id);
       return !(c && getCardType(c) === type);
@@ -464,50 +556,57 @@ function removeCardFromDeck(cardId) {
   renderCardList();
 }
 
-document.querySelectorAll('.deck-edit-btn').forEach(button => {
-  button.addEventListener('click', async () => {
-    const deckId = button.dataset.deckId;
-    const saveButton = $('saveDeckAndBack');
-    editingDeckId = deckId;
-    editingDeckCards = [];
-    editingDeckLoaded = false;
-    $('cardSearch').value = '';
-    $('deckEditMessage').textContent = '';
-    // 保存済みのデッキを読み込むまでは保存できない(空で上書きしないため)
-    saveButton.textContent = '保存して戻る';
-    saveButton.disabled = true;
-    // 画面は先に開き、保存済みのデッキはあとから読み込む
-    $('deckEditScreen').classList.remove('hidden');
+// 編集画面を開く。ほかの編成で使っているカードの枚数も調べておく(カードはすべての編成で共有で、余っていない分は入れられない)
+async function openDeckEditor(deckId) {
+  deckId = String(deckId);
+  const saveButton = $('saveDeckAndBack');
+  editingDeckId = deckId;
+  editingDeckCards = [];
+  editingOtherUsed = {};
+  editingDeckLoaded = false;
+  $('cardSearch').value = '';
+  $('deckEditMessage').textContent = '';
+  // 保存済みのデッキを読み込むまでは保存できない(空で上書きしないため)
+  saveButton.textContent = '保存して戻る';
+  saveButton.disabled = true;
+  // 画面は先に開き、保存済みのデッキはあとから読み込む
+  $('deckEditScreen').classList.remove('hidden');
+  renderDeckArea();
+  renderCardList();
+  try {
+    const saved = await window.getDeck(deckId);
+    const used = await usedByOtherDecks(deckId);
+    await refreshOwnedCards();
+    if (editingDeckId !== deckId) return;
+    editingDeckCards = saved;
+    editingOtherUsed = used;
+    editingDeckLoaded = true;
+    saveButton.disabled = false;
     renderDeckArea();
     renderCardList();
-    try {
-      const saved = await window.getDeck(deckId);
-      await refreshOwnedCards();
-      if (editingDeckId !== deckId) return;
-      editingDeckCards = saved;
-      editingDeckLoaded = true;
-      saveButton.disabled = false;
-      renderDeckArea();
-      renderCardList();
-    } catch (error) {
-      console.error('デッキの読み込みに失敗しました:', error);
-      if (editingDeckId !== deckId) return;
-      $('deckEditMessage').textContent = 'デッキの読み込みに失敗しました。保存はできません。';
-      saveButton.textContent = '保存せず戻る';
-      saveButton.disabled = false;
-    }
-  });
-});
+  } catch (error) {
+    console.error('デッキの読み込みに失敗しました:', error);
+    if (editingDeckId !== deckId) return;
+    $('deckEditMessage').textContent = 'デッキの読み込みに失敗しました。保存はできません。';
+    saveButton.textContent = '保存せず戻る';
+    saveButton.disabled = false;
+  }
+}
 
-$('cardSearch').addEventListener('input', renderCardList);
-
-$('openCardFilter').addEventListener('click', () => openTagFilter('deck'));
-
-['closeCardFilter', 'applyCardFilter'].forEach(id => {
-  $(id).addEventListener('click', () => {
-    $('cardFilterModal').classList.add('hidden');
-  });
-});
+// 指定した編成以外の編成が使っているカードの枚数 { カードid: 枚数 }
+async function usedByOtherDecks(exceptId) {
+  const used = {};
+  for (const deck of deckList) {
+    if (deck.id === String(exceptId)) continue;
+    const ids = await window.getDeck(deck.id);
+    (Array.isArray(ids) ? ids : []).forEach(id => { used[id] = (used[id] || 0) + 1; });
+  }
+  return used;
+}
+// この編成に入れられるカードの枚数(持っている枚数 - ほかの編成で使っている枚数)
+function availableCopies(card) {
+  return Math.max(0, (ownedCardCounts[card.id] || 0) - (editingOtherUsed[card.id] || 0));
+}
 
 $('saveDeckAndBack').addEventListener('click', async () => {
   const button = $('saveDeckAndBack');
@@ -922,20 +1021,31 @@ async function renderBagDecks(box) {
 async function useRecipe(item) {
   if (shopBusy) return;
   if (!window.getDeck || !window.saveDeck) { await noticeDialog('ログインが終わっていないため、まだ使えません。'); return; }
+  await loadDeckList();
   const decks = [];
-  for (const id of [1, 2, 3]) decks.push(await window.getDeck(id));
-  const picked = await choiceDialog('どの編成に適応しますか?', decks.map((deck, i) => ({
-    label: 'デッキ' + (i + 1),
-    sub: deck.length ? '今は ' + deck.length + '枚(上書きされます)' : '空'
+  for (const d of deckList) decks.push(await window.getDeck(d.id));
+  const picked = await choiceDialog('どの編成に適応しますか?', deckList.map((d, i) => ({
+    label: d.name,
+    sub: decks[i].length ? '今は ' + decks[i].length + '枚(上書きされます)' : '空'
   })));
   if (picked < 0) return;
-  if (decks[picked].length && !await askDialog('デッキ' + (picked + 1) + 'の今の中身は消えて、' + item.name + 'のとおりになります。よろしいですか?', '適応する')) return;
+  const target = deckList[picked];
+  // カードはすべての編成で共有。ほかの編成で使っていて、余っていないカードがあれば、適応できない
+  await refreshOwnedCards();
+  const used = await usedByOtherDecks(target.id);
+  const short = Object.keys(item.cards).filter(id => (ownedCardCounts[id] || 0) - (used[id] || 0) < item.cards[id]);
+  if (short.length) {
+    const names = short.slice(0, 5).map(id => CARDS.find(c => c.id === id).name).join('、');
+    await noticeDialog('ほかの編成で使っているカードがあり、' + item.name + 'のとおりには作れません。\n足りないカード: ' + names + (short.length > 5 ? ' ほか' : ''));
+    return;
+  }
+  if (decks[picked].length && !await askDialog(target.name + 'の今の中身は消えて、' + item.name + 'のとおりになります。よろしいですか?', '適応する')) return;
   const cardIds = [];
   Object.keys(item.cards).forEach(id => { for (let k = 0; k < item.cards[id]; k++) cardIds.push(id); });
   shopBusy = true;
-  const saved = await window.saveDeck(picked + 1, cardIds);
+  const saved = await window.saveDeck(target.id, cardIds);
   shopBusy = false;
-  await noticeDialog(saved ? 'デッキ' + (picked + 1) + 'に ' + item.name + ' を適応しました。' : '適応に失敗しました。もう一度お試しください。');
+  await noticeDialog(saved ? target.name + 'に ' + item.name + ' を適応しました。' : '適応に失敗しました。もう一度お試しください。');
 }
 
 // パック: まだ開けていないカードパック・構築済みデッキ
@@ -1145,42 +1255,52 @@ async function openCurrentDeck() {
   const message = $('currentDeckMessage');
   message.textContent = '';
   currentDeckStatuses = {};
-  showCurrentDeck(null);
   $('currentDeckModal').classList.remove('hidden');
+  await loadDeckList();
+  const options = document.querySelector('.current-deck-options');
+  options.textContent = '';
+  deckList.forEach(deck => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'current-deck-option';
+    button.dataset.deckId = deck.id;
+    button.innerHTML = '<span class="current-deck-name"></span><span class="current-deck-status"></span>';
+    button.querySelector('.current-deck-name').textContent = deck.name;
+    button.addEventListener('click', () => chooseCurrentDeck(deck.id));
+    options.appendChild(button);
+  });
+  showCurrentDeck(null);
   const saved = await window.getCurrentDeckId();
   if (saved === null) {
     message.textContent = 'ログイン処理中です。少し待ってから、もう一度開いてください。';
     return;
   }
-  for (const id of ['1', '2', '3']) {
-    currentDeckStatuses[id] = getDeckStatus(await window.getDeck(id));
+  for (const deck of deckList) {
+    currentDeckStatuses[deck.id] = getDeckStatus(await window.getDeck(deck.id));
   }
   showCurrentDeck(saved);
-  message.textContent = currentDeckStatuses[saved].complete
+  message.textContent = currentDeckStatuses[saved] && currentDeckStatuses[saved].complete
     ? '52枚そろったデッキだけ選べます。'
     : '現在の編成が52枚そろっていません。52枚そろったデッキを選んでください。';
 }
 
-document.querySelectorAll('.current-deck-option').forEach(button => {
-  button.addEventListener('click', async () => {
-    const message = $('currentDeckMessage');
-    const deckId = button.dataset.deckId;
-    if (deckId === selectedCurrentDeckId) return;
-    const status = currentDeckStatuses[deckId];
-    if (!status || !status.complete) {
-      message.textContent = '52枚そろったデッキだけ選べます。';
-      return;
-    }
-    const before = selectedCurrentDeckId;
-    showCurrentDeck(deckId);
-    message.textContent = '';
-    const saved = await window.setCurrentDeckId(deckId);
-    if (!saved) {
-      showCurrentDeck(before);
-      message.textContent = '保存に失敗しました。もう一度お試しください。';
-    }
-  });
-});
+async function chooseCurrentDeck(deckId) {
+  const message = $('currentDeckMessage');
+  if (deckId === selectedCurrentDeckId) return;
+  const status = currentDeckStatuses[deckId];
+  if (!status || !status.complete) {
+    message.textContent = '52枚そろったデッキだけ選べます。';
+    return;
+  }
+  const before = selectedCurrentDeckId;
+  showCurrentDeck(deckId);
+  message.textContent = '';
+  const saved = await window.setCurrentDeckId(deckId);
+  if (!saved) {
+    showCurrentDeck(before);
+    message.textContent = '保存に失敗しました。もう一度お試しください。';
+  }
+}
 
 $('closeCurrentDeck').addEventListener('click', () => {
   $('currentDeckModal').classList.add('hidden');
@@ -1196,11 +1316,11 @@ async function checkCurrentDeckReady() {
   const status = getDeckStatus(await window.getDeck(deckId));
   if (status.complete) return { ok: true };
   if (!status.evolveOk && status.total === DECK_TOTAL) {
-    return { ok: false, message: '現在の編成(デッキ' + deckId + ')に、エーススペックの進化前ユニット「' + status.evolveName + '」が入っていません。' };
+    return { ok: false, message: '現在の編成(' + deckName(deckId) + ')に、エーススペックの進化前ユニット「' + status.evolveName + '」が入っていません。' };
   }
   return {
     ok: false,
-    message: '現在の編成(デッキ' + deckId + ')が' + DECK_TOTAL + '枚そろっていません。'
+    message: '現在の編成(' + deckName(deckId) + ')が' + DECK_TOTAL + '枚そろっていません。'
       + '(通常 ' + status.normal + '/' + DECK_RULES.normalCount
       + '、エーススペック ' + status.ace + '/' + DECK_RULES.aceCount
       + '、アニマ ' + status.anima + '/' + DECK_RULES.animaCount + ')'
