@@ -419,12 +419,39 @@
       }
     }
   }
+  // 手札をすべて山札に戻して、シャッフルして、n枚引く(運命の再編)
+  async function reshuffleDraw(side, card, n, wait) {
+    const run = runId;
+    flashNote((side === 'own' ? '' : '相手の') + card.name + ' の効果: 手札をすべて山札に戻します');
+    if (side === 'own') {
+      if (handCards.length) {
+        await returnHandAnim(700);                       // 全部まとめて、いっぺんに山札へ
+        if (run !== runId) return;
+        if (gameActive) ownDeck = ownDeck.concat(handCards);
+        deckCount += handCards.length;
+        handCards = [];
+        renderHand(); updateDeck(); updateDevButtons();
+        await wait(250);
+        if (run !== runId) return;
+      }
+      await shuffleAnim('bfDeckPile', 1);
+      if (run !== runId) return;
+      if (gameActive) ownDeck = shuffled(ownDeck);
+    } else {
+      oppDeck = shuffled(oppDeck.concat(oppHandCards));
+      oppHandCards = []; oppHandN = 0; renderOppHand(0);
+      await wait(600);
+      if (run !== runId) return;
+    }
+    await drawCards(side, card, n, wait);
+  }
   // スペル・サポートの効果(card.onCast)。手札から発動したときと、トリガーで無償発動したときに動く
   async function castEffect(side, card, wait) {
     const c = card.onCast;
     if (!c) return;
     if (c.draw) await drawCards(side, card, c.draw, wait);
     if (c.graveToMana) await graveToMana(side, card);
+    if (c.reshuffleDraw) await reshuffleDraw(side, card, c.reshuffleDraw, wait);
   }
 
   function renderField(justSummoned) {
@@ -854,6 +881,45 @@
     await anim.finished.catch(() => null);
     fly.remove();
     newEl.style.visibility = '';
+  }
+  // 手札のカードをすべて、いっぺんに山札へ戻す演出。表向きのまま手札から浮かび、裏返しながら山札の上へ重なる
+  async function returnHandAnim(ms) {
+    const pile = document.getElementById('bfDeckPile');
+    const els = Array.from(document.getElementById('bfHand').children);
+    if (!pile || !els.length) return;
+    const startRect = (pile.querySelector('.bf-face-top') || pile).getBoundingClientRect();
+    const stage = document.getElementById('battleStage');
+    const sr = stage.getBoundingClientRect();
+    const P = 'perspective(900px) ';
+    const flies = els.map((el, i) => {
+      const card = handCards[i];
+      if (!card) return null;
+      const r = el.getBoundingClientRect();
+      const w = el.offsetWidth, h = el.offsetHeight;
+      const tx = r.left + r.width / 2, ty = r.top + r.height / 2;
+      const sx = startRect.left + startRect.width / 2 - tx;
+      const sy = startRect.top + startRect.height / 2 - ty;
+      const rot = parseFloat(el.style.getPropertyValue('--offset')) * 3;
+      const ratio = Math.min(1, (startRect.height / startRect.width) / (h / w));
+      const tilt = Math.acos(ratio) * 180 / Math.PI;
+      const fly = document.createElement('div');
+      fly.className = 'bf-fly';
+      fly.style.width = w + 'px'; fly.style.height = h + 'px';
+      fly.style.left = (tx - sr.left - w / 2) + 'px'; fly.style.top = (ty - sr.top - h / 2) + 'px';
+      fly.innerHTML = '<div class="bf-fly-back"></div><div class="bf-fly-front"><span class="bf-cost">' + cardCost(card) + '</span><span class="bf-hand-number"></span><span class="bf-hand-name"></span></div>';
+      fly.querySelector('.bf-hand-number').textContent = card.number;
+      fly.querySelector('.bf-hand-name').textContent = card.name;
+      stage.appendChild(fly);
+      el.style.visibility = 'hidden';
+      return { fly, from: P + 'translate(0px,0px) scale(1) rotate(' + rot + 'deg) rotateX(-180deg)', to: P + 'translate(' + sx + 'px,' + sy + 'px) scale(' + (startRect.width / w) + ') rotate(0deg) rotateX(' + tilt + 'deg)' };
+    }).filter(Boolean);
+    // 全部のカードを同じ瞬間に動かす(ずらさない)
+    const anims = flies.map(f => f.fly.animate([
+      { transform: f.from, offset: 0, easing: 'cubic-bezier(0.5, 0, 0.7, 1)' },
+      { transform: f.to, offset: 1 }
+    ], { duration: ms || 700, fill: 'forwards' }));
+    await Promise.all(anims.map(a => a.finished.catch(() => null)));
+    flies.forEach(f => f.fly.remove());
   }
   // テストプレイ: 山札に触れると、好きなカードを選んで手札に引ける
   let testDestroy = false;
