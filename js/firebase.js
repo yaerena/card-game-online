@@ -368,21 +368,22 @@ window.getPurchasedItemIds = async function() {
 // ショップで商品を買う。結果は { ok: true } または { ok: false, reason }
 //   reason: 'login'(ログイン前) / 'bought'(買い済み) / 'gems'(石が足りない) / 'error'
 // once が true の商品は、購入済みの記録を先に取り(二重購入を防ぐ)、石を引いてから、カードを渡す
-window.purchaseShopItem = async function(itemId, price, once) {   // 買った商品は、バッグに入る
+window.purchaseShopItem = async function(itemId, price, once, count = 1) {   // 買った商品は、バッグに入る
   if (!currentUser) return { ok: false, reason: 'login' };
   const base = 'players/' + currentUser.uid;
   const flagRef = ref(database, base + '/purchases/' + itemId);
+  if (!Number.isInteger(count) || count < 1 || (once && count > 1)) return { ok: false, reason: 'error' };
   try {
     if (once) {
       const flag = await runTransaction(flagRef, (current) => (current ? undefined : true));
       if (!flag.committed) return { ok: false, reason: 'bought' };
     }
-    const gems = await addGems(-price);
+    const gems = await addGems(-price * count);
     if (gems === null) {
       if (once) await set(flagRef, null);   // 石が足りなかったので、購入済みの記録を戻す
       return { ok: false, reason: 'gems' };
     }
-    await runTransaction(ref(database, base + '/bag/' + itemId), (current) => (typeof current === 'number' ? current : 0) + 1);
+    await runTransaction(ref(database, base + '/bag/' + itemId), (current) => (typeof current === 'number' ? current : 0) + count);
     return { ok: true };
   } catch (error) {
     console.error('購入エラー:', error);

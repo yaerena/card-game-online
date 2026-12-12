@@ -497,6 +497,12 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .dialog-box { width: min(420px, 90vw); gap: 22px; align-items: center; }
 .dialog-message { margin: 0; color: #fff; text-align: center; line-height: 1.7; white-space: pre-line; }
 .dialog-buttons { display: flex; justify-content: center; gap: 16px; }
+.dialog-qty { display: flex; align-items: center; justify-content: center; gap: 12px; color: #fff; }
+.dialog-qty.hidden { display: none; }
+.qty-btn { width: 38px; height: 38px; border: 2px solid #a9c9ed; border-radius: 10px; background: rgba(169, 201, 237, 0.18); color: #fff; font: inherit; font-size: 1.2rem; font-weight: 850; cursor: pointer; }
+.qty-btn:disabled { opacity: 0.35; cursor: default; }
+.qty-value { min-width: 2.2em; text-align: center; font-size: 1.3rem; font-weight: 850; }
+.qty-total { margin-left: 8px; color: #f4d99a; font-weight: 850; }
 .dialog-btn { min-width: 130px; padding: 10px 18px; border: 2px solid #f4d99a; border-radius: 10px; background: linear-gradient(180deg, #2a4d8f, #1a2f5c); color: #fff; font: inherit; font-weight: 850; cursor: pointer; }
 .dialog-btn.cancel { border-color: #a9c9ed; background: rgba(169, 201, 237, 0.18); color: #a9c1e1; }
 .dialog-btn:hover { filter: brightness(1.25); }

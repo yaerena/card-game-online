@@ -167,9 +167,16 @@
  <section id="dialogModal" class="card-filter-overlay hidden" role="dialog" aria-modal="true" style="z-index:300">
   <div class="card-filter-box dialog-box">
    <p id="dialogMessage" class="dialog-message"></p>
+   <div class="dialog-qty hidden" id="dialogQty">
+    <span class="dialog-qty-label">個数</span>
+    <button type="button" id="qtyMinus" class="qty-btn" aria-label="減らす">−</button>
+    <span id="qtyValue" class="qty-value">1</span>
+    <button type="button" id="qtyPlus" class="qty-btn" aria-label="増やす">＋</button>
+    <span id="qtyTotal" class="qty-total"></span>
+   </div>
    <div class="dialog-buttons">
-    <button type="button" id="dialogCancel" class="dialog-btn cancel">やめる</button>
     <button type="button" id="dialogOk" class="dialog-btn">OK</button>
+    <button type="button" id="dialogCancel" class="dialog-btn cancel">やめる</button>
    </div>
   </div>
  </section>

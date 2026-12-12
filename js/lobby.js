@@ -621,25 +621,40 @@ document.addEventListener('keydown', (event) => {
 });
 
 // 画面の真ん中に出す窓。askDialog は「購入する/やめる」を選ばせ、noticeDialog は「OK」だけ。押した結果を待てる
-function showDialog(message, okLabel, cancelLabel) {
+// qty を渡すと個数を選ぶボタンが付き、OK のときは選んだ個数が返る({ max, unitPrice })
+function showDialog(message, okLabel, cancelLabel, qty) {
   return new Promise(resolve => {
     const modal = $('dialogModal');
     $('dialogMessage').textContent = message;
     $('dialogOk').textContent = okLabel;
     $('dialogCancel').textContent = cancelLabel || '';
     $('dialogCancel').style.display = cancelLabel ? '' : 'none';
+    let n = 1;
+    const qtyBox = $('dialogQty');
+    qtyBox.classList.toggle('hidden', !qty);
+    const refresh = () => {
+      $('qtyValue').textContent = n;
+      $('qtyMinus').disabled = n <= 1;
+      $('qtyPlus').disabled = !qty || n >= qty.max;
+      $('qtyTotal').textContent = qty ? '合計 ' + (n * qty.unitPrice).toLocaleString() + ' 石' : '';
+    };
+    if (qty) {
+      $('qtyMinus').onclick = () => { if (n > 1) { n--; refresh(); } };
+      $('qtyPlus').onclick = () => { if (n < qty.max) { n++; refresh(); } };
+      refresh();
+    }
     modal.classList.remove('hidden');
     const done = (value) => {
       modal.classList.add('hidden');
-      $('dialogOk').onclick = $('dialogCancel').onclick = null;
-      resolve(value);
+      $('dialogOk').onclick = $('dialogCancel').onclick = $('qtyMinus').onclick = $('qtyPlus').onclick = null;
+      resolve(value === true && qty ? n : value);
     };
     $('dialogOk').onclick = () => done(true);
     $('dialogCancel').onclick = () => done(false);
     $('dialogOk').focus();
   });
 }
-const askDialog = (message, okLabel = 'OK', cancelLabel = 'やめる') => showDialog(message, okLabel, cancelLabel);
+const askDialog = (message, okLabel = 'OK', cancelLabel = 'やめる', qty = null) => showDialog(message, okLabel, cancelLabel, qty);
 const noticeDialog = (message) => showDialog(message, 'OK', '');
 
 // ===== ショップ画面 =====
@@ -718,12 +733,15 @@ async function renderShopItems() {
 async function buyShopItem(item) {
   if (shopBusy) return;
   if (!window.purchaseShopItem) { await noticeDialog('ログインが終わっていないため、まだ買えません。'); return; }
-  if (!await askDialog(item.name + ' を ' + item.price.toLocaleString() + ' 石で買いますか?' + (item.once ? '\n(1回しか買えません)' : ''), '購入する')) return;
+  const gems = Number(document.querySelector('.gem-count').textContent) || 0;
+  const max = item.once ? 1 : Math.max(1, Math.min(99, Math.floor(gems / item.price)));   // 1回限りは1個まで。ほかは持っている石で買える数まで
+  const count = await askDialog(item.name + ' を買いますか?' + (item.once ? '\n(1回しか買えません)' : ''), '購入する', 'やめる', { max, unitPrice: item.price });
+  if (!count) return;
   shopBusy = true;
-  const result = await window.purchaseShopItem(item.id, item.price, item.once);
+  const result = await window.purchaseShopItem(item.id, item.price, item.once, count);
   shopBusy = false;
   if (result.ok) {
-    await noticeDialog(item.name + ' を購入しました!バッグに入れました。バッグから開けると、カードが手に入ります。');
+    await noticeDialog(item.name + (count > 1 ? ' を' + count + '個' : ' を') + '購入しました!バッグに入れました。バッグから開けると、カードが手に入ります。');
   } else {
     await noticeDialog({ bought: 'この商品はすでに購入済みです。', gems: '石が足りません。', login: 'ログインが終わっていないため、まだ買えません。' }[result.reason] || '購入に失敗しました。もう一度お試しください。');
   }
