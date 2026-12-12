@@ -940,9 +940,25 @@ function playOpenAnimation(item) {
     const ids = [];
     Object.keys(item.cards).forEach(id => { for (let k = 0; k < item.cards[id]; k++) ids.push(id); });
     ids.sort((x, y) => revealOrderKey(CARDS.find(c => c.id === x)) - revealOrderKey(CARDS.find(c => c.id === y)));   // 順番は固定
-    let skipped = false, waiter = null;
+    let skipped = false, waiter = null, swipeStartDx = 0;
     const click = () => new Promise(r => { waiter = r; });
-    overlay.onclick = () => { if (waiter) { const w = waiter; waiter = null; w(); } };
+    const advance = () => { if (waiter) { const w = waiter; waiter = null; w(); } };
+    // タップ/クリックでも、指(マウス)を右へスライドしても、次へめくれる。スライド中はカードが指についてくる
+    let startX = null, dragDx = 0, swiped = false;
+    overlay.onclick = () => { if (swiped) { swiped = false; return; } advance(); };
+    overlay.onpointerdown = (e) => { if (e.target.closest('#oaSkip')) return; startX = e.clientX; dragDx = 0; };
+    overlay.onpointermove = (e) => {
+      if (startX === null || !waiter) return;
+      dragDx = Math.max(0, e.clientX - startX);
+      if (dragDx > 8) card.style.translate = dragDx + 'px 0';
+    };
+    overlay.onpointerup = overlay.onpointercancel = () => {
+      if (startX === null) return;
+      const dx = dragDx;
+      startX = null; dragDx = 0;
+      if (dx > 60 && waiter) { swiped = true; swipeStartDx = dx; advance(); }
+      else card.style.translate = '';
+    };
     $('oaSkip').onclick = (e) => { e.stopPropagation(); skipped = true; if (waiter) { const w = waiter; waiter = null; w(); } };
     const anim = (el, frames, opts) => el.animate(frames, Object.assign({ fill: 'forwards' }, opts)).finished.catch(() => null);
     const sleepMs = (ms) => new Promise(r => setTimeout(r, ms));
@@ -951,6 +967,7 @@ function playOpenAnimation(item) {
     [boxMain, flap, deck, card, $('oaSlit')].forEach(el => el.getAnimations().forEach(a => a.cancel()));
     card.classList.remove('show');
     deck.style.display = '';
+    deck.style.zIndex = '';
     hint.textContent = ''; count.textContent = '';
     $('oaSkip').style.display = 'none';
     overlay.classList.remove('hidden');
@@ -961,12 +978,10 @@ function playOpenAnimation(item) {
     await anim(flap, [{ transform: 'scale(0.8)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 1 });
     await sleepMs(300);
     await anim(flap, [{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(125deg)' }], { duration: 700, easing: 'ease-in-out' });   // つまみが奥へ折れる
-    await anim($('oaSlit'), [{ opacity: 0, transform: 'scaleY(0.2)' }, { opacity: 1, transform: 'scaleY(1)' }], { duration: 350 });   // 上が開く
-    await anim(deck, [{ transform: 'translateY(0)' }, { transform: 'translateY(-230px)' }], { duration: 800, easing: 'ease-out' });   // デッキを取り出す
-    await sleepMs(150);
-    anim(boxMain, [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(140px)', opacity: 0 }], { duration: 550 });
-    anim($('oaSlit'), [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(140px)', opacity: 0 }], { duration: 550 });
-    await anim(deck, [{ transform: 'translateY(-230px) scale(1)' }, { transform: 'translateY(-15px) scale(1.6)' }], { duration: 550, easing: 'ease-in-out' });
+    // つまみが折れたら、細かい動きは省いて、デッキを手前に出して真ん中へ。箱は下がって消える
+    deck.style.zIndex = 4;
+    anim(boxMain, [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(140px)', opacity: 0 }], { duration: 600 });
+    await anim(deck, [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-15px) scale(1.6)' }], { duration: 600, easing: 'ease-in-out' });
 
     // 表向きのまま、1枚ずつ右へめくっていく
     $('oaSkip').style.display = '';
@@ -980,6 +995,7 @@ function playOpenAnimation(item) {
       front.querySelector('.oa-type').textContent = { ace: 'エーススペック', anima: 'アニマ', normal: '' }[getCardType(c)];
       card.append(front);
       card.getAnimations().forEach(a => a.cancel());
+      card.style.translate = '';
       card.classList.add('show');
       if (i === ids.length - 1) deck.style.display = 'none';   // 最後の1枚は、下の山がなくなる
       count.textContent = (i + 1) + ' / ' + ids.length;
@@ -987,7 +1003,8 @@ function playOpenAnimation(item) {
       await click(); if (skipped) break;
       if (i < ids.length - 1) await anim(card, [{ transform: 'translateX(0) rotateZ(0deg)', opacity: 1 }, { transform: 'translateX(520px) rotateZ(12deg)', opacity: 0 }], { duration: 300, easing: 'ease-in' });
     }
-    overlay.onclick = null;
+    overlay.onclick = overlay.onpointerdown = overlay.onpointermove = overlay.onpointerup = overlay.onpointercancel = null;
+    card.style.translate = '';
     overlay.classList.add('hidden');
     resolve();
   });
