@@ -133,7 +133,7 @@ document.querySelectorAll('[data-placeholder]').forEach(button => {
       openZukan();
     } else if (button.dataset.placeholder === 'ショップ') {
       openShop();
-    } else if (button.dataset.placeholder === 'バック') {
+    } else if (button.dataset.placeholder === 'バッグ') {
       openBag();
     } else if (button.dataset.placeholder === '現在の編成') {
       openCurrentDeck();
@@ -701,7 +701,7 @@ async function buyShopItem(item) {
   const result = await window.purchaseShopItem(item.id, item.price, item.once);
   shopBusy = false;
   if (result.ok) {
-    alert(item.name + ' を購入しました!バックに入れました。バックから開けると、カードが手に入ります。');
+    alert(item.name + ' を購入しました!バッグに入れました。バッグから開けると、カードが手に入ります。');
   } else {
     alert({ bought: 'この商品はすでに購入済みです。', gems: '石が足りません。', login: 'ログインが終わっていないため、まだ買えません。' }[result.reason] || '購入に失敗しました。もう一度お試しください。');
   }
@@ -718,7 +718,7 @@ $('closeShop').addEventListener('click', () => {
   $('shopScreen').classList.add('hidden');
 });
 
-// ===== バック(買った商品が入る。開けるとカードが手に入る) =====
+// ===== バッグ(買った商品が入る。開けるとカードが手に入る) =====
 async function openBag() {
   $('bagScreen').classList.remove('hidden');
   await renderBag();
@@ -759,7 +759,7 @@ async function renderBag() {
     const empty = document.createElement('div');
     empty.className = 'shop-item-note';
     empty.style.padding = '18px';
-    empty.textContent = items ? 'バックは空です。' : 'バックを読み込めませんでした。';
+    empty.textContent = items ? 'バッグは空です。' : 'バッグを読み込めませんでした。';
     box.appendChild(empty);
     return;
   }
@@ -775,7 +775,7 @@ async function openBagItemFor(item) {
     await refreshOwnedCards();
     alert(item.name + ' を開けました!カード ' + Object.values(item.cards).reduce((a, b) => a + b, 0) + '枚が手に入りました。');
   } else {
-    alert(result.reason === 'empty' ? 'バックに入っていません。' : '開けるのに失敗しました。もう一度お試しください。');
+    alert(result.reason === 'empty' ? 'バッグに入っていません。' : '開けるのに失敗しました。もう一度お試しください。');
   }
   renderBag();
 }
