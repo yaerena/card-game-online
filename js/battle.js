@@ -1622,19 +1622,18 @@
     el.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(2.2) saturate(2)', offset: 0.2 }, { filter: 'brightness(1)' }], { duration: 400 });
   }
   // side のユニットに n ダメージ。HPが0になったら破壊して true を返す
-  async function dealDamage(side, entry, n) {
+  async function dealDamage(side, entry, n, wait = 550) {
     entry.damage = (entry.damage || 0) + n;
     floatDamage(side, entry, n);
-    await sleep(550);
+    await sleep(wait);
     if (entryHp(entry) <= 0) { await destroyUnit(side, entry); return true; }
     if (side === 'own') renderField(); else renderOppField();   // HPの表示を更新
     return false;
   }
   async function resolveCombat(atk, def) {
     const a = entryAtk(atk.entry), d = entryAtk(def.entry);
-    if (await dealDamage(def.side, def.entry, a)) { flashNote('受けたユニットを破壊しました'); return; }
+    if (await dealDamage(def.side, def.entry, a, 260)) { flashNote('受けたユニットを破壊しました'); return; }   // 耐えられたら、すぐ反撃のダメージが入る
     flashNote('耐えた! 反撃で ' + d + ' ダメージ');
-    await sleep(250);
     if (await dealDamage(atk.side, atk.entry, d)) flashNote('反撃を受けて、攻撃したユニットが破壊されました');
   }
 
