@@ -408,7 +408,7 @@ window.getBagItems = async function() {
 
 // バッグの商品を1個開けて、中のカードを所持カードに加える。cards: { カードid: 枚数 }
 // 結果は { ok: true } または { ok: false, reason }('empty'(もう無い) / 'login' / 'error')
-window.openBagItem = async function(itemId, cards) {
+window.openBagItem = async function(itemId, cards, recipe) {   // recipe が true なら、デッキのレシピも残す
   if (!currentUser) return { ok: false, reason: 'login' };
   const base = 'players/' + currentUser.uid;
   try {
@@ -422,10 +422,25 @@ window.openBagItem = async function(itemId, cards) {
     const counts = normalizeOwnedCards(snapshot.exists() ? snapshot.val() : null);
     Object.keys(cards).forEach((id) => { counts[id] = (counts[id] || 0) + cards[id]; });
     await set(ownedRef, counts);
+    if (recipe) await set(ref(database, base + '/recipes/' + itemId), true);
     return { ok: true };
   } catch (error) {
     console.error('バッグを開ける処理のエラー:', error);
     return { ok: false, reason: 'error' };
+  }
+};
+
+// 持っているデッキレシピの商品id一覧(取得できないときは null)
+window.getRecipeIds = async function() {
+  if (!currentUser) return null;
+  try {
+    const snapshot = await get(ref(database, 'players/' + currentUser.uid + '/recipes'));
+    if (!snapshot.exists()) return [];
+    const value = snapshot.val();
+    return Object.keys(value).filter((id) => value[id]);
+  } catch (error) {
+    console.error('レシピの取得エラー:', error);
+    return null;
   }
 };
 

@@ -156,7 +156,12 @@
 
  <section id="bagScreen" class="hidden" aria-label="バッグ">
   <div class="shop-layout">
-   <div class="shop-tabs"><h2 class="bag-title">🎒 バッグ</h2></div>
+   <div class="shop-tabs" role="tablist">
+    <h2 class="bag-title">🎒 バッグ</h2>
+    <button type="button" class="shop-tab" data-bag-tab="cards" role="tab">カード</button>
+    <button type="button" class="shop-tab" data-bag-tab="decks" role="tab">デッキ</button>
+    <button type="button" class="shop-tab active" data-bag-tab="supply" role="tab">サプライ</button>
+   </div>
    <div class="deck-edit-card-list shop-items" id="bagItems"></div>
    <div class="deck-edit-footer">
     <button type="button" id="closeBag" class="deck-edit-save">戻る</button>
@@ -167,6 +172,7 @@
  <section id="dialogModal" class="card-filter-overlay hidden" role="dialog" aria-modal="true" style="z-index:300">
   <div class="card-filter-box dialog-box">
    <p id="dialogMessage" class="dialog-message"></p>
+   <div class="dialog-choices hidden" id="dialogChoices"></div>
    <div class="dialog-qty hidden" id="dialogQty">
     <span class="dialog-qty-label">個数</span>
     <button type="button" id="qtyMinus" class="qty-btn" aria-label="減らす">−</button>
@@ -179,6 +185,18 @@
     <button type="button" id="dialogOk" class="dialog-btn">OK</button>
    </div>
   </div>
+ </section>
+
+ <section id="openAnim" class="hidden" role="dialog" aria-modal="true">
+  <div class="oa-stage" id="oaStage">
+   <img class="oa-box-main" id="oaBoxMain" src="images/starter-deck.png" alt="">
+   <img class="oa-box-flap" id="oaBoxFlap" src="images/starter-deck.png" alt="">
+   <div class="oa-deck" id="oaDeck"></div>
+   <div class="oa-card" id="oaCard"></div>
+  </div>
+  <div class="oa-hint" id="oaHint"></div>
+  <div class="oa-count" id="oaCount"></div>
+  <button type="button" class="deck-edit-save oa-skip" id="oaSkip">すべてめくる</button>
  </section>
 
  <section id="openResult" class="card-filter-overlay hidden" role="dialog" aria-modal="true" style="z-index:300">

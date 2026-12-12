@@ -657,6 +657,40 @@ function showDialog(message, okLabel, cancelLabel, qty) {
 const askDialog = (message, okLabel = 'OK', cancelLabel = 'やめる', qty = null) => showDialog(message, okLabel, cancelLabel, qty);
 const noticeDialog = (message) => showDialog(message, 'OK', '');
 
+// 選択肢のボタンを並べる窓。選んだ番号を返す(「やめる」なら -1)。choices: [{ label, sub }]
+function choiceDialog(message, choices) {
+  return new Promise(resolve => {
+    const modal = $('dialogModal');
+    $('dialogMessage').textContent = message;
+    $('dialogOk').style.display = 'none';
+    $('dialogCancel').textContent = 'やめる';
+    $('dialogCancel').style.display = '';
+    $('dialogQty').classList.add('hidden');
+    const box = $('dialogChoices');
+    box.textContent = '';
+    box.classList.remove('hidden');
+    const done = (value) => {
+      modal.classList.add('hidden');
+      box.classList.add('hidden');
+      box.textContent = '';
+      $('dialogOk').style.display = '';
+      $('dialogCancel').onclick = null;
+      resolve(value);
+    };
+    choices.forEach((choice, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'dialog-choice';
+      b.textContent = choice.label;
+      if (choice.sub) { const sub = document.createElement('small'); sub.textContent = choice.sub; b.appendChild(sub); }
+      b.addEventListener('click', () => done(i));
+      box.appendChild(b);
+    });
+    $('dialogCancel').onclick = () => done(-1);
+    modal.classList.remove('hidden');
+  });
+}
+
 // ===== ショップ画面 =====
 // 選んだボタンだけを濃い色(active)にして、対応するページを表示する
 function selectShopTab(tab) {
@@ -759,14 +793,123 @@ $('closeShop').addEventListener('click', () => {
 });
 
 // ===== バッグ(買った商品が入る。開けるとカードが手に入る) =====
+// 上のページ: カード(持っているカード)/ デッキ(デッキのレシピ)/ サプライ(まだ開けていない商品)
+let bagTab = 'supply';
 async function openBag() {
   $('bagScreen').classList.remove('hidden');
   await renderBag();
 }
+document.querySelectorAll('[data-bag-tab]').forEach(button => {
+  button.addEventListener('click', () => { bagTab = button.dataset.bagTab; renderBag(); });
+});
+
+// 商品の入れ物(画像・名前・小さな説明・ボタン)をひとつ作る
+function makeItemTile(item, noteText, buttonLabel, onClick, extraClass) {
+  const tile = document.createElement('div');
+  tile.className = 'shop-item' + (extraClass ? ' ' + extraClass : '');
+  const img = document.createElement('img');
+  img.className = 'shop-item-image';
+  img.src = item.image;
+  img.alt = item.name;
+  const name = document.createElement('div');
+  name.className = 'shop-item-name';
+  name.textContent = item.name;
+  const note = document.createElement('div');
+  note.className = 'shop-item-count';
+  note.textContent = noteText;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'shop-buy';
+  button.textContent = buttonLabel;
+  button.addEventListener('click', onClick);
+  tile.append(img, name, note, button);
+  return tile;
+}
+function bagMessage(box, text) {
+  const empty = document.createElement('div');
+  empty.className = 'shop-item-note';
+  empty.style.padding = '18px';
+  empty.textContent = text;
+  box.appendChild(empty);
+}
+
 async function renderBag() {
-  const items = window.getBagItems ? await window.getBagItems() : null;
+  document.querySelectorAll('[data-bag-tab]').forEach(button => {
+    const selected = button.dataset.bagTab === bagTab;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-selected', selected);
+  });
   const box = $('bagItems');
   box.textContent = '';
+  if (bagTab === 'cards') return renderBagCards(box);
+  if (bagTab === 'decks') return renderBagDecks(box);
+  return renderBagSupply(box);
+}
+
+// カード: 持っているカードを、枚数つきで並べる
+function renderBagCards(box) {
+  const owned = CARDS.slice().sort((a, b) => a.number - b.number).filter(c => (ownedCardCounts[c.id] || 0) > 0);
+  if (!owned.length) return bagMessage(box, 'まだカードを持っていません。');
+  const list = document.createElement('div');
+  list.className = 'zukan-list';
+  owned.forEach(card => {
+    const cell = document.createElement('button');
+    cell.type = 'button';
+    cell.className = 'zukan-item';
+    const face = document.createElement('div');
+    face.className = 'card-face owned';
+    face.textContent = card.number;
+    const name = document.createElement('div');
+    name.className = 'zukan-name';
+    name.textContent = card.name;
+    const n = document.createElement('div');
+    n.className = 'open-result-count';
+    n.textContent = '×' + ownedCardCounts[card.id];
+    cell.append(face, name, n);
+    cell.addEventListener('click', () => openCardZoom(card));
+    list.appendChild(cell);
+  });
+  box.appendChild(list);
+}
+
+// デッキ: デッキのレシピ。使うと、選んだ編成にそのとおりのデッキをコピーする
+async function renderBagDecks(box) {
+  const ids = window.getRecipeIds ? await window.getRecipeIds() : null;
+  if (!ids) return bagMessage(box, 'レシピを読み込めませんでした。');
+  const items = SHOP_ITEMS.filter(item => item.recipe && ids.includes(item.id));
+  if (!items.length) return bagMessage(box, 'デッキのレシピはまだありません。デッキの商品を買って、サプライから開けると手に入ります。');
+  const grid = document.createElement('div');
+  grid.className = 'shop-grid';
+  items.forEach(item => {
+    const total = Object.values(item.cards).reduce((a, b) => a + b, 0);
+    grid.appendChild(makeItemTile({ name: item.name + ' レシピ', image: item.image }, total + '枚', '使う', () => useRecipe(item)));
+  });
+  box.appendChild(grid);
+}
+
+// レシピを使う: どの編成に入れるか選んで、そのとおりのデッキをコピーする(中身は上書き)
+async function useRecipe(item) {
+  if (shopBusy) return;
+  if (!window.getDeck || !window.saveDeck) { await noticeDialog('ログインが終わっていないため、まだ使えません。'); return; }
+  const decks = [];
+  for (const id of [1, 2, 3]) decks.push(await window.getDeck(id));
+  const picked = await choiceDialog('どの編成に適応しますか?', decks.map((deck, i) => ({
+    label: 'デッキ' + (i + 1),
+    sub: deck.length ? '今は ' + deck.length + '枚(上書きされます)' : '空'
+  })));
+  if (picked < 0) return;
+  if (decks[picked].length && !await askDialog('デッキ' + (picked + 1) + 'の今の中身は消えて、' + item.name + 'のとおりになります。よろしいですか?', '適応する')) return;
+  const cardIds = [];
+  Object.keys(item.cards).forEach(id => { for (let k = 0; k < item.cards[id]; k++) cardIds.push(id); });
+  shopBusy = true;
+  const saved = await window.saveDeck(picked + 1, cardIds);
+  shopBusy = false;
+  await noticeDialog(saved ? 'デッキ' + (picked + 1) + 'に ' + item.name + ' を適応しました。' : '適応に失敗しました。もう一度お試しください。');
+}
+
+// サプライ: まだ開けていない商品
+async function renderBagSupply(box) {
+  const items = window.getBagItems ? await window.getBagItems() : null;
   const grid = document.createElement('div');
   grid.className = 'shop-grid';
   let any = false;
@@ -774,36 +917,74 @@ async function renderBag() {
     const n = items ? (items[item.id] || 0) : 0;
     if (n < 1) return;
     any = true;
-    const tile = document.createElement('div');
-    tile.className = 'shop-item';
-    const img = document.createElement('img');
-    img.className = 'shop-item-image';
-    img.src = item.image;
-    img.alt = item.name;
-    const name = document.createElement('div');
-    name.className = 'shop-item-name';
-    name.textContent = item.name;
-    const count = document.createElement('div');
-    count.className = 'shop-item-count';
-    count.innerHTML = '所持 <b></b> 個';
-    count.querySelector('b').textContent = n;
-    const open = document.createElement('button');
-    open.type = 'button';
-    open.className = 'shop-buy';
-    open.textContent = '開ける';
-    open.addEventListener('click', () => openBagItemFor(item));
-    tile.append(img, name, count, open);
-    grid.appendChild(tile);
+    grid.appendChild(makeItemTile(item, '所持 ' + n + ' 個', '開ける', () => openBagItemFor(item)));
   });
-  if (!any) {
-    const empty = document.createElement('div');
-    empty.className = 'shop-item-note';
-    empty.style.padding = '18px';
-    empty.textContent = items ? 'バッグは空です。' : 'バッグを読み込めませんでした。';
-    box.appendChild(empty);
-    return;
-  }
+  if (!any) return bagMessage(box, items ? 'サプライはありません。' : 'バッグを読み込めませんでした。');
   box.appendChild(grid);
+}
+
+// 箱を開けて、中のカードを1枚ずつめくる演出。「すべてめくる」で最後まで飛ばせる
+function playOpenAnimation(item) {
+  return new Promise(async resolve => {
+    const overlay = $('openAnim'), card = $('oaCard'), deck = $('oaDeck');
+    const boxMain = $('oaBoxMain'), flap = $('oaBoxFlap'), hint = $('oaHint'), count = $('oaCount');
+    boxMain.src = flap.src = item.image;
+    const ids = [];
+    Object.keys(item.cards).forEach(id => { for (let k = 0; k < item.cards[id]; k++) ids.push(id); });
+    for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+    let skipped = false, waiter = null;
+    const click = () => new Promise(r => { waiter = r; });
+    overlay.onclick = () => { if (waiter) { const w = waiter; waiter = null; w(); } };
+    $('oaSkip').onclick = (e) => { e.stopPropagation(); skipped = true; if (waiter) { const w = waiter; waiter = null; w(); } };
+    const anim = (el, frames, opts) => el.animate(frames, Object.assign({ fill: 'forwards' }, opts)).finished.catch(() => null);
+    const sleepMs = (ms) => new Promise(r => setTimeout(r, ms));
+
+    // 初期状態
+    [boxMain, flap, deck, card].forEach(el => el.getAnimations().forEach(a => a.cancel()));
+    card.classList.remove('show');
+    deck.style.display = '';
+    hint.textContent = ''; count.textContent = '';
+    $('oaSkip').style.display = 'none';
+    overlay.classList.remove('hidden');
+
+    // 箱が出てくる → 上のふたが開く → デッキが出てくる → 箱が下がって、デッキが真ん中に来る
+    await anim(boxMain, [{ transform: 'scale(0.8)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 400 });
+    boxMain.animate([{ opacity: 1 }], { duration: 1, fill: 'forwards' });
+    await anim(flap, [{ transform: 'scale(0.8)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 1 });
+    await sleepMs(250);
+    await anim(flap, [{ transform: 'rotateX(0deg)', opacity: 1 }, { transform: 'rotateX(-115deg)', opacity: 1, offset: 0.8 }, { transform: 'rotateX(-115deg)', opacity: 0 }], { duration: 650, easing: 'ease-in' });
+    await anim(deck, [{ transform: 'translateY(0)' }, { transform: 'translateY(-230px)' }], { duration: 750, easing: 'ease-out' });
+    await sleepMs(150);
+    anim(boxMain, [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(140px)', opacity: 0 }], { duration: 550 });
+    await anim(deck, [{ transform: 'translateY(-230px) scale(1)' }, { transform: 'translateY(-15px) scale(1.6)' }], { duration: 550, easing: 'ease-in-out' });
+
+    // 1枚ずつめくる
+    $('oaSkip').style.display = '';
+    for (let i = 0; i < ids.length && !skipped; i++) {
+      const c = CARDS.find(x => x.id === ids[i]);
+      card.textContent = '';
+      const back = document.createElement('div'); back.className = 'oa-face oa-back';
+      const front = document.createElement('div'); front.className = 'oa-face oa-front';
+      front.innerHTML = '<div class="oa-num"></div><div class="oa-name"></div><div class="oa-type"></div>';
+      front.querySelector('.oa-num').textContent = c.number;
+      front.querySelector('.oa-name').textContent = c.name;
+      front.querySelector('.oa-type').textContent = { ace: 'エーススペック', anima: 'アニマ', normal: '' }[getCardType(c)];
+      card.append(back, front);
+      card.getAnimations().forEach(a => a.cancel());
+      card.classList.add('show');
+      if (i === ids.length - 1) deck.style.display = 'none';   // 最後の1枚は、下の山がなくなる
+      count.textContent = (i + 1) + ' / ' + ids.length;
+      hint.textContent = 'クリックでめくる';
+      await click(); if (skipped) break;
+      await anim(card, [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(180deg)' }], { duration: 450, easing: 'ease-out' });
+      hint.textContent = i === ids.length - 1 ? 'クリックで一覧を見る' : 'クリックで次へ';
+      await click(); if (skipped) break;
+      if (i < ids.length - 1) await anim(card, [{ transform: 'rotateY(180deg) translateX(0)', opacity: 1 }, { transform: 'rotateY(180deg) translateX(420px) rotateZ(10deg)', opacity: 0 }], { duration: 260 });
+    }
+    overlay.onclick = null;
+    overlay.classList.add('hidden');
+    resolve();
+  });
 }
 // 開けて手に入ったカードを、一覧で見せる(番号順。右の「×4」は枚数)
 function showOpenResult(item) {
@@ -833,12 +1014,14 @@ async function openBagItemFor(item) {
   if (shopBusy) return;
   if (!await askDialog(item.name + ' を開けますか?', '開ける')) return;
   shopBusy = true;
-  const result = await window.openBagItem(item.id, item.cards);
-  shopBusy = false;
+  const result = await window.openBagItem(item.id, item.cards, !!item.recipe);
   if (result.ok) {
     await refreshOwnedCards();
+    await playOpenAnimation(item);
+    shopBusy = false;
     await showOpenResult(item);
   } else {
+    shopBusy = false;
     await noticeDialog(result.reason === 'empty' ? 'バッグに入っていません。' : '開けるのに失敗しました。もう一度お試しください。');
   }
   renderBag();
