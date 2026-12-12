@@ -343,7 +343,8 @@ function renderCardList() {
           ? 'デッキ内 ' + count + '/' + Math.min(DECK_RULES.maxCopies, ownedCardCounts[card.id] || 0)
           : 'デッキに入っています';
       }
-      item.append(face, name, owned, info);
+      face.appendChild(owned);
+      item.append(face, name, info);
       item.addEventListener('click', () => openCardZoom(card));
       // ドラッグして左のデッキの枠に落とすと、デッキに入る
       setupPointerDrag(item, {
@@ -894,7 +895,8 @@ function renderBagCards(box) {
     const n = document.createElement('div');
     n.className = 'open-result-count';
     n.textContent = '×' + ownedCardCounts[card.id];
-    cell.append(face, name, n);
+    face.appendChild(n);
+    cell.append(face, name);
     cell.addEventListener('click', () => openCardZoom(card));
     list.appendChild(cell);
   });
@@ -1065,7 +1067,8 @@ function showOpenResult(item) {
       const n = document.createElement('div');
       n.className = 'open-result-count';
       n.textContent = '×' + item.cards[card.id];
-      cell.append(face, name, n);
+      face.appendChild(n);
+      cell.append(face, name);
       list.appendChild(cell);
     });
     $('openResult').classList.remove('hidden');

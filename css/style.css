@@ -539,7 +539,9 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .open-result-list { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 14px 12px; padding: 8px; min-height: 0; flex: 1; }
 .open-result-list .zukan-item { cursor: default; }
 .open-result-list .zukan-name { font-size: 0.8rem; }
-.open-result-count { color: #f4d99a; font-weight: 850; }
+.card-face { position: relative; }
+/* 枚数は、カードの右下の角に、少しはみ出すように出す */
+.open-result-count { position: absolute; right: -7px; bottom: -7px; min-width: 1.9em; padding: 1px 6px; box-sizing: border-box; border: 2px solid #f4d99a; border-radius: 999px; background: #1a2f5c; color: #fff; font-size: 0.85rem; font-weight: 850; line-height: 1.4; text-align: center; box-shadow: 0 2px 6px #000a; }
 
 /* 画面の真ん中に出す確認・お知らせの窓 */
 .dialog-box { width: min(420px, 90vw); gap: 22px; align-items: center; }
