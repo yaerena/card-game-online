@@ -412,11 +412,17 @@ window.openBagItem = async function(itemId, cards, recipe) {   // recipe が tru
   if (!currentUser) return { ok: false, reason: 'login' };
   const base = 'players/' + currentUser.uid;
   try {
+    // 最初に手元の記録(まだ空かもしれない)で一度呼ばれ、サーバーの値と違えばもう一度呼ばれる。
+    // 手元が空のときに「何もしない」を返すと、そこで終わってしまうので、空のときは空を返して、サーバーの値で呼び直してもらう
+    let took = false;
     const taken = await runTransaction(ref(database, base + '/bag/' + itemId), (current) => {
-      if (typeof current !== 'number' || current < 1) return;   // 無ければ何もしない
+      took = false;
+      if (current === null) return current;
+      if (typeof current !== 'number' || current < 1) return;
+      took = true;
       return current > 1 ? current - 1 : null;
     });
-    if (!taken.committed) return { ok: false, reason: 'empty' };
+    if (!taken.committed || !took) return { ok: false, reason: 'empty' };
     const ownedRef = ref(database, base + '/ownedCards');
     const snapshot = await get(ownedRef);
     const counts = normalizeOwnedCards(snapshot.exists() ? snapshot.val() : null);
