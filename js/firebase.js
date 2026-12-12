@@ -378,7 +378,7 @@ window.purchaseShopItem = async function(itemId, price, once, count = 1) {   // 
       const flag = await runTransaction(flagRef, (current) => (current ? undefined : true));
       if (!flag.committed) return { ok: false, reason: 'bought' };
     }
-    const gems = await addGems(-price * count);
+    const gems = price * count > 0 ? await addGems(-price * count) : 0;   // 0石のときは石を動かさない
     if (gems === null) {
       if (once) await set(flagRef, null);   // 石が足りなかったので、購入済みの記録を戻す
       return { ok: false, reason: 'gems' };

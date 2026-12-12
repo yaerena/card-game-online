@@ -768,7 +768,7 @@ async function buyShopItem(item) {
   if (shopBusy) return;
   if (!window.purchaseShopItem) { await noticeDialog('ログインが終わっていないため、まだ買えません。'); return; }
   const gems = Number(document.querySelector('.gem-count').textContent) || 0;
-  const max = item.once ? 1 : Math.max(1, Math.min(99, Math.floor(gems / item.price)));   // 1回限りは1個まで。ほかは持っている石で買える数まで
+  const max = item.once ? 1 : (item.price > 0 ? Math.max(1, Math.min(99, Math.floor(gems / item.price))) : 99);   // 1回限りは1個まで。ほかは持っている石で買える数まで
   const count = await askDialog(item.name + ' を買いますか?' + (item.once ? '\n(1回しか買えません)' : ''), '購入する', 'やめる', { max, unitPrice: item.price });
   if (!count) return;
   shopBusy = true;
