@@ -112,7 +112,8 @@ const CARDS = [
 //   recipe : true なら、構築済みデッキ。開けると、デッキのレシピ(この cards のとおりのデッキ)がバッグのデッキに残る
 //   cards : 買うと手に入るカード。{ カードid: 枚数 } の形
 const SHOP_ITEMS = [
-  { id: 'starter_deck', name: 'スターターデッキ', image: 'images/starter-deck.png', price: 3000, once: true, recipe: true,
+  { id: 'starter_deck', name: 'スターターデッキ', image: 'images/starter-deck.png', price: 3000, once: false, recipe: true,   // 動作確認のため、いったん1回限りを外している(戻すときは once: true)
+    
     // 中身は固定。ユニット・スペル・サポートは4枚ずつ、エーススペック・アニマは1枚ずつ、ウェポンは2枚(あとからカードを足しても増えない)
     cards: {
       card_001: 4, card_002: 4, card_003: 4, card_004: 4, card_005: 4, card_006: 4, card_007: 4,

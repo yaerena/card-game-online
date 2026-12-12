@@ -507,7 +507,8 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .oa-stage { position: relative; width: 340px; height: 500px; perspective: 900px; }
 .oa-box-main, .oa-box-flap { position: absolute; left: 40px; top: 50px; width: 260px; height: 390px; pointer-events: none; filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.55)); }
 .oa-box-main { z-index: 3; clip-path: inset(14% 0 0 0); }
-.oa-box-flap { z-index: 4; clip-path: inset(0 0 86% 0); transform-origin: 50% 14%; }
+.oa-box-flap { z-index: 4; clip-path: inset(0 0 86% 0); transform-origin: 50% 14%; backface-visibility: hidden; }
+.oa-slit { position: absolute; z-index: 3; left: 66px; top: 100px; width: 205px; height: 18px; border-radius: 50%; background: radial-gradient(ellipse, #0b0618 40%, #2c1f5e 100%); opacity: 0; pointer-events: none; }
 .oa-deck { position: absolute; z-index: 2; left: 95px; top: 160px; width: 150px; height: 210px; border-radius: 10px; border: 2px solid #f4d99a;
   background: var(--card-back-bg); box-shadow: 0 3px 0 #2c1f5e, 0 6px 0 #f4d99a55, 0 14px 22px #000a; }
 .oa-card { position: absolute; z-index: 5; left: 50%; top: 50%; width: 240px; height: 336px; margin: -168px 0 0 -120px; display: none;
@@ -516,7 +517,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .oa-face { position: absolute; inset: 0; box-sizing: border-box; border: 3px solid #f4d99a; border-radius: 14px; backface-visibility: hidden;
   box-shadow: 0 16px 36px #000b; }
 .oa-back { background: var(--card-back-bg); }
-.oa-front { transform: rotateY(180deg); background: var(--card-face); color: #f4d99a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 18px; text-align: center; }
+.oa-front { background: var(--card-face); color: #f4d99a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 18px; text-align: center; }
 .oa-front .oa-num { font-size: 3.2rem; font-weight: 850; }
 .oa-front .oa-name { color: #fff; font-size: 1.15rem; font-weight: 850; }
 .oa-front .oa-type { font-size: 0.85rem; letter-spacing: 0.1em; opacity: 0.85; }

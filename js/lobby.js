@@ -924,7 +924,14 @@ async function renderBagPacks(box) {
   box.appendChild(grid);
 }
 
-// 箱を開けて、中のカードを1枚ずつめくる演出。「すべてめくる」で最後まで飛ばせる
+// 開けたときに見せるカードの並び順(固定): ユニット → エーススペック → アニマ → スペル → サポート → ウェポン。同じ種類の中はカード番号順
+const REVEAL_TYPE_ORDER = ['type_unit', 'type_ace', 'type_anima', 'type_spell', 'type_support', 'type_weapon'];
+function revealOrderKey(card) {
+  const t = REVEAL_TYPE_ORDER.findIndex(tag => card.tags.includes(tag));
+  return (t < 0 ? REVEAL_TYPE_ORDER.length : t) * 100000 + card.number;
+}
+
+// 箱を開けて、中のカードを1枚ずつ右へめくっていく演出。「すべてめくる」で最後まで飛ばせる
 function playOpenAnimation(item) {
   return new Promise(async resolve => {
     const overlay = $('openAnim'), card = $('oaCard'), deck = $('oaDeck');
@@ -932,7 +939,7 @@ function playOpenAnimation(item) {
     boxMain.src = flap.src = item.image;
     const ids = [];
     Object.keys(item.cards).forEach(id => { for (let k = 0; k < item.cards[id]; k++) ids.push(id); });
-    for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+    ids.sort((x, y) => revealOrderKey(CARDS.find(c => c.id === x)) - revealOrderKey(CARDS.find(c => c.id === y)));   // 順番は固定
     let skipped = false, waiter = null;
     const click = () => new Promise(r => { waiter = r; });
     overlay.onclick = () => { if (waiter) { const w = waiter; waiter = null; w(); } };
@@ -941,46 +948,44 @@ function playOpenAnimation(item) {
     const sleepMs = (ms) => new Promise(r => setTimeout(r, ms));
 
     // 初期状態
-    [boxMain, flap, deck, card].forEach(el => el.getAnimations().forEach(a => a.cancel()));
+    [boxMain, flap, deck, card, $('oaSlit')].forEach(el => el.getAnimations().forEach(a => a.cancel()));
     card.classList.remove('show');
     deck.style.display = '';
     hint.textContent = ''; count.textContent = '';
     $('oaSkip').style.display = 'none';
     overlay.classList.remove('hidden');
 
-    // 箱が出てくる → 上のふたが開く → デッキが出てくる → 箱が下がって、デッキが真ん中に来る
+    // 箱が出てくる → 上のつまみが奥へ折れる → 上が開く → デッキが引き出されて真ん中に来る
+    $('oaSlit').getAnimations().forEach(a => a.cancel());
     await anim(boxMain, [{ transform: 'scale(0.8)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 400 });
-    boxMain.animate([{ opacity: 1 }], { duration: 1, fill: 'forwards' });
     await anim(flap, [{ transform: 'scale(0.8)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 1 });
-    await sleepMs(250);
-    await anim(flap, [{ transform: 'rotateX(0deg)', opacity: 1 }, { transform: 'rotateX(-115deg)', opacity: 1, offset: 0.8 }, { transform: 'rotateX(-115deg)', opacity: 0 }], { duration: 650, easing: 'ease-in' });
-    await anim(deck, [{ transform: 'translateY(0)' }, { transform: 'translateY(-230px)' }], { duration: 750, easing: 'ease-out' });
+    await sleepMs(300);
+    await anim(flap, [{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(125deg)' }], { duration: 700, easing: 'ease-in-out' });   // つまみが奥へ折れる
+    await anim($('oaSlit'), [{ opacity: 0, transform: 'scaleY(0.2)' }, { opacity: 1, transform: 'scaleY(1)' }], { duration: 350 });   // 上が開く
+    await anim(deck, [{ transform: 'translateY(0)' }, { transform: 'translateY(-230px)' }], { duration: 800, easing: 'ease-out' });   // デッキを取り出す
     await sleepMs(150);
     anim(boxMain, [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(140px)', opacity: 0 }], { duration: 550 });
+    anim($('oaSlit'), [{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(140px)', opacity: 0 }], { duration: 550 });
     await anim(deck, [{ transform: 'translateY(-230px) scale(1)' }, { transform: 'translateY(-15px) scale(1.6)' }], { duration: 550, easing: 'ease-in-out' });
 
-    // 1枚ずつめくる
+    // 表向きのまま、1枚ずつ右へめくっていく
     $('oaSkip').style.display = '';
     for (let i = 0; i < ids.length && !skipped; i++) {
       const c = CARDS.find(x => x.id === ids[i]);
       card.textContent = '';
-      const back = document.createElement('div'); back.className = 'oa-face oa-back';
       const front = document.createElement('div'); front.className = 'oa-face oa-front';
       front.innerHTML = '<div class="oa-num"></div><div class="oa-name"></div><div class="oa-type"></div>';
       front.querySelector('.oa-num').textContent = c.number;
       front.querySelector('.oa-name').textContent = c.name;
       front.querySelector('.oa-type').textContent = { ace: 'エーススペック', anima: 'アニマ', normal: '' }[getCardType(c)];
-      card.append(back, front);
+      card.append(front);
       card.getAnimations().forEach(a => a.cancel());
       card.classList.add('show');
       if (i === ids.length - 1) deck.style.display = 'none';   // 最後の1枚は、下の山がなくなる
       count.textContent = (i + 1) + ' / ' + ids.length;
-      hint.textContent = 'クリックでめくる';
+      hint.textContent = i === ids.length - 1 ? 'クリックで一覧を見る' : 'クリックで右へめくる';
       await click(); if (skipped) break;
-      await anim(card, [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(180deg)' }], { duration: 450, easing: 'ease-out' });
-      hint.textContent = i === ids.length - 1 ? 'クリックで一覧を見る' : 'クリックで次へ';
-      await click(); if (skipped) break;
-      if (i < ids.length - 1) await anim(card, [{ transform: 'rotateY(180deg) translateX(0)', opacity: 1 }, { transform: 'rotateY(180deg) translateX(420px) rotateZ(10deg)', opacity: 0 }], { duration: 260 });
+      if (i < ids.length - 1) await anim(card, [{ transform: 'translateX(0) rotateZ(0deg)', opacity: 1 }, { transform: 'translateX(520px) rotateZ(12deg)', opacity: 0 }], { duration: 300, easing: 'ease-in' });
     }
     overlay.onclick = null;
     overlay.classList.add('hidden');
@@ -992,7 +997,7 @@ function showOpenResult(item) {
   return new Promise(resolve => {
     const list = $('openResultList');
     list.textContent = '';
-    CARDS.slice().sort((a, b) => a.number - b.number).filter(c => item.cards[c.id]).forEach(card => {
+    CARDS.slice().sort((a, b) => revealOrderKey(a) - revealOrderKey(b)).filter(c => item.cards[c.id]).forEach(card => {
       const cell = document.createElement('div');
       cell.className = 'zukan-item';
       const face = document.createElement('div');
