@@ -1405,11 +1405,10 @@
     const base = 'rotate(' + angle + 'deg) translateY(-50%) ';
     beam.animate([
       { transform: base + 'scaleX(0)', opacity: 1 },
-      { transform: base + 'scaleX(1)', opacity: 1, offset: 0.28, easing: 'ease-out' },    // 光線が一気に伸びる
-      { transform: base + 'scaleX(1) scaleY(1.3)', opacity: 1, offset: 0.6 },              // 当たっている間、少し太くなる
-      { transform: base + 'scaleX(1) scaleY(0.2)', opacity: 0 }
-    ], { duration: 300 }).finished.catch(() => null).then(() => beam.remove());
-    setTimeout(() => burstAt(target, t), 300 * 0.28);   // 光線が届いた瞬間に、当たった所で光がはじける
+      { transform: base + 'scaleX(1)', opacity: 1, offset: 0.4, easing: 'ease-out' },     // 光線が一気に伸びる
+      { transform: base + 'scaleX(1) scaleY(0.2)', opacity: 0 }                             // 残像はすぐ消える
+    ], { duration: 150 }).finished.catch(() => null).then(() => beam.remove());
+    setTimeout(() => burstAt(target, t), 150 * 0.4);   // 光線が届いた瞬間に、当たった所で光がはじける   // 光線が届いた瞬間に、当たった所で光がはじける
   }
   // ぶつかった所の光: 白い芯から金色の光が広がって消える。当たった側も一瞬光る
   function burstAt(target, rect) {
