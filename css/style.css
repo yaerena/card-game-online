@@ -493,6 +493,13 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .shop-item-count { color: #fff; font-size: 0.9rem; }
 .shop-item-count b { font-size: 1.1rem; }
 
+/* 開けたときに出てくるカードの一覧 */
+.open-result-box { width: min(900px, 94vw); max-height: 88vh; }
+.open-result-list { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 14px 12px; padding: 8px; min-height: 0; flex: 1; }
+.open-result-list .zukan-item { cursor: default; }
+.open-result-list .zukan-name { font-size: 0.8rem; }
+.open-result-count { color: #f4d99a; font-weight: 850; }
+
 /* 画面の真ん中に出す確認・お知らせの窓 */
 .dialog-box { width: min(420px, 90vw); gap: 22px; align-items: center; }
 .dialog-message { margin: 0; color: #fff; text-align: center; line-height: 1.7; white-space: pre-line; }

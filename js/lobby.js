@@ -805,6 +805,32 @@ async function renderBag() {
   }
   box.appendChild(grid);
 }
+// 開けて手に入ったカードを、一覧で見せる(番号順。右の「×4」は枚数)
+function showOpenResult(item) {
+  return new Promise(resolve => {
+    const total = Object.values(item.cards).reduce((a, b) => a + b, 0);
+    $('openResultTitle').textContent = item.name + ' を開けました!(' + total + '枚)';
+    const list = $('openResultList');
+    list.textContent = '';
+    CARDS.slice().sort((a, b) => a.number - b.number).filter(c => item.cards[c.id]).forEach(card => {
+      const cell = document.createElement('div');
+      cell.className = 'zukan-item';
+      const face = document.createElement('div');
+      face.className = 'card-face owned';
+      face.textContent = card.number;
+      const name = document.createElement('div');
+      name.className = 'zukan-name';
+      name.textContent = card.name;
+      const n = document.createElement('div');
+      n.className = 'open-result-count';
+      n.textContent = '×' + item.cards[card.id];
+      cell.append(face, name, n);
+      list.appendChild(cell);
+    });
+    $('openResult').classList.remove('hidden');
+    $('openResultClose').onclick = () => { $('openResult').classList.add('hidden'); resolve(); };
+  });
+}
 async function openBagItemFor(item) {
   if (shopBusy) return;
   if (!await askDialog(item.name + ' を開けますか?', '開ける')) return;
@@ -813,7 +839,7 @@ async function openBagItemFor(item) {
   shopBusy = false;
   if (result.ok) {
     await refreshOwnedCards();
-    await noticeDialog(item.name + ' を開けました!カード ' + Object.values(item.cards).reduce((a, b) => a + b, 0) + '枚が手に入りました。');
+    await showOpenResult(item);
   } else {
     await noticeDialog(result.reason === 'empty' ? 'バッグに入っていません。' : '開けるのに失敗しました。もう一度お試しください。');
   }
