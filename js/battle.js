@@ -134,7 +134,7 @@
       if (!sealed) setupPointerDrag(el, {
         ghostParent: document.getElementById('battleStage'),
         targetAt: (under) => (canPlaceMana() && under.closest('#bfMana')) ||
-          (canSummon() ? (isCastCard(card) ? under.closest('#bfSpellFrame') : isWeapon(card) ? weaponTarget(under) : isAce(card) ? evolveTarget(card, under) : under.closest('.bf-slot[data-zone]:not(.filled)')) : null),
+          (canSummon() ? (isCastCard(card) ? under.closest('#bfSpellFrame') : isWeapon(card) ? weaponTarget(under, card) : isAce(card) ? evolveTarget(card, under) : under.closest('.bf-slot[data-zone]:not(.filled)')) : null),
         onStart: () => {
           draggedFrom.cardId = card.id; draggedFrom.card = card; screen.classList.add('bf-dropping'); el.classList.add('dragging');
           if (canPlaceMana()) document.getElementById('bfMana').classList.add('mana-ready');
@@ -277,14 +277,20 @@
   }
   // ウェポンを場のユニットに重ねて置くと、そのユニットの下に入り、書かれた分だけ能力値が上がる
   // 通常のウェポンは、エーススペックには装備できない
-  function weaponTarget(under) {
+  function raceLabel(id) { for (const g of TAG_GROUPS) { const t = g.tags.find(t => t.id === id); if (t) return t.label; } return id; }
+  function canEquip(card, entry) {
+    return !!entry && getCardType(entry.card) !== 'ace' && !(entry.weapons || []).length
+      && (!card.equipRace || (entry.card.tags || []).includes(card.equipRace));   // 装備できる種族が決まっているウェポンは、その種族だけ
+  }
+  function weaponTarget(under, card) {
     const slot = under.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled');
     const entry = slot && field[slot.dataset.zone][Number(slot.dataset.index)];
-    return entry && getCardType(entry.card) !== 'ace' && !(entry.weapons || []).length ? slot : null;   // ウェポンは、ユニット1体につき1枚まで
+    return card ? (canEquip(card, entry) ? slot : null) : (entry && getCardType(entry.card) !== 'ace' && !(entry.weapons || []).length ? slot : null);   // ウェポンは、ユニット1体につき1枚まで
   }
   function equipWeapon(card, zone, index) {
     const entry = field[zone][index];
     if (!entry || getCardType(entry.card) === 'ace' || !canSummon() || !handCards.includes(card)) return;
+    if (card.equipRace && !(entry.card.tags || []).includes(card.equipRace)) { flashNote(card.name + ' は ' + raceLabel(card.equipRace) + ' にしか装備できません'); return; }
     if ((entry.weapons || []).length) { flashNote(entry.card.name + ' には、すでにウェポンが装備されています(1体につき1枚まで)'); return; }
     if (!payCost(card)) return;
     handCards = handCards.filter(c => c !== card);
