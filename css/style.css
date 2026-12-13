@@ -1108,16 +1108,20 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-phase-note { flex: 1; font-size: 0.8cqw; color: #14244d; font-weight: 700; line-height: 1.35; min-width: 0; }
 .bf-phase .bf-phase-next { width: auto; margin: 0; padding: 0.4cqw 1cqw; font-size: 0.95cqw; white-space: nowrap; }
 .bf-phase .bf-phase-next:disabled { opacity: 0.45; cursor: default; }
-/* エーテル: アニマの上に、弧を描いて5つの点。たまるごとに左から1つずつ光る */
-.bf-ether { position: absolute; left: 0; right: 0; top: -2.6cqw; height: 2.4cqw; pointer-events: none; }
-.bf-ether-dot {
-  position: absolute; width: 0.95cqw; height: 0.95cqw; border-radius: 50%;
-  left: calc(50% + var(--x) * 1cqw - 0.475cqw); top: calc(var(--y) * 1cqw);
-  background: rgba(10, 24, 60, 0.7); border: 1px solid rgba(201, 178, 122, 0.6);
+/* エーテル: アニマのすぐ右に、縦型のゲージ。5つの区切りが、溜まるごとに下から1つずつ点く(相手側は左側で、上から) */
+.bf-anima .bf-slot { margin-right: 2.6cqw; }
+.battle-opp .bf-anima .bf-slot { margin-right: 0; margin-left: 2.6cqw; }
+.bf-ether {
+  position: absolute; right: 0.55cqw; top: 9%; bottom: 9%; width: 1.7cqw; pointer-events: none;
+  display: flex; flex-direction: column-reverse; gap: 0.22cqw; padding: 0.28cqw; box-sizing: border-box;
+  background: rgba(6, 14, 38, 0.8); border: 0.14cqw solid rgba(226, 238, 255, 0.9);
+  box-shadow: 0 0 0.6cqw rgba(160, 200, 255, 0.55), inset 0 0 0.4cqw rgba(0, 0, 0, 0.6);
+  clip-path: polygon(0 0, 70% 0, 100% 9%, 100% 100%, 0 100%);
 }
-.bf-ether-dot.lit { background: radial-gradient(circle, #fffbe8, #ffd76a 60%, #e9a420); border-color: #fff1c4; box-shadow: 0 0 0.9cqw 0.25cqw rgba(255, 215, 106, 0.85); }
-.bf-ether-dot.pop { animation: bf-ether-pop 0.7s ease-out; }
-@keyframes bf-ether-pop { 0% { transform: scale(0.3); box-shadow: 0 0 0 0 rgba(255, 215, 106, 0); } 40% { transform: scale(2.1); box-shadow: 0 0 2.4cqw 0.8cqw rgba(255, 215, 106, 1); } 100% { transform: scale(1); } }
+.bf-ether-seg { flex: 1; background: rgba(120, 140, 190, 0.18); }
+.bf-ether-seg.lit { background: linear-gradient(180deg, #fff 0%, var(--c) 45%); box-shadow: 0 0 0.7cqw var(--c); }
+.bf-ether-seg.pop { animation: bf-ether-pop 0.7s ease-out; }
+@keyframes bf-ether-pop { 0% { filter: brightness(3); opacity: 0.2; } 40% { filter: brightness(2.2); box-shadow: 0 0 1.6cqw 0.5cqw var(--c); } 100% { filter: none; } }
 /* 手札→マナ、マナ→アニマ のドラッグ先の強調 */
 .bf-mana.mana-ready, .bf-anima.ether-ready { box-shadow: 0 0 1.4cqw 0.3cqw rgba(244, 217, 154, 0.8); }
 .bf-mana.drop-target, .bf-anima.drop-target { background: rgba(244, 217, 154, 0.3); }
@@ -1148,7 +1152,8 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 }
 .bf-slot.filled { position: relative; }
 /* 相手側のエーテルは、アニマの下側に反転して並べる */
-.bf-ether.opp { top: auto; bottom: -2.6cqw; }
+/* 相手側: アニマの左に。相手から見て下からなので、画面では上から点く */
+.bf-ether.opp { right: auto; left: 0.55cqw; flex-direction: column; clip-path: polygon(0 0, 100% 0, 100% 100%, 30% 100%, 0 91%); }
 
 /* アタック: ヒット数の表示、ドラッグ先(相手のライフ・相手のユニット)の強調 */
 .bf-slot.filled { touch-action: none; user-select: none; -webkit-user-select: none; }

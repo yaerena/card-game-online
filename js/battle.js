@@ -812,6 +812,7 @@
   let etherCards = [];
   let animaHome = true;   // 自分のアニマが、アニマゾーンにいるか(場に出ているあいだは false)
   const ETHER_MAX = 5;
+  const ETHER_COLORS = ['#27e0ff', '#3db4ff', '#6c8dff', '#a57cff', '#e07bff'];   // ゲージの色(下=水色 → 上=ピンク)
   const needDraw = () => gameActive && turn.my && turn.phase === 'stand' && !turn.drew && !turn.noDraw;
   const canDraw = () => !busy && deckCount >= 1 && handCards.length < MAX_HAND && (!gameActive || needDraw());
   // 召喚はメインフェイズに行う(ゲーム開始の流れの外のテストバトルでは、いつでもできる)
@@ -1292,15 +1293,12 @@
       const box = document.getElementById(id);
       box.textContent = '';
       if (!opp && !animaHome) return;   // アニマがアニマゾーンにいないあいだは、エーテルは消えて、溜まらない
+      // 縦型のゲージ。5つの区切りが、溜まるごとに1つずつ点く(自分は下から、相手は相手から見て下から=画面の上から)
       for (let i = 0; i < ETHER_MAX; i++) {
-        const dot = document.createElement('span');
-        const a = (-48 + i * 24) * Math.PI / 180;      // 弧を描いて5つ並べる
-        dot.className = 'bf-ether-dot' + (i < lit ? ' lit' : '') + (i === (opp ? oppPoppedIndex : poppedIndex) ? ' pop' : '');
-        // 相手側は、相手から見て自分側と同じ構図になるよう、上下左右を反転する(点灯も相手の左から順)
-        const x = 4.4 * Math.sin(a), y = 4.4 * (1 - Math.cos(a)) * 1.3, yMax = 4.4 * (1 - Math.cos(48 * Math.PI / 180)) * 1.3;
-        dot.style.setProperty('--x', (opp ? -x : x).toFixed(2));
-        dot.style.setProperty('--y', (opp ? yMax - y : y).toFixed(2));
-        box.appendChild(dot);
+        const seg = document.createElement('span');
+        seg.className = 'bf-ether-seg' + (i < lit ? ' lit' : '') + (i === (opp ? oppPoppedIndex : poppedIndex) ? ' pop' : '');
+        seg.style.setProperty('--c', ETHER_COLORS[i]);
+        box.appendChild(seg);
       }
     });
   }
