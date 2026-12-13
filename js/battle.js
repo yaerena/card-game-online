@@ -1234,10 +1234,10 @@
     if (c) c.classList.add('hidden');
   }
   function buildTutorialDeck(mine) {
-    const get = (id) => Object.assign({}, id === 'tutorial_chain' ? TUTORIAL_CHAIN_CARD : CARDS.find(c => c.id === id));
+    const get = (id) => Object.assign({}, CARDS.find(c => c.id === id));
     // 上から: ライフ10枚 → マナ1枚 → 手札5枚 → 1ターン目以降に引くカード
     const ids = mine
-      ? [].concat(Array(10).fill('card_003'), ['card_003'], ['card_001', 'card_001', 'card_003', 'tutorial_chain', 'card_010'], ['card_001'], Array(12).fill('card_003'))
+      ? [].concat(Array(10).fill('card_003'), ['card_003'], ['card_001', 'card_001', 'card_003', 'card_016', 'card_010'], ['card_001'], Array(12).fill('card_003'))
       : [].concat(Array(10).fill('card_003'), ['card_003'], ['card_001', 'card_001', 'card_003', 'card_003', 'card_003'], ['card_001'], Array(12).fill('card_003'));
     return ids.map(get);
   }
@@ -1277,7 +1277,7 @@
     await ok('【チェーン】アニマの上の「チェーンゾーン」に、「チェーン」を持つスペルを裏向きで1枚だけセットできます。\nセットにも、使うときと同じコストを払います。セットしたカードは、相手のアタックに対して、コストなしで発動できます。中身は相手には見えず、自分はクリックでいつでも見られます。', { step: 'チェーン', hl: ['#bfChain'] });
     await tutSay('チェーンを持つカード「備えの一手」(コスト1)をセットしましょう。まず、マナを1枚クリックしてレストにしてください。', { step: 'チェーン', hl: ['#bfMana'], allow: ['tap'] });
     await S(tutWait('tap'));
-    await tutSay('「備えの一手」を、アニマの上の「チェーン」ゾーンへドラッグしてください。', { step: 'チェーン', hl: [{ hand: 0 }, '#bfChain'], allow: ['chain'] });
+    await tutSay('「備えの一手」を、アニマの上の「チェーン」ゾーンへドラッグしてください。', { step: 'チェーン', hl: [{ hand: 16 }, '#bfChain'], allow: ['chain'] });
     await S(tutWait('chainset'));
     await ok('セットできました。裏向きのカードは、クリックするといつでも中身を見られます。\nでは、アタックに進みましょう。', { step: 'チェーン', hl: ['#bfChain'] });
     await tutSay('「アタックフェイズへ」を押してください。', { step: 'アタック', hl: ['#bfPhaseNext'], allow: ['next'] });
@@ -1297,7 +1297,8 @@
       await tutSay('チェーンが発動しました(1枚ドロー)。発動したカードは墓地へ行きます。', { step: 'チェーン' });
       await S(tutWait('oppend'));
     }
-    const done = await tutSay('チュートリアルはここまでです。お疲れさまでした!\nこのあとは、デッキを組んで、ルームマッチやボットマッチで遊んでみましょう。', { step: 'おわり', buttons: [['ロビーへ戻る', true]] });
+    const reward = window.claimTutorialReward ? await window.claimTutorialReward() : null;   // 初回だけ 3000夢晶石
+    const done = await tutSay('チュートリアルはここまでです。お疲れさまでした!' + (reward === 'given' ? '\nはじめてクリアしたお祝いに、3,000夢晶石をプレゼントします! ショップでスターターデッキを買えます。' : '') + '\nこのあとは、デッキを組んで、ルームマッチやボットマッチで遊んでみましょう。', { step: 'おわり', buttons: [['ロビーへ戻る', true]] });
     if (window.setTutorialDone) window.setTutorialDone();
     if (run === runId) closeBattle();
   }

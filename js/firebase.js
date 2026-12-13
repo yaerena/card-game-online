@@ -286,6 +286,28 @@ window.setTutorialDone = async function() {
   catch (error) { console.error('チュートリアル状態の保存エラー:', error); return false; }
 };
 
+// チュートリアルのクリア報酬(3,000夢晶石)。最初の1回だけ。'given'(渡した) / 'already'(受け取り済み) / null(失敗)
+window.claimTutorialReward = async function() {
+  if (!currentUser) return null;
+  try {
+    let took = false;
+    const r = await runTransaction(ref(database, 'players/' + currentUser.uid + '/tutorialRewarded'), (cur) => {
+      took = false;
+      if (cur === null) { took = true; return true; }
+      if (cur === true) return;
+      return cur;
+    });
+    if (!r.committed || !took) return 'already';
+    if ((await addGems(3000)) === null) {   // 渡せなかったら、印を戻してやり直せるようにする
+      await remove(ref(database, 'players/' + currentUser.uid + '/tutorialRewarded'));
+      return null;
+    }
+    return 'given';
+  } catch (error) {
+    console.error('チュートリアル報酬エラー:', error);
+    return null;
+  }
+};
 // ===== フレンド =====
 // friendIds/{フレンドID} = ユーザーID(検索用)、profiles/{ユーザーID} = { name, friendId }(検索用の公開情報)
 // friendRequests/{相手のID}/{申請者のID} = { name, at }、friends/{ユーザーID}/{相手のID} = true

@@ -90,6 +90,11 @@ const CARDS = [
     tags: ['type_spell', 'color_none', 'cost_6plus'],
     cost: 7,
     text: 'エーススペックが場にいるときしか使えない。エーススペック以外の場にいる人間ユニット1体のATKを、次の自分のターンまで+2000する。' },
+  { id: 'card_016', number: 16, name: '備えの一手',
+    tags: ['type_spell', 'color_none', 'effect_chain', 'cost_1'],
+    cost: 1,
+    onCast: { draw: 1 },
+    text: 'チェーン。1枚ドローする。' },
   // ---- サポート(いつもコスト0・1ターンに1枚まで) ----
   { id: 'card_013', number: 13, name: '運命の羅針盤',
     tags: ['type_support', 'color_none', 'cost_0'],
@@ -115,13 +120,13 @@ const CARDS = [
 //   recipe : true なら、構築済みデッキ。開けると、デッキのレシピ(この cards のとおりのデッキ)がバッグのデッキに残る
 //   cards : 買うと手に入るカード。{ カードid: 枚数 } の形
 const SHOP_ITEMS = [
-  { id: 'starter_deck', name: 'スターターデッキ', image: 'images/starter-deck.png', price: 3000, once: true, recipe: true,
+  { id: 'starter_deck', name: 'スターターデッキ', image: 'images/starter-deck.png', price: 3000, once: false, recipe: true,
     
     // 中身は固定。ユニット・スペル・サポートは4枚ずつ、エーススペック・アニマは1枚ずつ、ウェポンは2枚(あとからカードを足しても増えない)
     cards: {
       card_001: 4, card_002: 4, card_003: 4, card_004: 4, card_005: 4, card_006: 4, card_007: 4,
       card_008: 1, card_009: 1,
-      card_010: 4, card_011: 4, card_012: 4, card_013: 4, card_014: 4,
+      card_010: 4, card_011: 4, card_016: 4, card_013: 4, card_014: 4,
       card_015: 2 } }
 ];
 
@@ -131,14 +136,6 @@ let ownedCardIds = [];
 
 // カードパックの一覧(第1弾、第2弾…の順に左のボタンに並ぶ)
 // 仮のパックです。本物のパックを追加するときは、この一覧を書き換えます。
-// チュートリアル専用のカード(図鑑・ショップ・デッキには出ない)
-const TUTORIAL_CHAIN_CARD = {
-  id: 'tutorial_chain', number: 0, name: '備えの一手',
-  tags: ['type_spell', 'color_none', 'effect_chain', 'cost_1'],
-  cost: 1, onCast: { draw: 1 },
-  text: 'チェーン。1枚ドローする。'
-};
-
 const PACKS = [];
 for (let number = 1; number <= 10; number++) {
   PACKS.push({ number: number });
