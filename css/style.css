@@ -1108,11 +1108,9 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-phase-note { flex: 1; font-size: 0.8cqw; color: #14244d; font-weight: 700; line-height: 1.35; min-width: 0; }
 .bf-phase .bf-phase-next { width: auto; margin: 0; padding: 0.4cqw 1cqw; font-size: 0.95cqw; white-space: nowrap; }
 .bf-phase .bf-phase-next:disabled { opacity: 0.45; cursor: default; }
-/* エーテル: アニマのすぐ右に、縦型のゲージ。5つの区切りが、溜まるごとに下から1つずつ点く(相手側は左側で、上から) */
-.bf-anima .bf-slot { margin-right: 2.6cqw; }
-.battle-opp .bf-anima .bf-slot { margin-right: 0; margin-left: 2.6cqw; }
+/* エーテル: アニマのすぐ右に、カードの右端へ少し重なる縦型のゲージ。5つの区切りが、溜まるごとに下から1つずつ点く(相手側は左側で、上から) */
 .bf-ether {
-  position: absolute; right: 0.55cqw; top: 9%; bottom: 9%; width: 1.7cqw; pointer-events: none;
+  position: absolute; left: calc(50% + 2cqw); top: 9%; bottom: 9%; width: 1.7cqw; pointer-events: none;
   display: flex; flex-direction: column-reverse; gap: 0.22cqw; padding: 0.28cqw; box-sizing: border-box;
   background: rgba(6, 14, 38, 0.8); border: 0.14cqw solid rgba(226, 238, 255, 0.9);
   box-shadow: 0 0 0.6cqw rgba(160, 200, 255, 0.55), inset 0 0 0.4cqw rgba(0, 0, 0, 0.6);
@@ -1153,7 +1151,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-slot.filled { position: relative; }
 /* 相手側のエーテルは、アニマの下側に反転して並べる */
 /* 相手側: アニマの左に。相手から見て下からなので、画面では上から点く */
-.bf-ether.opp { right: auto; left: 0.55cqw; flex-direction: column; clip-path: polygon(0 0, 100% 0, 100% 100%, 30% 100%, 0 91%); }
+.bf-ether.opp { left: auto; right: calc(50% + 2cqw); flex-direction: column; clip-path: polygon(0 0, 100% 0, 100% 100%, 30% 100%, 0 91%); }
 
 /* アタック: ヒット数の表示、ドラッグ先(相手のライフ・相手のユニット)の強調 */
 .bf-slot.filled { touch-action: none; user-select: none; -webkit-user-select: none; }
