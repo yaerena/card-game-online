@@ -309,6 +309,13 @@
     <button type="button" class="google-link-btn hidden" id="logoutAccount">ログアウト</button>
     <p class="mypage-message" id="accountLinkMessage" aria-live="polite"></p>
    </div>
+   <div class="field-label">フレンドID</div>
+   <div class="friend-id-row">
+    <span class="friend-id-value" id="friendIdValue">----</span>
+    <button type="button" class="google-link-btn friend-id-btn" id="copyFriendId">コピー</button>
+    <button type="button" class="google-link-btn friend-id-btn" id="regenFriendId">再生成</button>
+   </div>
+   <p class="field-help" id="friendIdHelp">再生成は1日1回までです。</p>
    <p class="mypage-message" id="myPageMessage" aria-live="polite"></p>
    <div class="mypage-actions">
     <button class="save-profile" id="saveMyPage" type="button">変更を保存</button>
@@ -345,7 +352,12 @@
     <button type="button" class="friend-tab" data-friend-tab="add" role="tab">フレンド追加</button>
    </div>
    <div class="friend-panel" id="friendPanelList"><p class="mail-empty">フレンドはいません。</p></div>
-   <div class="friend-panel hidden" id="friendPanelAdd"><p class="mail-empty">フレンド追加は、これから実装します。</p></div>
+   <div class="friend-panel hidden" id="friendPanelAdd">
+    <input type="text" class="friend-search" id="friendSearch" maxlength="30" placeholder="名前またはフレンドIDで検索" autocomplete="off">
+    <div class="friend-results" id="friendResults"></div>
+    <h3 class="friend-subtitle">届いているフレンド申請</h3>
+    <div class="friend-requests" id="friendRequests"><p class="mail-empty">フレンド申請はありません。</p></div>
+   </div>
   </div>
  </section>
  <section class="mypage-overlay hidden" id="mailScreen" aria-modal="true" role="dialog" aria-labelledby="mailTitle">

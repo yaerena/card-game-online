@@ -1309,3 +1309,16 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 /* 相手のカードの数字は、盤面が上下逆さまでも、自分から読める向き(正立)にする */
 .battle-opp .bf-stat { rotate: 180deg; }
 .battle-opp .bf-slot.filled.rested .bf-stat { rotate: 90deg; }
+
+.friend-search{box-sizing:border-box;width:100%;padding:10px 12px;border:2px solid #a9c9ed;border-radius:10px;background:rgba(10,20,45,.6);color:#fff;font:inherit}
+.friend-results{margin:8px 0}
+.friend-subtitle{margin:16px 0 8px;font-size:1rem;color:#f4d99a}
+.friend-requests{max-height:220px;overflow-y:auto}
+.friend-row{display:flex;align-items:center;gap:8px;padding:8px 10px;margin-bottom:6px;border-radius:10px;background:rgba(169,201,237,.14)}
+.friend-row-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;font-weight:700}
+.friend-row-btn{padding:6px 14px;border:2px solid #a9c9ed;border-radius:8px;background:rgba(169,201,237,.18);color:#fff;font:inherit;cursor:pointer}
+.friend-row-btn.ok{border-color:#f4d99a}
+.friend-row-btn:disabled{opacity:.5;cursor:default}
+.friend-id-row{display:flex;align-items:center;gap:8px;margin:6px 0 2px}
+.friend-id-value{flex:1;font-family:monospace;font-size:1.3rem;letter-spacing:.15em;color:#f4d99a}
+.friend-id-btn{width:auto;margin:0;padding:8px 14px}

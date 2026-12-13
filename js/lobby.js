@@ -24,6 +24,7 @@ function openMyPage() {
   selectAvatar(selectedAvatar);
   updateAccountLinkView();
   $('myPage').classList.remove('hidden');
+  loadFriendId();
 }
 function closeMyPage() { $('myPage').classList.add('hidden'); }
 
@@ -40,6 +41,7 @@ $('saveMyPage').addEventListener('click', () => {
   }
   localStorage.setItem('cardBattlePlayerName', name);
   localStorage.setItem('cardBattleAvatar', selectedAvatar);
+  if (window.syncProfileName) window.syncProfileName(name);
   renderProfile();
   closeMyPage();
   $('welcome').textContent = 'プロフィールを更新しました。';
@@ -165,7 +167,107 @@ function selectFriendTab(tab) {
   });
   $('friendPanelList').classList.toggle('hidden', tab !== 'list');
   $('friendPanelAdd').classList.toggle('hidden', tab !== 'add');
+  if (tab === 'add') renderFriendRequests();
+  else renderFriendList();
 }
+function friendRow(name, buttons) {
+  const row = document.createElement('div');
+  row.className = 'friend-row';
+  const n = document.createElement('span');
+  n.className = 'friend-row-name';
+  n.textContent = name;
+  row.appendChild(n);
+  buttons.forEach(([label, cls, fn]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'friend-row-btn ' + cls;
+    b.textContent = label;
+    b.addEventListener('click', () => fn(b));
+    row.appendChild(b);
+  });
+  return row;
+}
+function setFriendNote(box, text) {
+  box.innerHTML = '';
+  const p = document.createElement('p');
+  p.className = 'mail-empty';
+  p.textContent = text;
+  box.appendChild(p);
+}
+async function renderFriendList() {
+  const box = $('friendPanelList');
+  const list = window.getFriends ? await window.getFriends() : null;
+  if (list === null) return setFriendNote(box, 'フレンドを取得できませんでした。');
+  if (!list.length) return setFriendNote(box, 'フレンドはいません。');
+  box.innerHTML = '';
+  list.forEach(f => box.appendChild(friendRow(f.name, [])));
+}
+async function renderFriendRequests() {
+  const box = $('friendRequests');
+  const list = window.getFriendRequests ? await window.getFriendRequests() : null;
+  if (list === null) return setFriendNote(box, 'フレンド申請を取得できませんでした。');
+  if (!list.length) return setFriendNote(box, 'フレンド申請はありません。');
+  box.innerHTML = '';
+  list.forEach(r => {
+    const answer = async (ok) => {
+      const done = await window.respondFriendRequest(r.uid, ok);
+      if (done) renderFriendRequests(); else setFriendNote(box, '処理できませんでした。');
+    };
+    box.appendChild(friendRow(r.name, [['承認', 'ok', () => answer(true)], ['拒否', 'ng', () => answer(false)]]));
+  });
+}
+let friendSearchSeq = 0;
+async function runFriendSearch() {
+  const box = $('friendResults');
+  const q = $('friendSearch').value.trim();
+  const seq = ++friendSearchSeq;
+  if (!q) { box.innerHTML = ''; return; }
+  const list = window.searchPlayers ? await window.searchPlayers(q) : null;
+  if (seq !== friendSearchSeq) return;
+  if (list === null) return setFriendNote(box, '検索できませんでした。');
+  if (!list.length) return setFriendNote(box, '見つかりませんでした。');
+  box.innerHTML = '';
+  list.forEach(p => {
+    const btn = p.requested ? [['申請済み', 'done', () => {}]] : [['申請', 'ok', async (b) => {
+      b.disabled = true;
+      const ok = await window.sendFriendRequest(p.uid);
+      b.textContent = ok ? '申請済み' : '失敗';
+      b.disabled = ok;
+    }]];
+    const row = friendRow(p.name, btn);
+    if (p.requested) row.querySelector('button').disabled = true;
+    box.appendChild(row);
+  });
+}
+$('friendSearch').addEventListener('keydown', e => { if (e.key === 'Enter') runFriendSearch(); });
+$('friendSearch').addEventListener('input', () => {
+  clearTimeout(runFriendSearch.t);
+  runFriendSearch.t = setTimeout(runFriendSearch, 400);
+});
+
+// マイページのフレンドID(コピー・再生成)
+async function loadFriendId() {
+  $('friendIdValue').textContent = '----';
+  $('regenFriendId').disabled = true;
+  const info = window.ensureFriendId ? await window.ensureFriendId() : null;
+  if (!info) { $('friendIdHelp').textContent = 'フレンドIDを取得できませんでした。'; return; }
+  $('friendIdValue').textContent = info.friendId;
+  $('regenFriendId').disabled = !info.canRegen;
+  $('friendIdHelp').textContent = info.canRegen ? '再生成は1日1回までです。' : '再生成は1日1回までです(今日はもう再生成しました)。';
+}
+$('copyFriendId').addEventListener('click', async () => {
+  const id = $('friendIdValue').textContent;
+  if (!/^[A-Z0-9]{8}$/.test(id)) return;
+  try { await navigator.clipboard.writeText(id); $('friendIdHelp').textContent = 'コピーしました。'; }
+  catch (e) { $('friendIdHelp').textContent = 'コピーできませんでした。IDを選んでコピーしてください。'; }
+});
+$('regenFriendId').addEventListener('click', async () => {
+  const ok = await askDialog('フレンドIDを再生成しますか?\n古いIDは使えなくなり、今日はもう再生成できません。', '再生成する', 'やめる');
+  if (!ok) return;
+  const res = await window.regenerateFriendId();
+  if (res.ok) { $('friendIdValue').textContent = res.friendId; $('regenFriendId').disabled = true; $('friendIdHelp').textContent = '再生成しました。今日はもう再生成できません。'; }
+  else $('friendIdHelp').textContent = res.reason;
+});
 document.querySelectorAll('[data-friend-tab]').forEach(b => b.addEventListener('click', () => selectFriendTab(b.dataset.friendTab)));
 $('closeFriend').addEventListener('click', () => $('friendScreen').classList.add('hidden'));
 $('closeMail').addEventListener('click', () => $('mailScreen').classList.add('hidden'));

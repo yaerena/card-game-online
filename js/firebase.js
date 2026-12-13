@@ -274,6 +274,154 @@ window.setLoginBonusDate = async function(dateString) {
 
 const getDeckRef = (deckId) => ref(database, 'players/' + currentUser.uid + '/decks/deck' + deckId);
 
+// ===== フレンド =====
+// friendIds/{フレンドID} = ユーザーID(検索用)、profiles/{ユーザーID} = { name, friendId }(検索用の公開情報)
+// friendRequests/{相手のID}/{申請者のID} = { name, at }、friends/{ユーザーID}/{相手のID} = true
+const FRIEND_ID_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function makeFriendId() {
+  let id = '';
+  for (let i = 0; i < 8; i++) id += FRIEND_ID_CHARS[Math.floor(Math.random() * FRIEND_ID_CHARS.length)];
+  return id;
+}
+function todayJst() { return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); }
+function myName() { return localStorage.getItem('cardBattlePlayerName') || 'プレイヤー'; }
+async function claimFriendId() {
+  for (let i = 0; i < 10; i++) {
+    const id = makeFriendId();
+    let took = false;
+    await runTransaction(ref(database, 'friendIds/' + id), (cur) => {
+      if (cur) return; // 使用済み
+      took = true;
+      return currentUser.uid;
+    });
+    if (took) return id;
+  }
+  throw new Error('フレンドIDを作れませんでした');
+}
+// 自分のフレンドIDを返す(なければ作る)。{ friendId, canRegen }
+window.ensureFriendId = async function() {
+  if (!currentUser) return null;
+  try {
+    const base = 'players/' + currentUser.uid;
+    const snap = await get(ref(database, base));
+    const data = snap.val() || {};
+    let friendId = data.friendId;
+    if (!friendId) {
+      friendId = await claimFriendId();
+      await update(ref(database, base), { friendId });
+    } else {
+      // 検索用の登録が欠けていれば直す
+      await set(ref(database, 'friendIds/' + friendId), currentUser.uid);
+    }
+    await set(ref(database, 'profiles/' + currentUser.uid), { name: myName(), friendId });
+    return { friendId, canRegen: data.friendIdRegenDate !== todayJst() };
+  } catch (error) {
+    console.error('フレンドIDの取得エラー:', error);
+    return null;
+  }
+};
+// フレンドIDの再生成(1日1回まで)。{ ok, friendId?, reason? }
+window.regenerateFriendId = async function() {
+  if (!currentUser) return { ok: false, reason: 'ログインしていません。' };
+  try {
+    const base = 'players/' + currentUser.uid;
+    const data = (await get(ref(database, base))).val() || {};
+    if (data.friendIdRegenDate === todayJst()) return { ok: false, reason: '再生成は1日1回までです。' };
+    const friendId = await claimFriendId();
+    await update(ref(database, base), { friendId, friendIdRegenDate: todayJst() });
+    await set(ref(database, 'profiles/' + currentUser.uid), { name: myName(), friendId });
+    if (data.friendId) await remove(ref(database, 'friendIds/' + data.friendId));
+    return { ok: true, friendId };
+  } catch (error) {
+    console.error('フレンドIDの再生成エラー:', error);
+    return { ok: false, reason: '再生成できませんでした。' };
+  }
+};
+window.syncProfileName = async function(name) {
+  if (!currentUser) return;
+  try { await update(ref(database, 'profiles/' + currentUser.uid), { name }); }
+  catch (error) { console.error('プロフィールの更新エラー:', error); }
+};
+async function getFriendUids() {
+  const snap = await get(ref(database, 'friends/' + currentUser.uid));
+  return snap.exists() ? Object.keys(snap.val()) : [];
+}
+async function getProfiles(uids) {
+  const list = await Promise.all(uids.map(async (uid) => {
+    const v = (await get(ref(database, 'profiles/' + uid))).val();
+    return { uid, name: (v && v.name) || 'プレイヤー' };
+  }));
+  return list;
+}
+// 検索: フレンドIDは完全一致、名前は部分一致。自分と、すでにフレンドの人は除く。
+window.searchPlayers = async function(text) {
+  if (!currentUser) return null;
+  const q = String(text || '').trim();
+  if (!q) return [];
+  try {
+    const found = new Map();
+    const idSnap = await get(ref(database, 'friendIds/' + q.toUpperCase()));
+    if (idSnap.exists()) {
+      const uid = idSnap.val();
+      const p = (await get(ref(database, 'profiles/' + uid))).val();
+      found.set(uid, { uid, name: (p && p.name) || 'プレイヤー' });
+    }
+    const all = (await get(ref(database, 'profiles'))).val() || {};
+    const lower = q.toLowerCase();
+    Object.keys(all).forEach((uid) => {
+      const name = all[uid] && all[uid].name;
+      if (typeof name === 'string' && name.toLowerCase().includes(lower)) found.set(uid, { uid, name });
+    });
+    const friends = new Set(await getFriendUids());
+    const sent = (await get(ref(database, 'friendRequests'))).val() || {};
+    return [...found.values()]
+      .filter((p) => p.uid !== currentUser.uid && !friends.has(p.uid))
+      .map((p) => ({ ...p, requested: !!(sent[p.uid] && sent[p.uid][currentUser.uid]) }));
+  } catch (error) {
+    console.error('検索エラー:', error);
+    return null;
+  }
+};
+window.sendFriendRequest = async function(targetUid) {
+  if (!currentUser) return false;
+  try {
+    await set(ref(database, 'friendRequests/' + targetUid + '/' + currentUser.uid), { name: myName(), at: Date.now() });
+    return true;
+  } catch (error) {
+    console.error('フレンド申請エラー:', error);
+    return false;
+  }
+};
+window.getFriendRequests = async function() {
+  if (!currentUser) return null;
+  try {
+    const v = (await get(ref(database, 'friendRequests/' + currentUser.uid))).val() || {};
+    return Object.keys(v).map((uid) => ({ uid, name: v[uid].name || 'プレイヤー', at: v[uid].at || 0 }));
+  } catch (error) {
+    console.error('フレンド申請の取得エラー:', error);
+    return null;
+  }
+};
+window.respondFriendRequest = async function(fromUid, accept) {
+  if (!currentUser) return false;
+  try {
+    if (accept) {
+      await set(ref(database, 'friends/' + currentUser.uid + '/' + fromUid), true);
+      await set(ref(database, 'friends/' + fromUid + '/' + currentUser.uid), true);
+    }
+    await remove(ref(database, 'friendRequests/' + currentUser.uid + '/' + fromUid));
+    return true;
+  } catch (error) {
+    console.error('フレンド申請の返信エラー:', error);
+    return false;
+  }
+};
+window.getFriends = async function() {
+  if (!currentUser) return null;
+  try { return await getProfiles(await getFriendUids()); }
+  catch (error) { console.error('フレンドの取得エラー:', error); return null; }
+};
+
 // 編成の一覧 [{ id, name }](未保存なら、デッキ1〜3。取得できないときは null)
 // Firebaseの players/{ユーザーID}/deckList に保存。カードの中身は、これとは別に decks/deck{id} にある
 window.getDeckList = async function() {
