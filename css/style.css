@@ -16,8 +16,11 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .avatar{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:rgba(190,211,239,.28);backdrop-filter:blur(3px);border:2px solid rgba(245,213,138,.82);color:#f4f7ff;font-size:27px}
 .player-name{font-weight:800;font-size:1.05rem}.level{font-size:.8rem;color:#d5e4f7;margin-top:3px}
 .topbar-right{display:flex;align-items:center;gap:10px}
-.mail-btn{display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid #e6d09299;border-radius:50%;background:#061a3bcc;color:#fff;cursor:pointer}
+.mail-btn{display:grid;place-items:center;width:42px;height:42px;padding:0;border:1px solid #e6d09299;border-radius:50%;background:#061a3bcc;color:#fff;cursor:pointer}
 .mail-btn:hover{filter:brightness(1.4)}
+.mail-add{position:absolute;top:12px;right:52px;width:32px;height:32px;padding:0;border:1px solid #e6d092;border-radius:50%;background:#061a3bcc;color:#fff;font-size:1.3rem;line-height:1;cursor:pointer}
+.mail-add:hover{filter:brightness(1.4)}
+.mail-empty{margin:30px 0;text-align:center;color:#a9c1e1}
 .currency{display:flex;align-items:center;justify-content:center;gap:9px;min-width:104px;padding:6px 14px;border:1px solid #e6d09299;border-radius:24px;background:#061a3bcc;font-weight:800}
 .gem-icon{display:block;width:28px;height:28px;object-fit:contain;filter:drop-shadow(0 0 5px #a7baff88)}
 .gem-count{min-width:24px;text-align:right;font-size:1rem;font-variant-numeric:tabular-nums;color:#fff}

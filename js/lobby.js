@@ -118,6 +118,11 @@ const MATCH_BUTTONS = ['ルームマッチ', 'ボットマッチ']; // 52枚そ�
 
 document.querySelectorAll('[data-placeholder]').forEach(button => {
   button.addEventListener('click', async () => {
+    if (button.dataset.placeholder === 'メール') {
+      $('mailMessage').textContent = '';
+      $('mailScreen').classList.remove('hidden');
+      return;
+    }
     if (MATCH_BUTTONS.includes(button.dataset.placeholder)) {
       const check = await checkCurrentDeckReady();
       if (!check.ok) {
@@ -146,6 +151,8 @@ document.querySelectorAll('[data-placeholder]').forEach(button => {
   });
 });
 
+$('closeMail').addEventListener('click', () => $('mailScreen').classList.add('hidden'));
+$('mailAdd').addEventListener('click', () => { $('mailMessage').textContent = 'メールの送信は、これから実装します。'; });
 $('closeMission').addEventListener('click', () => {
   $('missionScreen').classList.add('hidden');
 });
