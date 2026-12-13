@@ -116,7 +116,7 @@ $('claimLoginBonus').addEventListener('click', async () => {
   message.textContent = '夢晶石を' + LOGIN_BONUS_GEMS + '個受け取りました！';
 });
 
-const MATCH_BUTTONS = ['ルームマッチ', 'ボットマッチ']; // 52枚そろった現在の編成が必要
+const MATCH_BUTTONS = ['ルームマッチ', 'CPU戦']; // 52枚そろった現在の編成が必要
 
 document.querySelectorAll('[data-placeholder]').forEach(button => {
   button.addEventListener('click', async () => {

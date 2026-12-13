@@ -1302,7 +1302,7 @@
       await S(tutWait('oppend'));
     }
     const reward = window.claimTutorialReward ? await window.claimTutorialReward() : null;   // 初回だけ 3000夢晶石
-    const done = await tutSay('チュートリアルはここまでです。お疲れさまでした!' + (reward === 'given' ? '\nはじめてクリアしたお祝いに、3,000夢晶石をプレゼントします! ショップでスターターデッキを買えます。' : '') + '\nこのあとは、デッキを組んで、ルームマッチやボットマッチで遊んでみましょう。', { step: 'おわり', buttons: [['ロビーへ戻る', true]] });
+    const done = await tutSay('チュートリアルはここまでです。お疲れさまでした!' + (reward === 'given' ? '\nはじめてクリアしたお祝いに、3,000夢晶石をプレゼントします! ショップでスターターデッキを買えます。' : '') + '\nこのあとは、デッキを組んで、ルームマッチやCPU戦で遊んでみましょう。', { step: 'おわり', buttons: [['ロビーへ戻る', true]] });
     if (window.setTutorialDone) window.setTutorialDone();
     if (run === runId) closeBattle();
   }
