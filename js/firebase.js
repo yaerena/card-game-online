@@ -373,10 +373,11 @@ window.searchPlayers = async function(text) {
       if (typeof name === 'string' && name.toLowerCase().includes(lower)) found.set(uid, { uid, name });
     });
     const friends = new Set(await getFriendUids());
-    const sent = (await get(ref(database, 'friendRequests'))).val() || {};
-    return [...found.values()]
-      .filter((p) => p.uid !== currentUser.uid && !friends.has(p.uid))
-      .map((p) => ({ ...p, requested: !!(sent[p.uid] && sent[p.uid][currentUser.uid]) }));
+    const rest = [...found.values()].filter((p) => p.uid !== currentUser.uid && !friends.has(p.uid));
+    return await Promise.all(rest.map(async (p) => ({
+      ...p,
+      requested: (await get(ref(database, 'friendRequests/' + p.uid + '/' + currentUser.uid))).exists()
+    })));
   } catch (error) {
     console.error('検索エラー:', error);
     return null;
