@@ -125,6 +125,10 @@ document.querySelectorAll('[data-placeholder]').forEach(button => {
       $('friendScreen').classList.remove('hidden');
       return;
     }
+    if (button.dataset.placeholder === 'チュートリアル') {
+      openTutorialIntro();
+      return;
+    }
     if (button.dataset.placeholder === 'メール') {
       $('mailScreen').classList.remove('hidden');
       showMailView('inbox');
@@ -1803,3 +1807,29 @@ $('logoutAccount').addEventListener('click', async () => {
   }
   location.reload();
 });
+
+// ===== チュートリアル =====
+function openTutorialIntro() { $('tutTypes').classList.remove('hidden'); }
+$('tutCancel').addEventListener('click', () => $('tutTypes').classList.add('hidden'));
+$('tutStart').addEventListener('click', () => {
+  $('tutTypes').classList.add('hidden');
+  if (window.startTutorialBattle) window.startTutorialBattle();
+});
+// 初めてログインしたときだけ、チュートリアルをすすめる(始めても断っても、もう聞かない)
+async function offerTutorialFirstTime() {
+  if (!window.getTutorialDone) return;
+  const done = await window.getTutorialDone();
+  if (done !== false) return;   // 済み、または状態がわからないときは出さない
+  await window.setTutorialDone();
+  const yes = await askDialog('はじめての方へ。チュートリアルで、遊び方を練習しますか?\n(あとから「対戦」→「チュートリアル」でも見られます)', 'はじめる', 'あとで');
+  if (yes) openTutorialIntro();
+}
+{
+  let tries = 0;
+  const timer = setInterval(() => {
+    if (++tries > 60) { clearInterval(timer); return; }
+    if (!window.firebaseAuthReady || !window.getTutorialDone) return;
+    clearInterval(timer);
+    setTimeout(offerTutorialFirstTime, 2500);   // プレイヤーの登録が終わるのを少し待つ
+  }, 500);
+}

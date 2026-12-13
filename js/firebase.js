@@ -274,6 +274,18 @@ window.setLoginBonusDate = async function(dateString) {
 
 const getDeckRef = (deckId) => ref(database, 'players/' + currentUser.uid + '/decks/deck' + deckId);
 
+// チュートリアルを済ませた(または断った)かどうか
+window.getTutorialDone = async function() {
+  if (!currentUser) return null;
+  try { return (await get(ref(database, 'players/' + currentUser.uid + '/tutorialDone'))).val() === true; }
+  catch (error) { console.error('チュートリアル状態の取得エラー:', error); return null; }
+};
+window.setTutorialDone = async function() {
+  if (!currentUser) return false;
+  try { await set(ref(database, 'players/' + currentUser.uid + '/tutorialDone'), true); return true; }
+  catch (error) { console.error('チュートリアル状態の保存エラー:', error); return false; }
+};
+
 // ===== フレンド =====
 // friendIds/{フレンドID} = ユーザーID(検索用)、profiles/{ユーザーID} = { name, friendId }(検索用の公開情報)
 // friendRequests/{相手のID}/{申請者のID} = { name, at }、friends/{ユーザーID}/{相手のID} = true

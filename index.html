@@ -362,6 +362,23 @@
    </div>
   </div>
  </section>
+ <section class="mypage-overlay hidden" id="tutTypes" aria-modal="true" role="dialog" aria-labelledby="tutTypesTitle">
+  <div class="mypage-card mission-card tut-types-card">
+   <h2 id="tutTypesTitle">カードの種類</h2>
+   <dl class="tut-types">
+    <dt>ユニット</dt><dd>場に出して戦うカード。ATK(攻撃力)とHP(体力)を持ちます。アタックライン(3枠)に置くとアタックできます。待機ライン(5枠)は控えの場所です。</dd>
+    <dt>スペル</dt><dd>メインフェイズに、コストを払って使うカード。効果が働いて、墓地へ行きます。「チェーン」を持つスペルは、裏向きでセットできます。</dd>
+    <dt>サポート</dt><dd>コスト0で使えるカード。効果が働いて、墓地へ行きます。1ターンに1枚までです。</dd>
+    <dt>ウェポン</dt><dd>ユニットの下に装備して、ATKなどを上げるカード。ユニット1体につき1枚まで。装備できる種族が決まっているものもあります。</dd>
+    <dt>エーススペック</dt><dd>場にいる「進化前ユニット」の上に重ねて、進化召喚する強力なカード。デッキに1枚だけ入ります。進化前のユニットも、デッキに必要です。</dd>
+    <dt>アニマ</dt><dd>デッキの外の「アニマゾーン」にいる、あなたの分身。相手のユニットを破壊するとエーテルが溜まり、5つ溜まると場に召喚できます。デッキに1枚だけ入ります。</dd>
+   </dl>
+   <div class="mail-actions">
+    <button type="button" class="friend-row-btn ok" id="tutStart">バトルで練習する</button>
+    <button type="button" class="friend-row-btn" id="tutCancel">やめる</button>
+   </div>
+  </div>
+ </section>
  <section class="mypage-overlay hidden" id="mailScreen" aria-modal="true" role="dialog" aria-labelledby="mailTitle">
   <div class="mypage-card mission-card">
    <button class="close-mypage" id="closeMail" type="button" aria-label="閉じる">×</button>

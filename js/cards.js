@@ -131,6 +131,14 @@ let ownedCardIds = [];
 
 // カードパックの一覧(第1弾、第2弾…の順に左のボタンに並ぶ)
 // 仮のパックです。本物のパックを追加するときは、この一覧を書き換えます。
+// チュートリアル専用のカード(図鑑・ショップ・デッキには出ない)
+const TUTORIAL_CHAIN_CARD = {
+  id: 'tutorial_chain', number: 0, name: '備えの一手',
+  tags: ['type_spell', 'color_none', 'effect_chain', 'cost_1'],
+  cost: 1, onCast: { draw: 1 },
+  text: 'チェーン。1枚ドローする。'
+};
+
 const PACKS = [];
 for (let number = 1; number <= 10; number++) {
   PACKS.push({ number: number });

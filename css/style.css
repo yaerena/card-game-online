@@ -1353,3 +1353,20 @@ select.friend-search option{background:#0b1933;color:#fff}
 .battle-opp .bf-chain .bf-slot.filled.facedown { cursor: default; }
 .bf-chain.chain-ready { box-shadow: 0 0 1.4cqw 0.3cqw rgba(244, 217, 154, 0.8); }
 .bf-chain.drop-target { background: rgba(244, 217, 154, 0.3); }
+
+/* チュートリアル */
+.tutorial-mode .battle-dev { display: none; }
+.tut-coach { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); z-index: 60; width: min(700px, 90%); box-sizing: border-box; padding: 12px 18px; border: 2px solid #f4d99a; border-radius: 12px; background: rgba(10, 20, 50, 0.93); color: #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); }
+.tut-coach.hidden { display: none; }
+.tut-coach-step { font-size: 12px; font-weight: 800; color: #f4d99a; letter-spacing: 0.08em; margin-bottom: 4px; }
+.tut-coach-step:empty { display: none; }
+.tut-coach-text { font-size: 15px; line-height: 1.55; white-space: pre-line; }
+.tut-coach-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.tut-coach-buttons:empty { display: none; }
+.tut-coach-buttons .menu-btn { width: auto; padding: 6px 22px; }
+.tut-hl { outline: 3px solid #ffe08a; outline-offset: 2px; border-radius: 8px; animation: tut-pulse 1.1s ease-in-out infinite; z-index: 30; }
+@keyframes tut-pulse { 0%, 100% { box-shadow: 0 0 6px 2px rgba(255, 224, 138, 0.5); } 50% { box-shadow: 0 0 22px 8px rgba(255, 224, 138, 0.95); } }
+.tut-types-card { max-width: 640px; }
+.tut-types { margin: 8px 0 0; max-height: 60vh; overflow-y: auto; }
+.tut-types dt { margin-top: 10px; font-weight: 800; color: #f4d99a; }
+.tut-types dd { margin: 2px 0 0; line-height: 1.55; color: #fff; }

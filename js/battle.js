@@ -195,6 +195,7 @@
   }
   async function castCard(card) {
     if (!canSummon() || !handCards.includes(card)) return;
+    if (!tutOk('cast')) { flashNote('いまは、案内のとおりに操作してください'); return; }
     const isSupport = card.tags.includes('type_support');
     if (isSupport && gameActive && turn.supportUsed) { flashNote('サポートは1ターンに1枚までです'); return; }
     if (!payCost(card)) return;
@@ -252,6 +253,7 @@
   }
   async function setChain(card) {
     if (!canSummon() || !handCards.includes(card) || !isChainCard(card)) return;
+    if (!tutOk('chain')) { flashNote('いまは、案内のとおりに操作してください'); return; }
     if (chainSet) { flashNote('チェーンゾーンには1枚しかセットできません'); return; }
     if (!payCost(card)) return;
     handCards = handCards.filter(c => c !== card);
@@ -261,15 +263,18 @@
     renderChain();
     updateDevButtons();
     flashNote(card.name + ' をチェーンにセットしました');
+    tutEvent('chainset');
   }
   // 相手のアタックに、セット中のチェーンを発動するか聞く。発動したら true
   async function offerChain(S, attackerName, targetName) {
     if (!chainSet) return false;
     const card = chainSet;
+    tutEvent('chainprompt');
     const use = await S(askChoice('チェーン', '相手の「' + attackerName + '」が' + targetName + 'にアタックします。セットしている「' + card.name + '」を発動しますか?', [['発動する', true], ['発動しない', false]]));
     if (!use) return false;
     chainSet = null;
     renderChain();
+    tutEvent('chainused');
     await S(playCast(card, 'チェーン', (ms) => S(sleep(ms))));
     return true;
   }
@@ -383,6 +388,7 @@
   function summon(zone, index) {
     const card = handCards.includes(draggedFrom.card) ? draggedFrom.card : null;
     if (!card || field[zone][index] || !canSummon() || isCastCard(card) || isWeapon(card) || isAce(card)) return;
+    if (!tutOk('summon') || (TUT.zoneOnly && zone !== TUT.zoneOnly)) { flashNote(TUT.zoneOnly && tutOk('summon') ? 'アタックライン(手前の3枠)に置いてください' : 'いまは、案内のとおりに操作してください'); return; }
     if (!payCost(card)) return;
     handCards = handCards.filter(c => c !== card);
     field[zone][index] = { card, rested: false, sick: newSick(card) };   // 場のカードは、レスト/スタンドの状態を持つ。出たターンは召喚酔い(sick)
@@ -391,6 +397,7 @@
     renderHand();
     updateDevButtons();
     renderField({ zone, index });
+    tutEvent('summon');
     if (card.enter) {                       // 登場時の効果が終わるまで、ほかの操作を止める
       const run = runId;
       busy = true; updateDevButtons();
@@ -814,16 +821,16 @@
   const ETHER_MAX = 5;
   const ETHER_COLORS = ['#27e0ff', '#3db4ff', '#6c8dff', '#a57cff', '#e07bff'];   // ゲージの色(下=水色 → 上=ピンク)
   const needDraw = () => gameActive && turn.my && turn.phase === 'stand' && !turn.drew && !turn.noDraw;
-  const canDraw = () => !busy && deckCount >= 1 && handCards.length < MAX_HAND && (!gameActive || needDraw());
+  const canDraw = () => !busy && deckCount >= 1 && handCards.length < MAX_HAND && (!gameActive || needDraw()) && tutOk('draw');
   // 召喚はメインフェイズに行う(ゲーム開始の流れの外のテストバトルでは、いつでもできる)
-  const canSummon = () => !gameActive || (turn.my && turn.phase === 'main');
+  const canSummon = () => (!gameActive || (turn.my && turn.phase === 'main')) && (tutOk('summon') || tutOk('chain') || tutOk('cast'));
   // ※ ゲーム開始の流れの外(テストプレイ)では、ターンの決まりなしに、好きなだけ操作できる
-  const canTapMana = () => gameActive && turn.my && turn.phase === 'main';
-  const canAttack = (entry) => !attacking && field.attack.includes(entry) && (!gameActive || (turn.my && turn.phase === 'attack' && !entry.rested && !entry.sick));   // テストプレイ(ゲーム外)では、いつでも何度でもアタックできる
-  const canMove = () => gameActive && turn.my && turn.phase === 'stand' && !turn.moved && !attacking && !moving;
+  const canTapMana = () => gameActive && turn.my && turn.phase === 'main' && tutOk('tap');
+  const canAttack = (entry) => !attacking && field.attack.includes(entry) && (!gameActive || (turn.my && turn.phase === 'attack' && !entry.rested && !entry.sick && tutOk('attack')));   // テストプレイ(ゲーム外)では、いつでも何度でもアタックできる
+  const canMove = () => gameActive && turn.my && turn.phase === 'stand' && !turn.moved && !attacking && !moving && tutOk('move');
   let moving = false;
-  const canPlaceMana = () => handCards.length > 0 && (!gameActive || (turn.my && turn.phase === 'stand' && !turn.placed));
-  const canEther = () => animaHome && ether < ETHER_MAX && (!gameActive || (turn.my && turn.phase === 'stand'));
+  const canPlaceMana = () => handCards.length > 0 && (!gameActive || (turn.my && turn.phase === 'stand' && !turn.placed)) && tutOk('mana');
+  const canEther = () => animaHome && ether < ETHER_MAX && (!gameActive || (turn.my && turn.phase === 'stand')) && tutOk('ether');
   const PHASES = [['stand', 'スタンドフェイズ'], ['main', 'メインフェイズ'], ['attack', 'アタックフェイズ'], ['end', 'エンドフェイズ']];
   function updateDevButtons() {
     document.getElementById('devShuffle').disabled = busy || deckCount < 2 || gameActive;
@@ -1048,6 +1055,7 @@
     if (gameActive) turn.drew = true;
     busy = false;
     updateDevButtons();
+    tutEvent('draw');
   }
 
 
@@ -1164,14 +1172,146 @@
     back.cancel();
   }
 
-  async function startGame() {
+
+  // ===== チュートリアル =====
+  // 固定のデッキ・手札で、案内に沿って操作する。相手の動きも決まった形(TUT.on のあいだは、相手のランダムをやめる)。
+  // TUT.allow に入っている操作だけが、いまできる(draw / mana / tap / summon / chain / cast / attack / next / ether / move / anima)
+  const TUT = { on: false, allow: new Set(), zoneOnly: null, waiters: [], hl: [], gate: null, open: () => {} };
+  const tutOk = (a) => !TUT.on || TUT.allow.has(a);
+  function tutEvent(name) {
+    if (!TUT.on) return;
+    TUT.waiters = TUT.waiters.filter(w => { if (w.name !== name) return true; w.resolve(); return false; });
+  }
+  const tutWait = (name) => new Promise(resolve => TUT.waiters.push({ name, resolve }));
+  function tutClearHl() { document.querySelectorAll('.tut-hl').forEach(e => e.classList.remove('tut-hl')); }
+  function tutHighlight(list) {
+    tutClearHl();
+    (list || []).forEach(t => {
+      if (typeof t === 'object' && t.hand != null) document.querySelectorAll('#bfHand .bf-hand-card').forEach(el => { const n = el.querySelector('.bf-hand-number'); if (n && n.textContent === String(t.hand)) el.classList.add('tut-hl'); });
+      else document.querySelectorAll(t).forEach(el => el.classList.add('tut-hl'));
+    });
+  }
+  function tutCoach() {
+    let c = document.getElementById('tutCoach');
+    if (!c) {
+      c = document.createElement('div');
+      c.id = 'tutCoach';
+      c.className = 'tut-coach hidden';
+      c.innerHTML = '<div class="tut-coach-step"></div><div class="tut-coach-text"></div><div class="tut-coach-buttons"></div>';
+      screen.appendChild(c);
+    }
+    return c;
+  }
+  // 案内を出す。opts: { hl: 強調する場所, allow: できる操作, zone: 召喚できる場所, buttons: [[ラベル, 値]] }。buttons があれば、押された値を返す
+  function tutSay(text, opts) {
+    opts = opts || {};
+    const c = tutCoach();
+    c.classList.remove('hidden');
+    c.querySelector('.tut-coach-step').textContent = opts.step || '';
+    c.querySelector('.tut-coach-text').textContent = text;
+    const box = c.querySelector('.tut-coach-buttons');
+    box.textContent = '';
+    TUT.allow = new Set(opts.allow || []);
+    TUT.zoneOnly = opts.zone || null;
+    tutHighlight(opts.hl);
+    updateDevButtons();
+    if (!opts.buttons) return Promise.resolve(null);
+    return new Promise(resolve => {
+      opts.buttons.forEach(([label, value]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'menu-btn back';
+        b.textContent = label;
+        b.addEventListener('click', () => { box.textContent = ''; resolve(value); });
+        box.appendChild(b);
+      });
+    });
+  }
+  function tutStop() {
+    TUT.waiters = []; TUT.allow = new Set(); TUT.zoneOnly = null;
+    tutClearHl();
+    const c = document.getElementById('tutCoach');
+    if (c) c.classList.add('hidden');
+  }
+  function buildTutorialDeck(mine) {
+    const get = (id) => Object.assign({}, id === 'tutorial_chain' ? TUTORIAL_CHAIN_CARD : CARDS.find(c => c.id === id));
+    // 上から: ライフ10枚 → マナ1枚 → 手札5枚 → 1ターン目以降に引くカード
+    const ids = mine
+      ? [].concat(Array(10).fill('card_003'), ['card_003'], ['card_001', 'card_001', 'card_003', 'tutorial_chain', 'card_010'], ['card_001'], Array(12).fill('card_003'))
+      : [].concat(Array(10).fill('card_003'), ['card_003'], ['card_001', 'card_001', 'card_003', 'card_003', 'card_003'], ['card_001'], Array(12).fill('card_003'));
+    return ids.map(get);
+  }
+  async function tutorialScript(S, run) {
+    const alive = () => run === runId && TUT.on;
+    const ok = async (text, opts) => { if (alive()) await tutSay(text, Object.assign({ buttons: [['つぎへ', true]] }, opts)); };
+    await ok('チュートリアルへようこそ! 実際の盤面を使って、ゲームの流れを覚えましょう。\n相手のライフ(右上の10枚)をアタックで減らしていくのが、このゲームの目的です。', { step: 'はじめに' });
+    await ok('下に並んでいるのが「手札」、左下が「マナ」、右下が「山札・墓地」です。\n左上の10枚が自分の「ライフ」で、アタックを受けると1枚ずつ手札に加わります。', { step: 'はじめに', hl: ['#bfHand', '#bfMana', '#bfLife'] });
+    await ok('1ターンは「スタンド → メイン → アタック → エンド」の4つのフェイズで進みます。右の「次のフェイズへ」ボタンで進めます。', { step: 'ターンの流れ', hl: ['#bfPhase'] });
+    // ---- 1ターン目 ----
+    { const standP = tutWait('phase:stand'); TUT.open(); await S(standP); }
+    await tutSay('【スタンドフェイズ】手札を1枚、マナゾーンにドラッグして置きましょう。マナは、カードを使うためのコストになります。1ターンに1枚まで置けます。\n「知識の探求」を左下のマナゾーンへドラッグしてください。', { step: 'ターンの流れ ①', hl: [{ hand: 10 }, '#bfMana'], allow: ['mana'] });
+    await S(tutWait('mana'));
+    await ok('マナが2枚になりました。ちなみに、マナをアニマの上にドラッグすると「エーテル」が溜まります。エーテルは、相手のユニットを破壊しても溜まり、5つ溜まるとアニマを場に召喚できます(今回は使いません)。', { step: 'ターンの流れ ①', hl: ['#bfAnimaPanel'] });
+    await tutSay('「メインフェイズへ」を押してください。', { step: 'ターンの流れ ①', hl: ['#bfPhaseNext'], allow: ['next'] });
+    await S(tutWait('phase:main'));
+    await tutSay('【メインフェイズ】ここでカードを使います。まず、コストにするマナをクリックして、横向き(レスト)にしてください。「見習い兵士」はコスト1です。', { step: 'ターンの流れ ②', hl: ['#bfMana'], allow: ['tap'] });
+    await S(tutWait('tap'));
+    await tutSay('次に、手札の「見習い兵士」を、アタックライン(手前の3枠)にドラッグして召喚しましょう。', { step: 'ターンの流れ ②', hl: [{ hand: 1 }, '#bfAttack'], allow: ['summon'], zone: 'attack' });
+    await S(tutWait('summon'));
+    await ok('ユニットを召喚できました。出したばかりのユニットは「召喚酔い」で、次の自分のターンまでアタックできません。\nアタックできるのは、アタックラインのユニットだけです。待機ライン(奥の5枠)は控えの場所です。', { step: 'ターンの流れ ②', hl: ['#bfAttack', '#bfStandby'] });
+    await tutSay('「アタックフェイズへ」を押してください。', { step: 'ターンの流れ ②', hl: ['#bfPhaseNext'], allow: ['next'] });
+    await S(tutWait('phase:attack'));
+    await tutSay('【アタックフェイズ】今回は、召喚したばかりでアタックできません。「エンドフェイズへ」を押してください。', { step: 'ターンの流れ ③', hl: ['#bfPhaseNext'], allow: ['next'] });
+    await S(tutWait('phase:end'));
+    await tutSay('【エンドフェイズ】ターンの終わりです。「ターンを終える」を押すと、相手のターンになります。', { step: 'ターンの流れ ④', hl: ['#bfPhaseNext'], allow: ['next'] });
+    await S(tutWait('oppturn'));
+    await tutSay('相手のターンです。相手も、マナを置いてユニットを召喚します。しばらく見ていましょう。', { step: '相手のターン' });
+    // ---- 2ターン目 ----
+    await S(tutWait('phase:stand'));
+    await tutSay('【スタンドフェイズ】ドローは、スタンドフェイズに山札へ触れて1枚引きます。山札をクリックしてください。', { step: '2ターン目', hl: ['#bfDeckZone'], allow: ['draw'] });
+    await S(tutWait('draw'));
+    await tutSay('もう1枚、マナを置きましょう。「見習い兵士」をマナゾーンへドラッグしてください。', { step: '2ターン目', hl: [{ hand: 1 }, '#bfMana'], allow: ['mana'] });
+    await S(tutWait('mana'));
+    await tutSay('「メインフェイズへ」を押してください。', { step: '2ターン目', hl: ['#bfPhaseNext'], allow: ['next'] });
+    await S(tutWait('phase:main'));
+    await ok('【チェーン】アニマの上の「チェーンゾーン」に、「チェーン」を持つスペルを裏向きで1枚だけセットできます。\nセットにも、使うときと同じコストを払います。セットしたカードは、相手のアタックに対して、コストなしで発動できます。中身は相手には見えず、自分はクリックでいつでも見られます。', { step: 'チェーン', hl: ['#bfChain'] });
+    await tutSay('チェーンを持つカード「備えの一手」(コスト1)をセットしましょう。まず、マナを1枚クリックしてレストにしてください。', { step: 'チェーン', hl: ['#bfMana'], allow: ['tap'] });
+    await S(tutWait('tap'));
+    await tutSay('「備えの一手」を、アニマの上の「チェーン」ゾーンへドラッグしてください。', { step: 'チェーン', hl: [{ hand: 0 }, '#bfChain'], allow: ['chain'] });
+    await S(tutWait('chainset'));
+    await ok('セットできました。裏向きのカードは、クリックするといつでも中身を見られます。\nでは、アタックに進みましょう。', { step: 'チェーン', hl: ['#bfChain'] });
+    await tutSay('「アタックフェイズへ」を押してください。', { step: 'アタック', hl: ['#bfPhaseNext'], allow: ['next'] });
+    await S(tutWait('phase:attack'));
+    await tutSay('1ターン目に召喚した「見習い兵士」は、もうアタックできます。相手のライフ(右上)へドラッグして、アタックしましょう。', { step: 'アタック', hl: ['#bfAttack .bf-slot.filled', '#oppLifePanel'], allow: ['attack'] });
+    await S(tutWait('attack'));
+    await ok('ライフが1枚減りました。ライフが減ると、そのカードは持ち主の手札に加わります。相手のライフが0の状態でアタックが通ると勝ちです。', { step: 'アタック', hl: ['#oppLifePanel'] });
+    await tutSay('「エンドフェイズへ」を押してください。', { step: 'アタック', hl: ['#bfPhaseNext'], allow: ['next'] });
+    await S(tutWait('phase:end'));
+    await tutSay('「ターンを終える」を押してください。次は、相手のアタックに、チェーンを発動してみましょう。', { step: 'アタック', hl: ['#bfPhaseNext'], allow: ['next'] });
+    await S(tutWait('oppturn'));
+    await tutSay('相手のターンです。相手が召喚したユニットが、アタックしてきます。', { step: '相手のアタック' });
+    const hit = await S(Promise.race([tutWait('chainprompt').then(() => 'chain'), tutWait('oppend').then(() => 'end')]));
+    if (hit === 'chain') {
+      await tutSay('相手のユニットがアタックしてきました! セットしているチェーンの出番です。「発動する」を押してください。', { step: 'チェーン' });
+      await S(tutWait('chainused'));
+      await tutSay('チェーンが発動しました(1枚ドロー)。発動したカードは墓地へ行きます。', { step: 'チェーン' });
+      await S(tutWait('oppend'));
+    }
+    const done = await tutSay('チュートリアルはここまでです。お疲れさまでした!\nこのあとは、デッキを組んで、ルームマッチやボットマッチで遊んでみましょう。', { step: 'おわり', buttons: [['ロビーへ戻る', true]] });
+    if (window.setTutorialDone) window.setTutorialDone();
+    if (run === runId) closeBattle();
+  }
+
+  async function startGame(opts) {
+    const tut = !!(opts && opts.tutorial === true);
     if (busy) return;
     const run = ++runId;
     const S = async (p) => { const v = await p; if (run !== runId) throw CANCEL; return v; };
     busy = true;
     gameActive = true;
     hideOverlay();
-    const iAmFirst = Math.random() < 0.5;   // コインを投げる前に、先攻/後攻はもう決まっている
+    TUT.on = tut; TUT.allow = new Set(); TUT.zoneOnly = null; TUT.gate = tut ? new Promise(r => { TUT.open = r; }) : null; screen.classList.toggle('tutorial-mode', tut); if (!tut) tutStop();
+    const iAmFirst = tut ? true : Math.random() < 0.5;   // コインを投げる前に、先攻/後攻はもう決まっている
 
     // 盤面を空にして、お互いのアニマを裏向きで置く
     handCards = [];
@@ -1199,8 +1339,8 @@
     renderPile(document.getElementById('oppDeckPile'), OPP_PILE_LOOK);
     renderOppHand(0);
     fillAnimaSlot(document.getElementById('oppAnima'), animaOf(1), true);
-    ownDeck = buildTestDeck();
-    oppDeck = buildTestDeck();
+    ownDeck = tut ? buildTutorialDeck(true) : buildTestDeck();
+    oppDeck = tut ? buildTutorialDeck(false) : buildTestDeck();
     deckCount = ownDeck.length;
     updateDeck();
     updateDevButtons();
@@ -1213,7 +1353,7 @@
     };
     const setupOwn = async () => {
       await S(shuffleAnim('bfDeckPile', 1));
-      ownDeck = shuffled(ownDeck);
+      if (!tut) ownDeck = shuffled(ownDeck);
       for (let i = 1; i <= LIFE_COUNT; i++) {          // 山札の上からライフへ10枚
         ownLife.push(ownDeck.shift()); deckCount--; updateDeck();
         renderLife(i, 'bfLife', 'bfLifeCount');
@@ -1227,7 +1367,7 @@
     const flowOwn = async () => {
       await setupOwn();
       await S(sleep(300));
-      if (await S(askMulligan())) {                     // 引き直すのは1度だけ
+      if (!tut && await S(askMulligan())) {                     // 引き直すのは1度だけ
         ownDeck = ownDeck.concat(handCards);
         deckCount += handCards.length;
         handCards = [];
@@ -1246,14 +1386,14 @@
     };
     const flowOpp = async () => {
       await S(shuffleAnim('oppDeckPile', -1));
-      oppDeck = shuffled(oppDeck);
+      if (!tut) oppDeck = shuffled(oppDeck);
       for (let i = 1; i <= LIFE_COUNT; i++) { oppLife.push(oppDeck.shift()); oppLifeN = i; renderLife(i, 'oppLife', null); await S(sleep(110)); }
       oppMana = [{ card: oppDeck.shift(), tapped: false, locked: false }];
       renderOppMana();
       await S(sleep(350));
       await drawOpp(5);
-      await S(sleep(1800 + Math.random() * 3000));      // 相手が手札を見て考えている間
-      if (Math.random() < 0.3) {                        // 相手も、引き直すことがある
+      await S(sleep(tut ? 600 : 1800 + Math.random() * 3000));      // 相手が手札を見て考えている間
+      if (!tut && Math.random() < 0.3) {                        // 相手も、引き直すことがある
         oppDeck = oppDeck.concat(oppHandCards); oppHandCards = []; oppHandN = 0; renderOppHand(0);
         await S(sleep(250));
         await S(shuffleAnim('oppDeckPile', -1));
@@ -1279,6 +1419,7 @@
     }
     busy = false;
     updateDevButtons();
+    if (tut) tutorialScript(S, run).catch(() => null);
     try {
       await turnLoop(S, iAmFirst);
     } catch (e) {
@@ -1306,7 +1447,7 @@
   // 相手のユニットを1枚破壊するたびにエーテルが1つ溜まる(マナからの充填も使える)。5つ溜まると、メインフェイズにアニマを場に召喚できる。
   // 召喚のとき「アニマとして」か「オリジンとして(エーススペックが場にいるときだけ)」を選ぶ。
   // 場のアニマは、エーススペックが場にいるとき、メインフェイズにクリックしてオリジン化し、エースの下に装備させられる。
-  const canSummonAnima = () => !busy && animaHome && ether >= ETHER_MAX && (!gameActive || (turn.my && turn.phase === 'main'));
+  const canSummonAnima = () => !busy && animaHome && ether >= ETHER_MAX && (!gameActive || (turn.my && turn.phase === 'main')) && tutOk('anima');
   const aceOnField = () => ['attack', 'standby'].map(z => field[z].find(e => e && getCardType(e.card) === 'ace')).find(Boolean) || null;
   const originOf = (anima) => Object.assign({}, anima, { atkBonus: (anima.back && anima.back.atkBonus) || 0, hitBonus: (anima.back && anima.back.hitBonus) || 0, text: (anima.back && anima.back.text) || '', name: (anima.back && anima.back.name) || anima.name + '(オリジン)', isOrigin: true, baseAnima: anima });
   // オリジンの武器種が、エーススペックの装備できる武器種と合うか(どちらかが未設定なら制限なし)
@@ -1410,6 +1551,7 @@
     const last = document.querySelector('#bfMana .bf-mana-card:last-child');
     if (last) last.classList.add('pop');
     updateDevButtons();
+    tutEvent('mana');
   }
 
   // メインフェイズ: マナをタップするとレスト(コストにするぶん)。まだ確定ではなく、使う前ならもう一度タップでスタンドに戻せる
@@ -1420,6 +1562,7 @@
     mana.tapped = !mana.tapped;
     renderMana();
     updatePhaseUI();
+    tutEvent('tap');
   }
   let flash = null;
   let flashTimer = null;
@@ -1617,6 +1760,7 @@
     }
     attacking = false;
     updatePhaseUI();
+    tutEvent('attack');
   }
 
   // ===== ライフが減ったとき =====
@@ -2074,7 +2218,7 @@
     const labels = { stand: 'メインフェイズへ', main: 'アタックフェイズへ', attack: 'エンドフェイズへ', end: 'ターンを終える' };
     btn.textContent = labels[turn.phase] || '次のフェイズへ';
     const blocked = needDraw() && deckCount >= 1 && handCards.length < MAX_HAND;
-    btn.disabled = blocked || !nextResolve;
+    btn.disabled = blocked || !nextResolve || !tutOk('next');
     if (turn.phase === 'stand') {
       if (turn.noDraw) note.textContent = '先攻1ターン目はドローできません';
       else if (blocked) note.textContent = '山札に触れて1枚ドローしてください';
@@ -2103,6 +2247,7 @@
   }
 
   async function myTurnFlow(S, noDraw) {
+    if (TUT.on && TUT.gate) await S(TUT.gate);   // チュートリアルは、はじめの説明が終わってから始まる
     await S(showBanner('あなたのターン', 1300));
     refreshOwnAnima();
     turn.my = true; turn.phase = 'stand'; turn.drew = false; turn.noDraw = noDraw; turn.placed = false; turn.moved = false; turn.supportUsed = false;
@@ -2120,11 +2265,13 @@
       setTimeout(() => note.classList.remove('show'), 3500);
     }
     updateDevButtons();
+    tutEvent('phase:stand');
     await S(waitNext());                       // ドロー・マナ・エーテルを済ませて「メインフェイズへ」
     for (const phase of ['main', 'attack', 'end']) {
       turn.phase = phase;
       updateDevButtons();
       await S(phaseCutIn(phase, false));
+      tutEvent('phase:' + phase);
       await S(waitNext());
     }
     tickSeals();   // エンドフェイズを宣言するたび、封印が1ターン進む
@@ -2165,6 +2312,7 @@
     turn.my = false; turn.phase = null; turn.oppPhase = null;
     updateDevButtons();
     await S(showBanner('相手のターン', 1300));
+    tutEvent('oppturn');
 
     // スタンドフェイズ
     turn.oppPhase = 'stand'; updatePhaseUI();
@@ -2179,15 +2327,15 @@
       renderOppHand(oppHandN);
       await pause(600);
     }
-    if (oppHandCards.length && Math.random() < 0.8) {              // 手札から1枚、マナへ
-      const card = oppHandCards.splice(Math.floor(Math.random() * oppHandCards.length), 1)[0];
+    if (oppHandCards.length && (TUT.on || Math.random() < 0.8)) {              // 手札から1枚、マナへ
+      const card = oppHandCards.splice(TUT.on ? 0 : Math.floor(Math.random() * oppHandCards.length), 1)[0];
       oppHandN = oppHandCards.length;
       renderOppHand(oppHandN);
       oppMana.push({ card, tapped: false, locked: false });
       renderOppMana();
       await pause(600);
     }
-    if (oppMana.length > 1 && oppEther < ETHER_MAX && Math.random() < 0.35) {   // たまにマナをエーテルへ
+    if (!TUT.on && oppMana.length > 1 && oppEther < ETHER_MAX && Math.random() < 0.35) {   // たまにマナをエーテルへ
       oppMana.pop();
       oppEther++;
       renderOppMana();
@@ -2204,7 +2352,7 @@
       const slot = ['attack', 'standby'].map(z => ({ zone: z, index: oppField[z].indexOf(null) })).find(s => s.index >= 0);
       const options = oppHandCards.filter(c => cardCost(c) <= free.length && !isCastCard(c));   // スペル・サポートは場に出さない(相手はまだ発動できない)
       if (!slot || !options.length) break;
-      const card = options[Math.floor(Math.random() * options.length)];
+      const card = options[TUT.on ? 0 : Math.floor(Math.random() * options.length)];
       free.slice(0, cardCost(card)).forEach(m => { m.tapped = true; m.locked = true; });   // コストぶんのマナを横向きにして暗くする
       renderOppMana();
       await pause(500);
@@ -2251,6 +2399,7 @@
     await pause(700);
     turn.oppPhase = null;
     updatePhaseUI();
+    tutEvent('oppend');
   }
   async function turnLoop(S, iAmFirst) {
     turn.started = true;
@@ -2263,6 +2412,7 @@
   }
 
   function openBattle() {
+    tutStop(); TUT.on = false; screen.classList.remove('tutorial-mode');
     runId++;
     gameActive = false;
     turn.started = false; turn.my = false; turn.phase = null; nextResolve = null;
@@ -2291,6 +2441,7 @@
   }
 
   function closeBattle() {
+    tutStop(); TUT.on = false; screen.classList.remove('tutorial-mode');
     runId++;               // 動いている開始の流れがあれば止める
     nextResolve = null;
     hideOverlay();
@@ -2300,11 +2451,12 @@
     screen.classList.add('hidden');
   }
 
+  window.startTutorialBattle = () => { openBattle(); startGame({ tutorial: true }); };
   document.getElementById('testBattleButton').addEventListener('click', openBattle);
   document.getElementById('exitBattle').addEventListener('click', closeBattle);
   document.getElementById('devShuffle').addEventListener('click', shuffleDeck);
   document.getElementById('bfDeckZone').addEventListener('click', drawCard);   // ドローできるときは、山札に触れると1枚引く
-  document.getElementById('devStart').addEventListener('click', startGame);
+  document.getElementById('devStart').addEventListener('click', () => startGame());
   document.getElementById('bfPhaseNext').addEventListener('click', () => {
     if (!nextResolve || document.getElementById('bfPhaseNext').disabled) return;
     const go = nextResolve;
