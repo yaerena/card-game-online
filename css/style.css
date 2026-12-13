@@ -18,6 +18,11 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .topbar-right{display:flex;align-items:center;gap:10px}
 .mail-btn{display:grid;place-items:center;width:42px;height:42px;padding:0;border:1px solid #e6d09299;border-radius:50%;background:#061a3bcc;color:#fff;cursor:pointer}
 .mail-btn:hover{filter:brightness(1.4)}
+.friend-tabs{display:flex;gap:10px;margin-bottom:6px}
+.friend-tab{box-sizing:border-box;min-width:150px;padding:10px 24px;border:2px solid #a9c9ed;border-radius:10px;background:rgba(169,201,237,.18);color:#a9c1e1;font:inherit;font-weight:700;cursor:pointer}
+.friend-tab:hover:not(.active){background:rgba(169,201,237,.3);color:#fff}
+.friend-tab.active{background:linear-gradient(180deg,#2a4d8f,#1a2f5c);border-color:#f4d99a;color:#fff;cursor:default}
+.friend-panel.hidden{display:none}
 .mail-add{position:absolute;top:12px;right:52px;width:32px;height:32px;padding:0;border:1px solid #e6d092;border-radius:50%;background:#061a3bcc;color:#fff;font-size:1.3rem;line-height:1;cursor:pointer}
 .mail-add:hover{filter:brightness(1.4)}
 .mail-empty{margin:30px 0;text-align:center;color:#a9c1e1}

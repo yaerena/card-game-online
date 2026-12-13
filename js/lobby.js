@@ -118,6 +118,11 @@ const MATCH_BUTTONS = ['ルームマッチ', 'ボットマッチ']; // 52枚そ�
 
 document.querySelectorAll('[data-placeholder]').forEach(button => {
   button.addEventListener('click', async () => {
+    if (button.dataset.placeholder === 'フレンド') {
+      selectFriendTab('list');
+      $('friendScreen').classList.remove('hidden');
+      return;
+    }
     if (button.dataset.placeholder === 'メール') {
       $('mailMessage').textContent = '';
       $('mailScreen').classList.remove('hidden');
@@ -151,6 +156,18 @@ document.querySelectorAll('[data-placeholder]').forEach(button => {
   });
 });
 
+// フレンド画面: 「フレンド」(一覧)と「フレンド追加」の2つの欄
+function selectFriendTab(tab) {
+  document.querySelectorAll('[data-friend-tab]').forEach(b => {
+    const on = b.dataset.friendTab === tab;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on);
+  });
+  $('friendPanelList').classList.toggle('hidden', tab !== 'list');
+  $('friendPanelAdd').classList.toggle('hidden', tab !== 'add');
+}
+document.querySelectorAll('[data-friend-tab]').forEach(b => b.addEventListener('click', () => selectFriendTab(b.dataset.friendTab)));
+$('closeFriend').addEventListener('click', () => $('friendScreen').classList.add('hidden'));
 $('closeMail').addEventListener('click', () => $('mailScreen').classList.add('hidden'));
 $('mailAdd').addEventListener('click', () => { $('mailMessage').textContent = 'メールの送信は、これから実装します。'; });
 $('closeMission').addEventListener('click', () => {
