@@ -457,6 +457,43 @@ window.getFriends = async function() {
   catch (error) { console.error('フレンドの取得エラー:', error); return null; }
 };
 
+// デイリープレゼント: フレンドへ、100夢晶石つきのメールを送る。同じフレンドには1日1回まで(日本時間)
+window.getGiftedToday = async function() {
+  if (!currentUser) return null;
+  try {
+    const v = (await get(ref(database, 'players/' + currentUser.uid + '/dailyGifts'))).val() || {};
+    const today = todayJst();
+    return Object.keys(v).filter((uid) => v[uid] === today);
+  } catch (error) { console.error('デイリープレゼントの取得エラー:', error); return null; }
+};
+window.sendDailyPresent = async function(friendUid) {
+  if (!currentUser) return { ok: false, reason: 'ログインしていません。' };
+  try {
+    const mark = ref(database, 'players/' + currentUser.uid + '/dailyGifts/' + friendUid);
+    if ((await get(mark)).val() === todayJst()) return { ok: false, reason: '今日はもう送りました。' };
+    await set(push(ref(database, 'mail/' + friendUid)), {
+      from: currentUser.uid, fromName: myName(),
+      subject: 'デイリープレゼント', body: 'デイリープレゼントが' + myName() + 'から届きました。',
+      gems: 100, at: Date.now(), claimed: false
+    });
+    await set(mark, todayJst());
+    return { ok: true };
+  } catch (error) {
+    console.error('デイリープレゼントの送信エラー:', error);
+    return { ok: false, reason: '送れませんでした。' };
+  }
+};
+// フレンドから削除(お互いの一覧から消す)。自分の側が消えれば成功。相手側はルールで許可されていないと消えないことがある
+window.removeFriend = async function(friendUid) {
+  if (!currentUser) return false;
+  try {
+    await remove(ref(database, 'friends/' + currentUser.uid + '/' + friendUid));
+  } catch (error) { console.error('フレンド削除エラー:', error); return false; }
+  try { await remove(ref(database, 'friends/' + friendUid + '/' + currentUser.uid)); }
+  catch (error) { console.error('相手側のフレンド削除エラー(ルール未設定の可能性):', error); }
+  return true;
+};
+
 // ===== メール =====
 // mail/{受け取る人のID}/{メールID} = { from, fromName, subject, body, items:{商品id:個数}, gems, at, claimed }
 // 送るとき、添付(バッグの商品・石)は送り主から先に引いておき、失敗したら戻す。受け取り(claimMail)で相手に加える。

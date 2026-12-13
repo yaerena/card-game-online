@@ -204,7 +204,38 @@ async function renderFriendList() {
   if (list === null) return setFriendNote(box, 'フレンドを取得できませんでした。');
   if (!list.length) return setFriendNote(box, 'フレンドはいません。');
   box.innerHTML = '';
-  list.forEach(f => box.appendChild(friendRow(f.name, [])));
+  const gifted = new Set((window.getGiftedToday ? await window.getGiftedToday() : null) || []);
+  list.forEach(f => {
+    const row = friendRow(f.name, []);
+    // 夢晶石ボタン: デイリープレゼント(同じフレンドへは1日1回)
+    const gift = document.createElement('button');
+    gift.type = 'button';
+    gift.className = 'friend-row-btn friend-icon-btn';
+    gift.appendChild(mailGemIcon());
+    gift.title = 'デイリープレゼントを送る(100夢晶石)';
+    const markSent = () => { gift.disabled = true; gift.title = '今日はもう送りました'; };
+    if (gifted.has(f.uid)) markSent();
+    gift.addEventListener('click', async () => {
+      gift.disabled = true;
+      const res = await window.sendDailyPresent(f.uid);
+      if (res.ok) { markSent(); noticeDialog(f.name + ' に、デイリープレゼント(100夢晶石)を送りました。'); }
+      else { gift.disabled = false; noticeDialog(res.reason); }
+    });
+    // 「⋯」ボタン: フレンドから削除
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'friend-row-btn friend-icon-btn';
+    more.textContent = '⋯';
+    more.title = 'メニュー';
+    more.addEventListener('click', async () => {
+      const pick = await choiceDialog('「' + f.name + '」', [{ label: 'フレンドから削除', sub: '相手の一覧からも消えます' }]);
+      if (pick !== 0) return;
+      if (!(await askDialog('「' + f.name + '」をフレンドから削除しますか?', '削除する', 'やめる'))) return;
+      if (await window.removeFriend(f.uid)) renderFriendList(); else noticeDialog('削除できませんでした。');
+    });
+    row.append(gift, more);
+    box.appendChild(row);
+  });
 }
 async function renderFriendRequests() {
   const box = $('friendRequests');

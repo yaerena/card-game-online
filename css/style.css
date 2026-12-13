@@ -1370,3 +1370,5 @@ select.friend-search option{background:#0b1933;color:#fff}
 .tut-types { margin: 8px 0 0; max-height: 60vh; overflow-y: auto; }
 .tut-types dt { margin-top: 10px; font-weight: 800; color: #f4d99a; }
 .tut-types dd { margin: 2px 0 0; line-height: 1.55; color: #fff; }
+.friend-icon-btn{min-width:2.4em;padding:6px 10px;line-height:1}
+.friend-icon-btn .mail-gem-icon{margin:0;vertical-align:middle}
