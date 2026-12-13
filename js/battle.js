@@ -424,16 +424,18 @@
   async function compassEffect(side, card, e) {
     if (side !== 'own') return;
     const run = runId;
-    if (!ownDeck.length) { flashNote(card.name + ' の効果: 山札がないため、発動しません'); return; }
+    const testPlay = !gameActive;                     // ゲーム開始前のテストプレイは山札がないので、カード一覧からランダムに引く(ドローのテストプレイと同じ)
+    if (testPlay ? deckCount < 1 : !ownDeck.length) { flashNote(card.name + ' の効果: 山札がないため、発動しません'); return; }
     if (handCards.length >= MAX_HAND) { flashNote(card.name + ' の効果: 手札がいっぱいで、加えられません'); return; }
-    const look = ownDeck.splice(0, e.look || 2);     // 上から取り出す(まだ山札の枚数には数えたまま)
+    const look = testPlay
+      ? shuffled(CARDS.filter(c => getCardType(c) === 'normal')).slice(0, Math.min(e.look || 2, deckCount)).map(c => Object.assign({}, c))
+      : ownDeck.splice(0, e.look || 2);               // 上から取り出す(まだ山札の枚数には数えたまま)
     let chosen = look[0];
     if (look.length > 1) {
       chosen = await pickFromLooked('「' + card.name + '」: 山札の上から' + look.length + '枚', '手札に加える1枚を選んでください。残りの1枚は、山札の一番下に置かれます。', look, () => true, false);
       if (run !== runId) return;
     } else flashNote(card.name + ' の効果: 山札が1枚だけなので、その1枚を手札に加えます');
-    look.filter(c => c !== chosen).forEach(c => ownDeck.push(c));   // 残りは山札の一番下へ
-    updateDeck();
+    if (!testPlay) { look.filter(c => c !== chosen).forEach(c => ownDeck.push(c)); updateDeck(); }   // 残りは山札の一番下へ
     await drawCardAnim(chosen, 520);                  // 選んだ1枚を手札へ(山札の枚数も1枚減る)
   }
   // 手札をすべて山札に戻して、シャッフルして、n枚引く(運命の再編)
@@ -910,7 +912,6 @@
     const startRect = (pile.querySelector('.bf-face-top') || pile).getBoundingClientRect();
     const stage = document.getElementById('battleStage');
     const sr = stage.getBoundingClientRect();
-    const P = 'perspective(900px) ';
     const items = els.map((el, i) => {
       const card = handCards[i];
       if (!card) return null;
@@ -935,19 +936,25 @@
       fly.querySelector('.bf-hand-name').textContent = it.card.name;
       stage.appendChild(fly);
       it.el.style.visibility = 'hidden';
-      const THICK = 1.6;   // カード1枚ぶんの厚み(px)
+      const THICK = 1.6, SPREAD = 0.5;   // カード1枚ぶんの厚み(px)と、横のずれ(px)
+      // 遠近感(perspective)は、移動したあとの場所を中心に掛ける(translate を先に書く)。
+      // 先に perspective を書くと、出発位置のちがうカードごとに消失点がずれて、山札の上でカードどうしの形がずれてしまう
+      const T = (x, y, sc, rot, rx) => 'translate(' + x + 'px,' + y + 'px) perspective(900px) scale(' + sc + ') rotate(' + rot + 'deg) rotateX(' + rx + 'deg)';
+      const sc = startRect.width / w;
       return {
         fly,
-        from: P + 'translate(0px,0px) scale(1) rotate(' + it.rot + 'deg) rotateX(-180deg)',
-        stack: P + 'translate(' + (gx - tx + i * 0.5) + 'px,' + (gy - ty - i * THICK) + 'px) scale(1) rotate(0deg) rotateX(0deg)',
-        to: P + 'translate(' + (sx + i * 0.2) + 'px,' + (sy - i * 0.6) + 'px) scale(' + (startRect.width / w) + ') rotate(0deg) rotateX(' + tilt + 'deg)'
+        from: T(0, 0, 1, it.rot, -180),
+        stack: T(gx - tx + i * SPREAD, gy - ty - i * THICK, 1, 0, 0),
+        moved: T(sx + i * SPREAD, sy - i * THICK, sc, 0, tilt),   // 山のまま(厚みも形もそのまま)山札の上へ
+        to: T(sx, sy, sc, 0, tilt)                               // 最後に、1枚ずつの厚みをなくして、ぴったり重なる
       };
     });
-    // 全部のカードを同じ瞬間に動かす(ずらさない)。0〜0.4: 集まって山になる / 0.4〜0.5: 山のまま少し止まる / 0.5〜1: 山ごと山札へ
+    // 全部のカードを同じ瞬間に動かす(ずらさない)。0〜0.4: 集まって山になる / 0.4〜0.5: 山のまま少し止まる / 0.5〜0.88: 山ごと山札へ / 0.88〜1: ぴったり重なる
     const anims = flies.map(f => f.fly.animate([
       { transform: f.from, offset: 0, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' },
       { transform: f.stack, offset: 0.4 },
       { transform: f.stack, offset: 0.5, easing: 'cubic-bezier(0.5, 0, 0.7, 1)' },
+      { transform: f.moved, offset: 0.88, easing: 'ease-out' },
       { transform: f.to, offset: 1 }
     ], { duration: ms || 1500, fill: 'forwards' }));
     await Promise.all(anims.map(a => a.finished.catch(() => null)));
