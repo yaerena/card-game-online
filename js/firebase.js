@@ -423,6 +423,104 @@ window.getFriends = async function() {
   catch (error) { console.error('フレンドの取得エラー:', error); return null; }
 };
 
+// ===== メール =====
+// mail/{受け取る人のID}/{メールID} = { from, fromName, subject, body, items:{商品id:個数}, gems, at, claimed }
+// 送るとき、添付(バッグの商品・石)は送り主から先に引いておき、失敗したら戻す。受け取り(claimMail)で相手に加える。
+async function takeBagItem(itemId, n) {
+  let took = false;
+  const r = await runTransaction(ref(database, 'players/' + currentUser.uid + '/bag/' + itemId), (cur) => {
+    took = false;
+    if (cur === null) return cur;
+    if (typeof cur !== 'number' || cur < n) return;
+    took = true;
+    return cur - n > 0 ? cur - n : null;
+  });
+  return r.committed && took;
+}
+async function giveBagItem(uid, itemId, n) {
+  await runTransaction(ref(database, 'players/' + uid + '/bag/' + itemId), (cur) => (typeof cur === 'number' ? cur : 0) + n);
+}
+// mail: { to, subject, body, items, gems }。結果 { ok, reason? }
+window.sendMail = async function(mail) {
+  if (!currentUser) return { ok: false, reason: 'ログインしていません。' };
+  const items = {};
+  Object.keys(mail.items || {}).forEach((id) => { if (Number.isInteger(mail.items[id]) && mail.items[id] > 0) items[id] = mail.items[id]; });
+  const gems = Number.isInteger(mail.gems) && mail.gems > 0 ? mail.gems : 0;
+  const taken = [];
+  let gemsTaken = false;
+  const refund = async () => {
+    for (const [id, n] of taken) { try { await giveBagItem(currentUser.uid, id, n); } catch (e) { console.error(e); } }
+    if (gemsTaken) { try { await addGems(gems); } catch (e) { console.error(e); } }
+  };
+  try {
+    if (gems) {
+      if ((await addGems(-gems)) === null) return { ok: false, reason: '石が足りません。' };
+      gemsTaken = true;
+    }
+    for (const id of Object.keys(items)) {
+      if (!(await takeBagItem(id, items[id]))) { await refund(); return { ok: false, reason: 'バッグの中身が足りません。' }; }
+      taken.push([id, items[id]]);
+    }
+    const body = {
+      from: currentUser.uid, fromName: myName(),
+      subject: String(mail.subject || '').slice(0, 50), body: String(mail.body || '').slice(0, 1000),
+      gems, at: Date.now(), claimed: false
+    };
+    if (Object.keys(items).length) body.items = items;
+    try {
+      await set(push(ref(database, 'mail/' + mail.to)), body);
+    } catch (e) {
+      console.error('メール送信エラー:', e);
+      await refund();
+      return { ok: false, reason: '送信できませんでした。' };
+    }
+    return { ok: true };
+  } catch (error) {
+    console.error('メール送信エラー:', error);
+    await refund();
+    return { ok: false, reason: '送信できませんでした。' };
+  }
+};
+window.getMails = async function() {
+  if (!currentUser) return null;
+  try {
+    const v = (await get(ref(database, 'mail/' + currentUser.uid))).val() || {};
+    return Object.keys(v).map((id) => ({ id, ...v[id], items: v[id].items || {}, gems: v[id].gems || 0 })).sort((a, b) => (b.at || 0) - (a.at || 0));
+  } catch (error) {
+    console.error('メールの取得エラー:', error);
+    return null;
+  }
+};
+// 添付を受け取る。結果 { ok, reason? }
+window.claimMail = async function(mailId) {
+  if (!currentUser) return { ok: false, reason: 'ログインしていません。' };
+  try {
+    const mref = ref(database, 'mail/' + currentUser.uid + '/' + mailId);
+    let took = false;
+    let mail = null;
+    const r = await runTransaction(mref, (cur) => {
+      took = false;
+      if (cur === null) return cur;
+      if (cur.claimed) return;
+      took = true;
+      mail = cur;
+      return { ...cur, claimed: true };
+    });
+    if (!r.committed || !took) return { ok: false, reason: 'すでに受け取っています。' };
+    if (mail.gems) await addGems(mail.gems);
+    for (const id of Object.keys(mail.items || {})) await giveBagItem(currentUser.uid, id, mail.items[id]);
+    return { ok: true };
+  } catch (error) {
+    console.error('受け取りエラー:', error);
+    return { ok: false, reason: '受け取れませんでした。' };
+  }
+};
+window.deleteMail = async function(mailId) {
+  if (!currentUser) return false;
+  try { await remove(ref(database, 'mail/' + currentUser.uid + '/' + mailId)); return true; }
+  catch (error) { console.error('メール削除エラー:', error); return false; }
+};
+
 // 編成の一覧 [{ id, name }](未保存なら、デッキ1〜3。取得できないときは null)
 // Firebaseの players/{ユーザーID}/deckList に保存。カードの中身は、これとは別に decks/deck{id} にある
 window.getDeckList = async function() {

@@ -1322,3 +1322,20 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .friend-id-row{display:flex;align-items:center;gap:8px;margin:6px 0 2px}
 .friend-id-value{flex:1;font-family:monospace;font-size:1.3rem;letter-spacing:.15em;color:#f4d99a}
 .friend-id-btn{width:auto;margin:0;padding:8px 14px}
+
+.mail-body-input{resize:vertical;min-height:110px}
+select.friend-search option{background:#0b1933;color:#fff}
+.mail-actions{display:flex;gap:8px;justify-content:center;margin-top:16px}
+.mail-row{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;box-sizing:border-box;margin-bottom:6px;padding:10px 12px;border:1px solid #a9c9ed66;border-radius:10px;background:rgba(169,201,237,.14);color:#fff;font:inherit;text-align:left;cursor:pointer}
+.mail-row:hover{background:rgba(169,201,237,.28)}
+.mail-row-subject{font-weight:700}
+.mail-row-from{font-size:.85rem;color:#a9c1e1}
+.mail-detail-subject{font-size:1.2rem;font-weight:800;color:#f4d99a}
+.mail-detail-from{margin:4px 0 12px;font-size:.9rem;color:#a9c1e1}
+.mail-detail-body{white-space:pre-wrap;word-break:break-word;min-height:60px;padding:10px;border-radius:10px;background:rgba(10,20,45,.5)}
+.mail-attach-list{margin-top:10px}
+.mail-attach-item{display:inline-block;margin:0 6px 6px 0;padding:6px 12px;border:1px solid #f4d99a;border-radius:8px;background:rgba(244,217,154,.12);color:#fff}
+.mail-attach-none{margin:0;color:#a9c1e1;font-size:.9rem}
+.attach-row{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.attach-name{flex:1;min-width:0;color:#fff;font-weight:700}
+.attach-qty{width:64px;box-sizing:border-box;padding:8px;border:2px solid #a9c9ed;border-radius:8px;background:rgba(10,20,45,.6);color:#fff;font:inherit;text-align:center}

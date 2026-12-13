@@ -364,9 +364,48 @@
   <div class="mypage-card mission-card">
    <button class="close-mypage" id="closeMail" type="button" aria-label="閉じる">×</button>
    <button class="mail-add" id="mailAdd" type="button" aria-label="メールを送る" title="メールを送る">＋</button>
+   <button class="mail-add hidden" id="mailAttach" type="button" aria-label="添付を選ぶ" title="添付を選ぶ">＋</button>
    <h2 id="mailTitle">メール</h2>
-   <p class="mail-empty" id="mailEmpty">メールはありません。</p>
+   <div id="mailInbox">
+    <p class="mail-empty" id="mailEmpty">メールはありません。</p>
+    <div id="mailList"></div>
+   </div>
+   <div id="mailDetail" class="hidden">
+    <div class="mail-detail-subject" id="mailDetailSubject"></div>
+    <div class="mail-detail-from" id="mailDetailFrom"></div>
+    <div class="mail-detail-body" id="mailDetailBody"></div>
+    <div class="mail-attach-list" id="mailDetailAttach"></div>
+    <div class="mail-actions">
+     <button type="button" class="friend-row-btn ok" id="mailClaim">受け取る</button>
+     <button type="button" class="friend-row-btn" id="mailDelete">削除</button>
+     <button type="button" class="friend-row-btn" id="mailBack">戻る</button>
+    </div>
+   </div>
+   <div id="mailCompose" class="hidden">
+    <label class="field-label" for="mailTo">To</label>
+    <select class="friend-search" id="mailTo"></select>
+    <label class="field-label" for="mailSubject">件名</label>
+    <input type="text" class="friend-search" id="mailSubject" maxlength="50" autocomplete="off">
+    <label class="field-label" for="mailBody">本文</label>
+    <textarea class="friend-search mail-body-input" id="mailBody" maxlength="1000" rows="6"></textarea>
+    <div class="field-label">添付</div>
+    <div class="mail-attach-list" id="mailAttachSummary"></div>
+    <div class="mail-actions">
+     <button type="button" class="friend-row-btn ok" id="mailSend">送信</button>
+     <button type="button" class="friend-row-btn" id="mailCancel">やめる</button>
+    </div>
+   </div>
    <p class="mypage-message" id="mailMessage" aria-live="polite"></p>
+  </div>
+ </section>
+ <section class="mypage-overlay hidden" id="attachPicker" aria-modal="true" role="dialog" aria-labelledby="attachTitle" style="z-index:20">
+  <div class="mypage-card mission-card">
+   <h2 id="attachTitle">添付を選ぶ</h2>
+   <div id="attachRows"></div>
+   <div class="mail-actions">
+    <button type="button" class="friend-row-btn ok" id="attachOk">決定</button>
+    <button type="button" class="friend-row-btn" id="attachCancel">キャンセル</button>
+   </div>
   </div>
  </section>
  <section class="mypage-overlay hidden" id="missionScreen" aria-modal="true" role="dialog" aria-labelledby="missionTitle">

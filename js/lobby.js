@@ -126,8 +126,8 @@ document.querySelectorAll('[data-placeholder]').forEach(button => {
       return;
     }
     if (button.dataset.placeholder === 'メール') {
-      $('mailMessage').textContent = '';
       $('mailScreen').classList.remove('hidden');
+      showMailView('inbox');
       return;
     }
     if (MATCH_BUTTONS.includes(button.dataset.placeholder)) {
@@ -271,7 +271,147 @@ $('regenFriendId').addEventListener('click', async () => {
 document.querySelectorAll('[data-friend-tab]').forEach(b => b.addEventListener('click', () => selectFriendTab(b.dataset.friendTab)));
 $('closeFriend').addEventListener('click', () => $('friendScreen').classList.add('hidden'));
 $('closeMail').addEventListener('click', () => $('mailScreen').classList.add('hidden'));
-$('mailAdd').addEventListener('click', () => { $('mailMessage').textContent = 'メールの送信は、これから実装します。'; });
+// ===== メール =====
+let mailAttach = { items: {}, gems: 0 };   // 作成中のメールの添付
+let openedMail = null;
+function itemName(id) { const it = SHOP_ITEMS.find(i => i.id === id); return it ? it.name : id; }
+function attachLines(items, gems) {
+  const lines = Object.keys(items || {}).map(id => itemName(id) + ' ×' + items[id]);
+  if (gems) lines.push('💎 石 ×' + gems);
+  return lines;
+}
+function fillAttachList(box, items, gems, emptyText) {
+  box.innerHTML = '';
+  const lines = attachLines(items, gems);
+  if (!lines.length) { const p = document.createElement('p'); p.className = 'mail-attach-none'; p.textContent = emptyText; box.appendChild(p); return; }
+  lines.forEach(t => { const d = document.createElement('div'); d.className = 'mail-attach-item'; d.textContent = t; box.appendChild(d); });
+}
+function showMailView(view) {
+  $('mailInbox').classList.toggle('hidden', view !== 'inbox');
+  $('mailDetail').classList.toggle('hidden', view !== 'detail');
+  $('mailCompose').classList.toggle('hidden', view !== 'compose');
+  $('mailAdd').classList.toggle('hidden', view !== 'inbox');
+  $('mailAttach').classList.toggle('hidden', view !== 'compose');
+  $('mailTitle').textContent = view === 'compose' ? 'メール作成' : 'メール';
+  $('mailMessage').textContent = '';
+  if (view === 'inbox') renderMailList();
+}
+async function renderMailList() {
+  const list = window.getMails ? await window.getMails() : null;
+  const box = $('mailList');
+  box.innerHTML = '';
+  if (list === null) { $('mailEmpty').textContent = 'メールを取得できませんでした。'; $('mailEmpty').classList.remove('hidden'); return; }
+  $('mailEmpty').textContent = 'メールはありません。';
+  $('mailEmpty').classList.toggle('hidden', list.length > 0);
+  list.forEach(m => {
+    const hasAttach = Object.keys(m.items).length || m.gems;
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'mail-row';
+    const subj = document.createElement('span');
+    subj.className = 'mail-row-subject';
+    subj.textContent = (hasAttach && !m.claimed ? '🎁 ' : '') + (m.subject || '(件名なし)');
+    const from = document.createElement('span');
+    from.className = 'mail-row-from';
+    from.textContent = m.fromName || 'プレイヤー';
+    row.append(subj, from);
+    row.addEventListener('click', () => openMailDetail(m));
+    box.appendChild(row);
+  });
+}
+function openMailDetail(m) {
+  openedMail = m;
+  showMailView('detail');
+  $('mailDetailSubject').textContent = m.subject || '(件名なし)';
+  $('mailDetailFrom').textContent = '差出人: ' + (m.fromName || 'プレイヤー');
+  $('mailDetailBody').textContent = m.body || '';
+  const hasAttach = Object.keys(m.items).length || m.gems;
+  fillAttachList($('mailDetailAttach'), m.items, m.gems, '');
+  $('mailDetailAttach').classList.toggle('hidden', !hasAttach);
+  $('mailClaim').classList.toggle('hidden', !hasAttach);
+  $('mailClaim').disabled = !!m.claimed;
+  $('mailClaim').textContent = m.claimed ? '受け取り済み' : '受け取る';
+}
+$('mailClaim').addEventListener('click', async () => {
+  const m = openedMail;
+  if (!m || m.claimed) return;
+  $('mailClaim').disabled = true;
+  const res = await window.claimMail(m.id);
+  if (res.ok) { m.claimed = true; $('mailClaim').textContent = '受け取り済み'; $('mailMessage').textContent = '受け取りました。バッグ・所持石に入っています。'; }
+  else { $('mailMessage').textContent = res.reason; $('mailClaim').disabled = false; }
+});
+$('mailDelete').addEventListener('click', async () => {
+  const m = openedMail;
+  if (!m) return;
+  const hasAttach = Object.keys(m.items).length || m.gems;
+  if (hasAttach && !m.claimed && !(await askDialog('まだ受け取っていない添付があります。削除すると受け取れません。削除しますか?', '削除する', 'やめる'))) return;
+  if (await window.deleteMail(m.id)) showMailView('inbox');
+  else $('mailMessage').textContent = '削除できませんでした。';
+});
+$('mailBack').addEventListener('click', () => showMailView('inbox'));
+$('mailAdd').addEventListener('click', async () => {
+  mailAttach = { items: {}, gems: 0 };
+  $('mailSubject').value = '';
+  $('mailBody').value = '';
+  fillAttachList($('mailAttachSummary'), {}, 0, '添付なし(右上の＋で選べます)');
+  const friends = window.getFriends ? await window.getFriends() : null;
+  const sel = $('mailTo');
+  sel.innerHTML = '';
+  (friends || []).forEach(f => { const o = document.createElement('option'); o.value = f.uid; o.textContent = f.name; sel.appendChild(o); });
+  showMailView('compose');
+  if (friends === null) $('mailMessage').textContent = 'フレンドを取得できませんでした。';
+  else if (!friends.length) $('mailMessage').textContent = 'メールを送れるのはフレンドだけです。先にフレンドを追加してください。';
+});
+$('mailCancel').addEventListener('click', () => showMailView('inbox'));
+$('mailSend').addEventListener('click', async () => {
+  const to = $('mailTo').value;
+  if (!to) { $('mailMessage').textContent = '送り先(To)を選んでください。'; return; }
+  const subject = $('mailSubject').value.trim();
+  const body = $('mailBody').value.trim();
+  if (!subject && !body && !Object.keys(mailAttach.items).length && !mailAttach.gems) { $('mailMessage').textContent = '件名・本文・添付のどれかを入力してください。'; return; }
+  const lines = attachLines(mailAttach.items, mailAttach.gems);
+  const ok = await askDialog('「' + $('mailTo').selectedOptions[0].textContent + '」にメールを送ります。' + (lines.length ? '\n添付: ' + lines.join('、') + '\n(送ると手元から減ります)' : ''), '送る', 'やめる');
+  if (!ok) return;
+  $('mailSend').disabled = true;
+  const res = await window.sendMail({ to, subject, body, items: mailAttach.items, gems: mailAttach.gems });
+  $('mailSend').disabled = false;
+  if (res.ok) { showMailView('inbox'); $('mailMessage').textContent = '送信しました。'; }
+  else $('mailMessage').textContent = res.reason;
+});
+// 添付を選ぶ窓
+$('mailAttach').addEventListener('click', async () => {
+  const bag = window.getBagItems ? await window.getBagItems() : null;
+  const gemsNow = parseInt(document.querySelector('.gem-count')?.textContent, 10) || 0;
+  const box = $('attachRows');
+  box.innerHTML = '';
+  const draft = { items: { ...mailAttach.items }, gems: mailAttach.gems };
+  const addRow = (label, max, get, set) => {
+    const row = document.createElement('div');
+    row.className = 'attach-row';
+    const name = document.createElement('span');
+    name.className = 'attach-name';
+    name.textContent = label + '(所持 ' + max + ')';
+    const minus = document.createElement('button'); minus.type = 'button'; minus.className = 'qty-btn'; minus.textContent = '−';
+    const input = document.createElement('input'); input.type = 'number'; input.className = 'attach-qty'; input.min = 0; input.max = max;
+    const plus = document.createElement('button'); plus.type = 'button'; plus.className = 'qty-btn'; plus.textContent = '＋';
+    const apply = (v) => { v = Math.max(0, Math.min(max, Math.floor(Number(v) || 0))); set(v); input.value = v; };
+    input.value = get();
+    minus.addEventListener('click', () => apply(get() - 1));
+    plus.addEventListener('click', () => apply(get() + 1));
+    input.addEventListener('change', () => apply(input.value));
+    row.append(name, minus, input, plus);
+    box.appendChild(row);
+  };
+  Object.keys(bag || {}).forEach(id => addRow(itemName(id), bag[id], () => draft.items[id] || 0, v => { if (v) draft.items[id] = v; else delete draft.items[id]; }));
+  addRow('💎 石', gemsNow, () => draft.gems, v => { draft.gems = v; });
+  $('attachOk').onclick = () => {
+    mailAttach = draft;
+    fillAttachList($('mailAttachSummary'), draft.items, draft.gems, '添付なし(右上の＋で選べます)');
+    $('attachPicker').classList.add('hidden');
+  };
+  $('attachPicker').classList.remove('hidden');
+});
+$('attachCancel').addEventListener('click', () => $('attachPicker').classList.add('hidden'));
 $('closeMission').addEventListener('click', () => {
   $('missionScreen').classList.add('hidden');
 });
