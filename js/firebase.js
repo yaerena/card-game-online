@@ -494,6 +494,26 @@ window.removeFriend = async function(friendUid) {
   return true;
 };
 
+// 通知の丸(メール・フレンド申請): 未読のメールの数と、届いているフレンド申請の数を、変わるたびに cb({ mail, requests }) で知らせる
+window.watchNotifications = function(cb) {
+  if (!currentUser) return;
+  const state = { mail: 0, requests: 0 };
+  onValue(ref(database, 'mail/' + currentUser.uid), (snap) => {
+    const v = snap.val() || {};
+    state.mail = Object.keys(v).filter((id) => !v[id].read).length;
+    cb({ ...state });
+  }, (error) => console.error('メール通知の監視エラー:', error));
+  onValue(ref(database, 'friendRequests/' + currentUser.uid), (snap) => {
+    state.requests = snap.exists() ? Object.keys(snap.val()).length : 0;
+    cb({ ...state });
+  }, (error) => console.error('フレンド申請の通知の監視エラー:', error));
+};
+window.markMailRead = async function(mailId) {
+  if (!currentUser) return false;
+  try { await set(ref(database, 'mail/' + currentUser.uid + '/' + mailId + '/read'), true); return true; }
+  catch (error) { console.error('既読の保存エラー:', error); return false; }
+};
+
 // ===== メール =====
 // mail/{受け取る人のID}/{メールID} = { from, fromName, subject, body, items:{商品id:個数}, gems, at, claimed }
 // 送るとき、添付(バッグの商品・石)は送り主から先に引いておき、失敗したら戻す。受け取り(claimMail)で相手に加える。

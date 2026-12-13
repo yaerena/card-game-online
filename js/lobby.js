@@ -355,7 +355,7 @@ async function renderMailList() {
     const hasAttach = Object.keys(m.items).length || m.gems;
     const row = document.createElement('button');
     row.type = 'button';
-    row.className = 'mail-row';
+    row.className = 'mail-row' + (m.read ? '' : ' unread');
     const subj = document.createElement('span');
     subj.className = 'mail-row-subject';
     subj.textContent = (hasAttach && !m.claimed ? '🎁 ' : '') + (m.subject || '(件名なし)');
@@ -369,6 +369,7 @@ async function renderMailList() {
 }
 function openMailDetail(m) {
   openedMail = m;
+  if (!m.read && window.markMailRead) { m.read = true; window.markMailRead(m.id); }
   showMailView('detail');
   $('mailDetailSubject').textContent = m.subject || '(件名なし)';
   $('mailDetailFrom').textContent = '差出人: ' + (m.fromName || 'プレイヤー');
@@ -1862,5 +1863,23 @@ async function offerTutorialFirstTime() {
     if (!window.firebaseAuthReady || !window.getTutorialDone) return;
     clearInterval(timer);
     setTimeout(offerTutorialFirstTime, 2500);   // プレイヤーの登録が終わるのを少し待つ
+  }, 500);
+}
+
+// 通知の赤い丸: メールのボタンと、フレンドのボタンの右上に出す
+function setBadge(name, on) {
+  const btn = document.querySelector('[data-placeholder="' + name + '"]');
+  if (!btn) return;
+  let dot = btn.querySelector('.notify-dot');
+  if (!dot) { dot = document.createElement('span'); dot.className = 'notify-dot'; btn.appendChild(dot); }
+  dot.classList.toggle('hidden', !on);
+}
+{
+  let tries = 0;
+  const timer = setInterval(() => {
+    if (++tries > 60) { clearInterval(timer); return; }
+    if (!window.firebaseAuthReady || !window.watchNotifications) return;
+    clearInterval(timer);
+    window.watchNotifications(({ mail, requests }) => { setBadge('メール', mail > 0); setBadge('フレンド', requests > 0); });
   }, 500);
 }

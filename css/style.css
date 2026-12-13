@@ -1372,3 +1372,7 @@ select.friend-search option{background:#0b1933;color:#fff}
 .tut-types dd { margin: 2px 0 0; line-height: 1.55; color: #fff; }
 .friend-icon-btn{min-width:2.4em;padding:6px 10px;line-height:1}
 .friend-icon-btn .mail-gem-icon{margin:0;vertical-align:middle}
+.mail-btn{position:relative}
+.notify-dot{position:absolute;top:-2px;right:-2px;width:13px;height:13px;border-radius:50%;background:#ff3b3b;border:2px solid #fff;box-sizing:border-box;pointer-events:none}
+.notify-dot.hidden{display:none}
+.mail-row.unread .mail-row-subject::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:#ff3b3b}
