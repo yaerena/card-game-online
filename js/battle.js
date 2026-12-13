@@ -240,7 +240,7 @@
   // セット中のカードは、相手のアタックに対して、コストなしで発動できる。自分のカードは、クリックでいつでも見られる(相手には見えない)
   let chainSet = null, oppChainSet = null;
   const isChainCard = (card) => (card.tags || []).includes('type_spell') && (card.tags || []).includes('effect_chain');
-  function renderChain() {
+  function renderChain(justSet) {
     [['bfChainSlot', chainSet, true], ['oppChainSlot', oppChainSet, false]].forEach(([id, card, own]) => {
       const slot = document.getElementById(id);
       slot.textContent = '';
@@ -249,6 +249,10 @@
       slot.classList.toggle('facedown', !!card);
       slot.title = card ? (own ? 'セット中のチェーン(クリックで見る)' : 'セットされたカード') : '';
       if (card && own) slot.onclick = () => openCardZoom(card, { reveal: true, noFlip: true });
+      if (card && justSet === id) {   // セットしたときは、ふつうの召喚と同じ演出で置く
+        slot.classList.add('summoning');
+        slot.addEventListener('animationend', () => slot.classList.remove('summoning'), { once: true });
+      }
     });
   }
   async function setChain(card) {
@@ -260,7 +264,7 @@
     draggedFrom.cardId = null; draggedFrom.card = null;
     chainSet = card;
     renderHand();
-    renderChain();
+    renderChain('bfChainSlot');
     updateDevButtons();
     flashNote(card.name + ' をチェーンにセットしました');
     tutEvent('chainset');
