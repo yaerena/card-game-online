@@ -275,16 +275,29 @@ $('closeMail').addEventListener('click', () => $('mailScreen').classList.add('hi
 let mailAttach = { items: {}, gems: 0 };   // 作成中のメールの添付
 let openedMail = null;
 function itemName(id) { const it = SHOP_ITEMS.find(i => i.id === id); return it ? it.name : id; }
+function mailGemIcon() {
+  const g = document.createElement('img');
+  g.className = 'mail-gem-icon';
+  g.src = 'images/gem.png';
+  g.alt = '';
+  return g;
+}
 function attachLines(items, gems) {
   const lines = Object.keys(items || {}).map(id => itemName(id) + ' ×' + items[id]);
-  if (gems) lines.push('💎 石 ×' + gems);
+  if (gems) lines.push('石 ×' + gems);
   return lines;
 }
 function fillAttachList(box, items, gems, emptyText) {
   box.innerHTML = '';
   const lines = attachLines(items, gems);
   if (!lines.length) { const p = document.createElement('p'); p.className = 'mail-attach-none'; p.textContent = emptyText; box.appendChild(p); return; }
-  lines.forEach(t => { const d = document.createElement('div'); d.className = 'mail-attach-item'; d.textContent = t; box.appendChild(d); });
+  lines.forEach(t => {
+    const d = document.createElement('div');
+    d.className = 'mail-attach-item';
+    if (t.startsWith('石 ×')) d.appendChild(mailGemIcon());
+    d.appendChild(document.createTextNode(t));
+    box.appendChild(d);
+  });
 }
 function showMailView(view) {
   $('mailInbox').classList.toggle('hidden', view !== 'inbox');
@@ -390,7 +403,8 @@ $('mailAttach').addEventListener('click', async () => {
     row.className = 'attach-row';
     const name = document.createElement('span');
     name.className = 'attach-name';
-    name.textContent = label + '(所持 ' + max + ')';
+    if (label === '石') name.appendChild(mailGemIcon());
+    name.appendChild(document.createTextNode(label + '(所持 ' + max + ')'));
     const minus = document.createElement('button'); minus.type = 'button'; minus.className = 'qty-btn'; minus.textContent = '−';
     const input = document.createElement('input'); input.type = 'number'; input.className = 'attach-qty'; input.min = 0; input.max = max;
     const plus = document.createElement('button'); plus.type = 'button'; plus.className = 'qty-btn'; plus.textContent = '＋';
@@ -403,7 +417,7 @@ $('mailAttach').addEventListener('click', async () => {
     box.appendChild(row);
   };
   Object.keys(bag || {}).forEach(id => addRow(itemName(id), bag[id], () => draft.items[id] || 0, v => { if (v) draft.items[id] = v; else delete draft.items[id]; }));
-  addRow('💎 石', gemsNow, () => draft.gems, v => { draft.gems = v; });
+  addRow('石', gemsNow, () => draft.gems, v => { draft.gems = v; });
   $('attachOk').onclick = () => {
     mailAttach = draft;
     fillAttachList($('mailAttachSummary'), draft.items, draft.gems, '添付なし(右上の＋で選べます)');

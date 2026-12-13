@@ -1339,3 +1339,4 @@ select.friend-search option{background:#0b1933;color:#fff}
 .attach-row{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 .attach-name{flex:1;min-width:0;color:#fff;font-weight:700}
 .attach-qty{width:64px;box-sizing:border-box;padding:8px;border:2px solid #a9c9ed;border-radius:8px;background:rgba(10,20,45,.6);color:#fff;font:inherit;text-align:center}
+.mail-gem-icon{width:1.3em;height:1.3em;object-fit:contain;vertical-align:-.3em;margin-right:4px}
