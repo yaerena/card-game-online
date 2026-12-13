@@ -71,7 +71,7 @@
     return n * r.per;
   }
   const originsOf = (entry) => (entry.under || []).filter(u => u.isOrigin);   // 下に装備されたオリジン(裏向きのアニマ)も、ATKなどを上げる
-  const entryAtk = (entry) => cardAtk(entry.card) + perOtherAtk(entry) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponAtk(w), 0);
+  const entryAtk = (entry) => cardAtk(entry.card) + perOtherAtk(entry) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponAtk(w), 0) + (entry.atkBoost || 0);   // atkBoost: スペルによる一時的な上昇(次の自分のターンのスタンドフェイズで消える)
   const entryHit = (entry) => cardHit(entry.card) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponHit(w), 0);
   // カードの絵・能力の文字: 絵(card.image)があれば絵を、なければ名前とコストを表示し、名前の下に能力(card.text)を文字で書く
   // 効果: 速効(召喚酔いを受けない) / 守護(アタックラインにいる間、相手はライフにアタックできない) / 挑発(アタックラインにいる間、相手はこのカード以外を攻撃対象にできない)
@@ -198,6 +198,17 @@
     if (!tutOk('cast')) { flashNote('いまは、案内のとおりに操作してください'); return; }
     const isSupport = card.tags.includes('type_support');
     if (isSupport && gameActive && turn.supportUsed) { flashNote('サポートは1ターンに1枚までです'); return; }
+    const blocked = castBlockedReason(card);          // 使える条件(例: エーススペックが場にいる)を、コストを払う前に確認する
+    if (blocked) { flashNote(blocked); return; }
+    if (!canPay(card)) { payCost(card); return; }      // 払えないときは、理由を表示して終わる(ここでは何も消費しない)
+    let target = null;
+    const buff = card.onCast && card.onCast.atkBuff;
+    if (buff) {                                       // 対象を選ぶ。やめたら、コストは払わず、カードは手札に残る
+      busy = true; updateDevButtons();
+      try { target = await pickBlocker('使わない', { title: '「' + card.name + '」: ATKを上げるユニットを選んでください', note: '光っているユニットをタップします。ATK+' + buff.amount + '(次の自分のターンまで)。', list: buffTargets(buff) }); }
+      finally { busy = false; updateDevButtons(); }
+      if (!target) return;
+    }
     if (!payCost(card)) return;
     if (isSupport && gameActive) turn.supportUsed = true;
     handCards = handCards.filter(c => c !== card);
@@ -205,10 +216,10 @@
     screen.classList.remove('bf-dropping');
     renderHand();
     updateDevButtons();
-    await playCast(card, card.tags.includes('type_support') ? 'サポート' : 'スペル', sleep);
+    await playCast(card, card.tags.includes('type_support') ? 'サポート' : 'スペル', sleep, { target });
   }
   // 発動の演出と効果(手札からの発動も、チェーンの発動も同じ)。発動したカードは墓地へ行く
-  async function playCast(card, kind, wait) {
+  async function playCast(card, kind, wait, ctx) {
     const stage = document.getElementById('battleStage');
     const cast = document.createElement('div');
     cast.className = 'bf-cast';
@@ -230,7 +241,7 @@
     if (card.onCast) {                      // 効果が終わるまで、ほかの操作を止める
       const run = runId;
       busy = true; updateDevButtons();
-      try { await castEffect('own', card, wait); }
+      try { await castEffect('own', card, wait, ctx); }
       finally { if (run === runId) { busy = false; updateDevButtons(); } }
     }
   }
@@ -521,9 +532,31 @@
     await drawCards(side, card, n, wait);
   }
   // スペル・サポートの効果(card.onCast)。手札から発動したときと、トリガーで無償発動したときに動く
-  async function castEffect(side, card, wait) {
+  // ===== 使える条件と、ATK上昇の対象 =====
+  // card.castRequires: { ace: true } → エーススペックが自分の場にいるときだけ使える
+  // card.onCast.atkBuff: { amount, race, exceptType } → 自分の場の、その種族で、その種類でない(例: エース以外の)ユニット1体のATKを、次の自分のターンまで上げる
+  const buffTargets = (buff) => ['attack', 'standby'].flatMap(z => field[z]).filter(e => e && hasKw(e.card, buff.race) && !(e.card.tags || []).includes(buff.exceptType));
+  function castBlockedReason(card) {
+    const rq = card.castRequires || {};
+    if (rq.ace && !['attack', 'standby'].some(z => field[z].some(e => e && getCardType(e.card) === 'ace'))) return 'エーススペックが場にいないため、使えません';
+    const buff = card.onCast && card.onCast.atkBuff;
+    if (buff && !buffTargets(buff).length) return '対象になるユニットがいないため、使えません';
+    return null;
+  }
+  // 事前に、コストが払えるかだけを調べる(何も消費しない)
+  const canPay = (card) => { if (!gameActive) return true; const cost = cardCost(card), pending = restedMana(); return pending.length >= cost && !!pickPayment(card, pending, cost); };
+  async function atkBuffEffect(card, buff, target) {
+    if (!target) return;
+    if (!['attack', 'standby'].some(z => field[z].includes(target))) { flashNote(card.name + ' の効果: 対象のユニットがいなくなりました'); return; }
+    target.atkBoost = (target.atkBoost || 0) + buff.amount;
+    flashNote(target.card.name + ' のATKが +' + buff.amount + ' されました(次の自分のターンまで)');
+    renderField();
+    await sleep(600);
+  }
+  async function castEffect(side, card, wait, ctx) {
     const c = card.onCast;
     if (!c) return;
+    if (c.atkBuff && side === 'own') await atkBuffEffect(card, c.atkBuff, ctx && ctx.target);
     if (c.draw) await drawCards(side, card, c.draw, wait);
     if (c.graveToMana) await graveToMana(side, card);
     if (c.reshuffleDraw) await reshuffleDraw(side, card, c.reshuffleDraw, wait);
@@ -2261,7 +2294,7 @@
     manaCards.forEach(m => { m.tapped = false; m.locked = false; });   // レストも、コストに使ってロックしたマナも、スタンドに戻る
     renderMana();
     untapField();
-    ['attack', 'standby'].forEach(z => field[z].forEach(e => { if (e) e.sick = false; }));   // 召喚酔いは、自分の次のターンで解ける
+    ['attack', 'standby'].forEach(z => field[z].forEach(e => { if (e) { e.sick = false; e.atkBoost = 0; } }));   // 召喚酔いは、自分の次のターンで解ける。スペルによる一時的なATK上昇も、ここで消える
     renderField();
     if (!noDraw && handCards.length >= MAX_HAND) {   // 手札がいっぱいなら、ドローはできない(マナに置いて枚数を減らしても引けない)
       turn.drew = true;
