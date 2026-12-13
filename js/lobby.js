@@ -113,7 +113,7 @@ $('claimLoginBonus').addEventListener('click', async () => {
 
   await window.setLoginBonusDate(todayString());
   claimButton.textContent = '受取済み';
-  message.textContent = '石を' + LOGIN_BONUS_GEMS + '個受け取りました！';
+  message.textContent = '夢晶石を' + LOGIN_BONUS_GEMS + '個受け取りました！';
 });
 
 const MATCH_BUTTONS = ['ルームマッチ', 'ボットマッチ']; // 52枚そろった現在の編成が必要
@@ -284,7 +284,7 @@ function mailGemIcon() {
 }
 function attachLines(items, gems) {
   const lines = Object.keys(items || {}).map(id => itemName(id) + ' ×' + items[id]);
-  if (gems) lines.push('石 ×' + gems);
+  if (gems) lines.push('夢晶石 ×' + gems);
   return lines;
 }
 function fillAttachList(box, items, gems, emptyText) {
@@ -294,7 +294,7 @@ function fillAttachList(box, items, gems, emptyText) {
   lines.forEach(t => {
     const d = document.createElement('div');
     d.className = 'mail-attach-item';
-    if (t.startsWith('石 ×')) d.appendChild(mailGemIcon());
+    if (t.startsWith('夢晶石 ×')) d.appendChild(mailGemIcon());
     d.appendChild(document.createTextNode(t));
     box.appendChild(d);
   });
@@ -350,7 +350,7 @@ $('mailClaim').addEventListener('click', async () => {
   if (!m || m.claimed) return;
   $('mailClaim').disabled = true;
   const res = await window.claimMail(m.id);
-  if (res.ok) { m.claimed = true; $('mailClaim').textContent = '受け取り済み'; $('mailMessage').textContent = '受け取りました。バッグ・所持石に入っています。'; }
+  if (res.ok) { m.claimed = true; $('mailClaim').textContent = '受け取り済み'; $('mailMessage').textContent = '受け取りました。バッグと夢晶石に入っています。'; }
   else { $('mailMessage').textContent = res.reason; $('mailClaim').disabled = false; }
 });
 $('mailDelete').addEventListener('click', async () => {
@@ -403,7 +403,7 @@ $('mailAttach').addEventListener('click', async () => {
     row.className = 'attach-row';
     const name = document.createElement('span');
     name.className = 'attach-name';
-    if (label === '石') name.appendChild(mailGemIcon());
+    if (label === '夢晶石') name.appendChild(mailGemIcon());
     name.appendChild(document.createTextNode(label + '(所持 ' + max + ')'));
     const minus = document.createElement('button'); minus.type = 'button'; minus.className = 'qty-btn'; minus.textContent = '−';
     const input = document.createElement('input'); input.type = 'number'; input.className = 'attach-qty'; input.min = 0; input.max = max;
@@ -417,7 +417,7 @@ $('mailAttach').addEventListener('click', async () => {
     box.appendChild(row);
   };
   Object.keys(bag || {}).forEach(id => addRow(itemName(id), bag[id], () => draft.items[id] || 0, v => { if (v) draft.items[id] = v; else delete draft.items[id]; }));
-  addRow('石', gemsNow, () => draft.gems, v => { draft.gems = v; });
+  addRow('夢晶石', gemsNow, () => draft.gems, v => { draft.gems = v; });
   $('attachOk').onclick = () => {
     mailAttach = draft;
     fillAttachList($('mailAttachSummary'), draft.items, draft.gems, '添付なし(右上の＋で選べます)');
@@ -1044,7 +1044,7 @@ function showDialog(message, okLabel, cancelLabel, qty) {
       $('qtyValue').textContent = n;
       $('qtyMinus').disabled = n <= 1;
       $('qtyPlus').disabled = !qty || n >= qty.max;
-      $('qtyTotal').textContent = qty ? '合計 ' + (n * qty.unitPrice).toLocaleString() + ' 石' : '';
+      $('qtyTotal').textContent = qty ? '合計 ' + (n * qty.unitPrice).toLocaleString() + ' 夢晶石' : '';
     };
     if (qty) {
       $('qtyMinus').onclick = () => { if (n > 1) { n--; refresh(); } };
@@ -1162,7 +1162,7 @@ async function renderShopItems() {
       const gem = document.createElement('img');
       gem.className = 'gem-icon';
       gem.src = 'images/gem.png';
-      gem.alt = '石';
+      gem.alt = '夢晶石';
       buy.append(gem, document.createTextNode(item.price.toLocaleString()));
       buy.addEventListener('click', () => buyShopItem(item));
     }
@@ -1185,7 +1185,7 @@ async function buyShopItem(item) {
   if (result.ok) {
     await noticeDialog(item.name + (count > 1 ? ' を' + count + '個' : ' を') + '購入しました!バッグに入れました。バッグから開けると、カードが手に入ります。');
   } else {
-    await noticeDialog({ bought: 'この商品はすでに購入済みです。', gems: '石が足りません。', login: 'ログインが終わっていないため、まだ買えません。' }[result.reason] || '購入に失敗しました。もう一度お試しください。');
+    await noticeDialog({ bought: 'この商品はすでに購入済みです。', gems: '夢晶石が足りません。', login: 'ログインが終わっていないため、まだ買えません。' }[result.reason] || '購入に失敗しました。もう一度お試しください。');
   }
   renderShopItems();
 }

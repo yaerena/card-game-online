@@ -454,7 +454,7 @@ window.sendMail = async function(mail) {
   };
   try {
     if (gems) {
-      if ((await addGems(-gems)) === null) return { ok: false, reason: '石が足りません。' };
+      if ((await addGems(-gems)) === null) return { ok: false, reason: '夢晶石が足りません。' };
       gemsTaken = true;
     }
     for (const id of Object.keys(items)) {
