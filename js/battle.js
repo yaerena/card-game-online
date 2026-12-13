@@ -419,13 +419,30 @@
       }
     }
   }
+  // 山札の上から2枚を見て、1枚を手札に加え、もう1枚を山札の一番下に置く(運命の羅針盤)。
+  // 山札が1枚だけなら、その1枚を手札に加える。山札がないか、手札が上限なら発動しない。相手のCPUはサポートを発動しないので、いまは自分の側だけ
+  async function compassEffect(side, card, e) {
+    if (side !== 'own') return;
+    const run = runId;
+    if (!ownDeck.length) { flashNote(card.name + ' の効果: 山札がないため、発動しません'); return; }
+    if (handCards.length >= MAX_HAND) { flashNote(card.name + ' の効果: 手札がいっぱいで、加えられません'); return; }
+    const look = ownDeck.splice(0, e.look || 2);     // 上から取り出す(まだ山札の枚数には数えたまま)
+    let chosen = look[0];
+    if (look.length > 1) {
+      chosen = await pickFromLooked('「' + card.name + '」: 山札の上から' + look.length + '枚', '手札に加える1枚を選んでください。残りの1枚は、山札の一番下に置かれます。', look, () => true, false);
+      if (run !== runId) return;
+    } else flashNote(card.name + ' の効果: 山札が1枚だけなので、その1枚を手札に加えます');
+    look.filter(c => c !== chosen).forEach(c => ownDeck.push(c));   // 残りは山札の一番下へ
+    updateDeck();
+    await drawCardAnim(chosen, 520);                  // 選んだ1枚を手札へ(山札の枚数も1枚減る)
+  }
   // 手札をすべて山札に戻して、シャッフルして、n枚引く(運命の再編)
   async function reshuffleDraw(side, card, n, wait) {
     const run = runId;
     flashNote((side === 'own' ? '' : '相手の') + card.name + ' の効果: 手札をすべて山札に戻します');
     if (side === 'own') {
       if (handCards.length) {
-        await returnHandAnim(700);                       // 全部まとめて、いっぺんに山札へ
+        await returnHandAnim(1500);                      // 手札を1つの山にまとめて、山ごと山札へ重ねる
         if (run !== runId) return;
         if (gameActive) ownDeck = ownDeck.concat(handCards);
         deckCount += handCards.length;
@@ -452,6 +469,7 @@
     if (c.draw) await drawCards(side, card, c.draw, wait);
     if (c.graveToMana) await graveToMana(side, card);
     if (c.reshuffleDraw) await reshuffleDraw(side, card, c.reshuffleDraw, wait);
+    if (c.compass) await compassEffect(side, card, c.compass);
   }
 
   function renderField(justSummoned) {
@@ -882,7 +900,9 @@
     fly.remove();
     newEl.style.visibility = '';
   }
-  // 手札のカードをすべて、いっぺんに山札へ戻す演出。表向きのまま手札から浮かび、裏返しながら山札の上へ重なる
+  // 手札のカードを、まず1か所に重ねて1つの山にし、その山ごと山札の上へ重ねる演出。
+  //   ①手札のまんなかへ集まりながら裏返り、カードの厚みぶん少しずつずらして、1つの山になる
+  //   ②その山が、山札の上へ移って重なる(このあと、シャッフルの演出につながる)
   async function returnHandAnim(ms) {
     const pile = document.getElementById('bfDeckPile');
     const els = Array.from(document.getElementById('bfHand').children);
@@ -891,33 +911,45 @@
     const stage = document.getElementById('battleStage');
     const sr = stage.getBoundingClientRect();
     const P = 'perspective(900px) ';
-    const flies = els.map((el, i) => {
+    const items = els.map((el, i) => {
       const card = handCards[i];
       if (!card) return null;
       const r = el.getBoundingClientRect();
-      const w = el.offsetWidth, h = el.offsetHeight;
-      const tx = r.left + r.width / 2, ty = r.top + r.height / 2;
+      return { el, card, w: el.offsetWidth, h: el.offsetHeight, tx: r.left + r.width / 2, ty: r.top + r.height / 2, rot: parseFloat(el.style.getPropertyValue('--offset')) * 3 };
+    }).filter(Boolean);
+    // 山になる場所 = 手札のまんなか
+    const gx = items.reduce((s, it) => s + it.tx, 0) / items.length;
+    const gy = items.reduce((s, it) => s + it.ty, 0) / items.length;
+    const flies = items.map((it, i) => {
+      const { w, h, tx, ty } = it;
       const sx = startRect.left + startRect.width / 2 - tx;
       const sy = startRect.top + startRect.height / 2 - ty;
-      const rot = parseFloat(el.style.getPropertyValue('--offset')) * 3;
       const ratio = Math.min(1, (startRect.height / startRect.width) / (h / w));
       const tilt = Math.acos(ratio) * 180 / Math.PI;
       const fly = document.createElement('div');
       fly.className = 'bf-fly';
       fly.style.width = w + 'px'; fly.style.height = h + 'px';
       fly.style.left = (tx - sr.left - w / 2) + 'px'; fly.style.top = (ty - sr.top - h / 2) + 'px';
-      fly.innerHTML = '<div class="bf-fly-back"></div><div class="bf-fly-front"><span class="bf-cost">' + cardCost(card) + '</span><span class="bf-hand-number"></span><span class="bf-hand-name"></span></div>';
-      fly.querySelector('.bf-hand-number').textContent = card.number;
-      fly.querySelector('.bf-hand-name').textContent = card.name;
+      fly.innerHTML = '<div class="bf-fly-back"></div><div class="bf-fly-front"><span class="bf-cost">' + cardCost(it.card) + '</span><span class="bf-hand-number"></span><span class="bf-hand-name"></span></div>';
+      fly.querySelector('.bf-hand-number').textContent = it.card.number;
+      fly.querySelector('.bf-hand-name').textContent = it.card.name;
       stage.appendChild(fly);
-      el.style.visibility = 'hidden';
-      return { fly, from: P + 'translate(0px,0px) scale(1) rotate(' + rot + 'deg) rotateX(-180deg)', to: P + 'translate(' + sx + 'px,' + sy + 'px) scale(' + (startRect.width / w) + ') rotate(0deg) rotateX(' + tilt + 'deg)' };
-    }).filter(Boolean);
-    // 全部のカードを同じ瞬間に動かす(ずらさない)
+      it.el.style.visibility = 'hidden';
+      const THICK = 1.6;   // カード1枚ぶんの厚み(px)
+      return {
+        fly,
+        from: P + 'translate(0px,0px) scale(1) rotate(' + it.rot + 'deg) rotateX(-180deg)',
+        stack: P + 'translate(' + (gx - tx + i * 0.5) + 'px,' + (gy - ty - i * THICK) + 'px) scale(1) rotate(0deg) rotateX(0deg)',
+        to: P + 'translate(' + (sx + i * 0.2) + 'px,' + (sy - i * 0.6) + 'px) scale(' + (startRect.width / w) + ') rotate(0deg) rotateX(' + tilt + 'deg)'
+      };
+    });
+    // 全部のカードを同じ瞬間に動かす(ずらさない)。0〜0.4: 集まって山になる / 0.4〜0.5: 山のまま少し止まる / 0.5〜1: 山ごと山札へ
     const anims = flies.map(f => f.fly.animate([
-      { transform: f.from, offset: 0, easing: 'cubic-bezier(0.5, 0, 0.7, 1)' },
+      { transform: f.from, offset: 0, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' },
+      { transform: f.stack, offset: 0.4 },
+      { transform: f.stack, offset: 0.5, easing: 'cubic-bezier(0.5, 0, 0.7, 1)' },
       { transform: f.to, offset: 1 }
-    ], { duration: ms || 700, fill: 'forwards' }));
+    ], { duration: ms || 1500, fill: 'forwards' }));
     await Promise.all(anims.map(a => a.finished.catch(() => null)));
     flies.forEach(f => f.fly.remove());
   }
@@ -1797,12 +1829,14 @@
         if (ok) b.addEventListener('click', () => finish(c));
         box.querySelector('.bf-look').appendChild(b);
       });
-      const none = document.createElement('button');
-      none.type = 'button';
-      none.className = 'menu-btn back';
-      none.textContent = cancelLabel || '召喚しない';
-      none.addEventListener('click', () => finish(null));
-      box.querySelector('.bf-ask-buttons').appendChild(none);
+      if (cancelLabel !== false) {          // false のときは、やめられない(必ず1枚選ぶ)
+        const none = document.createElement('button');
+        none.type = 'button';
+        none.className = 'menu-btn back';
+        none.textContent = cancelLabel || '召喚しない';
+        none.addEventListener('click', () => finish(null));
+        box.querySelector('.bf-ask-buttons').appendChild(none);
+      }
       o.appendChild(box);
       o.classList.remove('hidden');
     });
