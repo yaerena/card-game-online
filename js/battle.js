@@ -134,18 +134,19 @@
       if (!sealed) setupPointerDrag(el, {
         ghostParent: document.getElementById('battleStage'),
         targetAt: (under) => (canPlaceMana() && under.closest('#bfMana')) ||
-          (canSummon() ? (isCastCard(card) ? under.closest('#bfSpellFrame') : isWeapon(card) ? weaponTarget(under, card) : isAce(card) ? evolveTarget(card, under) : under.closest('.bf-slot[data-zone]:not(.filled)')) : null),
+          (canSummon() ? (isCastCard(card) ? (under.closest('#bfSpellFrame') || (isChainCard(card) && !chainSet && under.closest('#bfChain'))) : isWeapon(card) ? weaponTarget(under, card) : isAce(card) ? evolveTarget(card, under) : under.closest('.bf-slot[data-zone]:not(.filled)')) : null),
         onStart: () => {
           draggedFrom.cardId = card.id; draggedFrom.card = card; screen.classList.add('bf-dropping'); el.classList.add('dragging');
           if (canPlaceMana()) document.getElementById('bfMana').classList.add('mana-ready');
+          if (isChainCard(card) && canSummon() && !chainSet) document.getElementById('bfChain').classList.add('chain-ready');
           if (isCastCard(card) && canSummon()) document.getElementById('bfSpellFrame').classList.remove('hidden');   // スペル/サポートは、中央の枠で離すと発動
         },
-        onEnd: () => { document.getElementById('bfSpellFrame').classList.add('hidden'); screen.classList.remove('bf-dropping'); el.classList.remove('dragging'); document.getElementById('bfMana').classList.remove('mana-ready'); },
+        onEnd: () => { document.getElementById('bfChain').classList.remove('chain-ready'); document.getElementById('bfSpellFrame').classList.add('hidden'); screen.classList.remove('bf-dropping'); el.classList.remove('dragging'); document.getElementById('bfMana').classList.remove('mana-ready'); },
         onHover: (next, prev) => {
           if (prev) prev.classList.remove('drop-target');
           if (next) next.classList.add('drop-target');
         },
-        onDrop: (target) => target.id === 'bfMana' ? placeMana(card) : target.id === 'bfSpellFrame' ? castCard(card) : isWeapon(card) ? equipWeapon(card, target.dataset.zone, Number(target.dataset.index)) : isAce(card) ? evolveAce(card, target.dataset.zone, Number(target.dataset.index)) : summon(target.dataset.zone, Number(target.dataset.index))
+        onDrop: (target) => target.id === 'bfMana' ? placeMana(card) : target.id === 'bfSpellFrame' ? castCard(card) : target.id === 'bfChain' ? setChain(card) : isWeapon(card) ? equipWeapon(card, target.dataset.zone, Number(target.dataset.index)) : isAce(card) ? evolveAce(card, target.dataset.zone, Number(target.dataset.index)) : summon(target.dataset.zone, Number(target.dataset.index))
       });
       hand.appendChild(el);
     });
@@ -203,11 +204,15 @@
     screen.classList.remove('bf-dropping');
     renderHand();
     updateDevButtons();
+    await playCast(card, card.tags.includes('type_support') ? 'サポート' : 'スペル', sleep);
+  }
+  // 発動の演出と効果(手札からの発動も、チェーンの発動も同じ)。発動したカードは墓地へ行く
+  async function playCast(card, kind, wait) {
     const stage = document.getElementById('battleStage');
     const cast = document.createElement('div');
     cast.className = 'bf-cast';
     cast.innerHTML = '<div class="bf-cast-kind"></div><div class="bf-cast-name"></div><div class="bf-cast-text"></div>';
-    cast.querySelector('.bf-cast-kind').textContent = card.tags.includes('type_support') ? 'サポート' : 'スペル';
+    cast.querySelector('.bf-cast-kind').textContent = kind;
     cast.querySelector('.bf-cast-name').textContent = card.name;
     cast.querySelector('.bf-cast-text').textContent = card.text || '';
     stage.appendChild(cast);
@@ -224,9 +229,49 @@
     if (card.onCast) {                      // 効果が終わるまで、ほかの操作を止める
       const run = runId;
       busy = true; updateDevButtons();
-      try { await castEffect('own', card, sleep); }
+      try { await castEffect('own', card, wait); }
       finally { if (run === runId) { busy = false; updateDevButtons(); } }
     }
+  }
+
+  // ===== チェーン =====
+  // アニマの上のチェーンゾーンに、チェーンを持つスペルを裏向きで1枚だけセットできる。セットにも発動と同じコストを払う。
+  // セット中のカードは、相手のアタックに対して、コストなしで発動できる。自分のカードは、クリックでいつでも見られる(相手には見えない)
+  let chainSet = null, oppChainSet = null;
+  const isChainCard = (card) => (card.tags || []).includes('type_spell') && (card.tags || []).includes('effect_chain');
+  function renderChain() {
+    [['bfChainSlot', chainSet, true], ['oppChainSlot', oppChainSet, false]].forEach(([id, card, own]) => {
+      const slot = document.getElementById(id);
+      slot.textContent = '';
+      slot.onclick = null;
+      slot.classList.toggle('filled', !!card);
+      slot.classList.toggle('facedown', !!card);
+      slot.title = card ? (own ? 'セット中のチェーン(クリックで見る)' : 'セットされたカード') : '';
+      if (card && own) slot.onclick = () => openCardZoom(card, { reveal: true, noFlip: true });
+    });
+  }
+  async function setChain(card) {
+    if (!canSummon() || !handCards.includes(card) || !isChainCard(card)) return;
+    if (chainSet) { flashNote('チェーンゾーンには1枚しかセットできません'); return; }
+    if (!payCost(card)) return;
+    handCards = handCards.filter(c => c !== card);
+    draggedFrom.cardId = null; draggedFrom.card = null;
+    chainSet = card;
+    renderHand();
+    renderChain();
+    updateDevButtons();
+    flashNote(card.name + ' をチェーンにセットしました');
+  }
+  // 相手のアタックに、セット中のチェーンを発動するか聞く。発動したら true
+  async function offerChain(S, attackerName, targetName) {
+    if (!chainSet) return false;
+    const card = chainSet;
+    const use = await S(askChoice('チェーン', '相手の「' + attackerName + '」が' + targetName + 'にアタックします。セットしている「' + card.name + '」を発動しますか?', [['発動する', true], ['発動しない', false]]));
+    if (!use) return false;
+    chainSet = null;
+    renderChain();
+    await S(playCast(card, 'チェーン', (ms) => S(sleep(ms))));
+    return true;
   }
   // エーススペック: コストを払って、場にある「進化前ユニット」(card.evolveFrom)の上に重ねて進化召喚する。進化前のユニットは下に入る
   const isAce = (card) => getCardType(card) === 'ace';
@@ -1141,6 +1186,7 @@
     animaHome = true;
     ether = 0; oppEther = 0; etherCards = []; renderEther(); turn.started = false; turn.my = false; turn.phase = null; turn.drew = false; turn.noDraw = false; turn.placed = false; turn.moved = false; turn.supportUsed = false;
     oppLifeN = 0; ownLife = []; oppLife = []; ownGrave = []; oppGrave = [];
+    chainSet = null; oppChainSet = null; renderChain();
     oppHandCards = []; oppMana = [];
     oppField.attack = new Array(ATTACK_SLOTS).fill(null);
     oppField.standby = new Array(STANDBY_SLOTS).fill(null);
@@ -2190,6 +2236,9 @@
       const unitTarget = taunts.length ? taunts[Math.floor(Math.random() * taunts.length)] : guarded && units.length ? units[Math.floor(Math.random() * units.length)] : null;
       if (!unitTarget && (taunts.length || guarded)) continue;
       const targetEl = unitTarget ? fieldEl('own', unitTarget) : lifePanel;
+      if (chainSet && await offerChain(S, entry.card.name, unitTarget ? '「' + unitTarget.card.name + '」' : 'ライフ')) {
+        if (!oppField.attack.includes(entry)) continue;   // チェーンの効果でアタックしたユニットがいなくなったら、アタックは止まる
+      }
       await S(lunge(el, targetEl));
       entry.rested = true;
       el.classList.add('rested');

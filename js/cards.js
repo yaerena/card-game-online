@@ -8,7 +8,7 @@ const TAG_GROUPS = [
   { id: 'color',  label: '色',     tags: [{ id: 'color_none', label: '無色' }, { id: 'color_white', label: '白' }, { id: 'color_black', label: '黒' }, { id: 'color_red', label: '赤' }, { id: 'color_blue', label: '青' }, { id: 'color_yellow', label: '黄' }, { id: 'color_green', label: '緑' }] },
   { id: 'race',   label: '種族',   tags: [{ id: 'race_human',  label: '人間' },  { id: 'race_knight', label: '騎士' }] },
   { id: 'cost',   label: 'コスト', tags: [{ id: 'cost_0', label: '0' }, { id: 'cost_1', label: '1' }, { id: 'cost_2', label: '2' }, { id: 'cost_3', label: '3' }, { id: 'cost_4', label: '4' }, { id: 'cost_5', label: '5' }, { id: 'cost_6plus', label: '6以上' }] },
-  { id: 'effect', label: '効果',   tags: [{ id: 'effect_haste', label: '速効' }, { id: 'effect_guard', label: '守護' }, { id: 'effect_taunt', label: '挑発' }] }
+  { id: 'effect', label: '効果',   tags: [{ id: 'effect_haste', label: '速効' }, { id: 'effect_guard', label: '守護' }, { id: 'effect_taunt', label: '挑発' }, { id: 'effect_chain', label: 'チェーン' }] }
 ];
 
 // カードのデータ
@@ -23,6 +23,7 @@ const TAG_GROUPS = [
 //   hit    : ヒット(数字)。なければ1
 //   効果   : tags に effect_haste(速効: 召喚酔いを受けない) / effect_guard(守護: アタックラインにいる間、相手はライフにアタックできない) /
 //            effect_taunt(挑発: アタックラインにいる間、相手はこのカード以外を攻撃対象にできない) を付ける
+//   チェーン: スペルだけに付ける tags の effect_chain。アニマの上のチェーンゾーンに、裏向きで1枚だけセットできる(セットにも発動と同じコストを払う)。セット中は、相手のアタックに対して、コストなしで発動できる(効果は onCast)
 //   text   : 能力の文章。絵がないときは、名前の下に文字で表示する
 //   image  : 絵のファイル(例: 'images/cards/card_001.png')。できたらここに入れるだけで表示される
 //   evolveFrom : エーススペックだけが持つ。進化前ユニットのカードid。デッキに最低1枚そのカードが必要
