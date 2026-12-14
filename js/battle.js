@@ -221,7 +221,8 @@
     await playCast(card, card.tags.includes('type_support') ? 'サポート' : 'スペル', sleep, { target });
   }
   // 発動の演出と効果(手札からの発動も、チェーンの発動も同じ)。発動したカードは墓地へ行く
-  async function playCast(card, kind, wait, ctx) {
+  async function playCast(card, kind, wait, ctx, side) {
+    side = side || 'own';
     const stage = document.getElementById('battleStage');
     const cast = document.createElement('div');
     cast.className = 'bf-cast';
@@ -237,10 +238,11 @@
       { transform: 'translate(-50%, -50%) scale(1.15)', opacity: 0 }
     ], { duration: 1100 }).finished.catch(() => null);
     cast.remove();
-    cardToGrave('own', card);
-    flashNote(card.name + ' を発動しました');
-    if (card.heal) await healFlow(card.heal);
-    if (card.onCast) {                      // 効果が終わるまで、ほかの操作を止める
+    cardToGrave(side, card);
+    flashNote((side === 'own' ? '' : '相手が ') + card.name + ' を発動しました');
+    if (card.heal && side === 'own') await healFlow(card.heal);
+    if (card.onCast && side !== 'own') await castEffect(side, card, wait, ctx);
+    else if (card.onCast) {                      // 効果が終わるまで、ほかの操作を止める
       const run = runId;
       busy = true; updateDevButtons();
       try { await castEffect('own', card, wait, ctx); }
@@ -441,7 +443,11 @@
       const isTarget = (c) => getCardType(c) === 'normal' && (c.tags || []).includes('type_unit') && (c.tags || []).includes(e.summonRace) && cardAtk(c) <= e.maxAtk;
       let chosen = null;
       if (side === 'own') chosen = await pickFromLooked(card.name + ' の効果', '山札の上から ' + looked.length + ' 枚を見ています。召喚する騎士を選びます(召喚しないこともできます)。', looked, isTarget);
-      else chosen = looked.find(isTarget) || null;
+      else if (cpuGame) {   // CPU: 手札のエースの進化前ユニットがいれば、それを最優先。なければ、いちばんATKの高い対象
+        const cands = looked.filter(isTarget);
+        const pre = (c) => oppHandCards.some(a => a.evolveFrom === c.id) && !oppAceBase(c) ? 1 : 0;
+        chosen = cands.sort((a, b) => pre(b) - pre(a) || cardAtk(b) - cardAtk(a))[0] || null;
+      } else chosen = looked.find(isTarget) || null;
       if (run !== runId) return;
       // 召喚する枠: 自分は、空いている枠から自分で選ぶ(空きが1つだけなら、そこに出る)。相手は自動で、手前の空きに出る
       let slot = null;
@@ -491,7 +497,16 @@
   // 山札の上から2枚を見て、1枚を手札に加え、もう1枚を山札の一番下に置く(運命の羅針盤)。
   // 山札が1枚だけなら、その1枚を手札に加える。山札がないか、手札が上限なら発動しない。相手のCPUはサポートを発動しないので、いまは自分の側だけ
   async function compassEffect(side, card, e) {
-    if (side !== 'own') return;
+    if (side !== 'own') {   // CPU: 見た中で、いちばん価値の高い1枚を手札に加える
+      if (!oppDeck.length || oppHandCards.length >= MAX_HAND) return;
+      const look = oppDeck.splice(0, e.look || 2);
+      const chosen = look.slice().sort((a, b) => cpuValue(b) - cpuValue(a))[0];
+      look.filter(c => c !== chosen).forEach(c => oppDeck.push(c));
+      oppHandCards.push(chosen); oppHandN = oppHandCards.length; renderOppHand(oppHandN);
+      flashNote('相手の' + card.name + ' の効果: 山札の上から' + look.length + '枚を見て、1枚を手札に加えました');
+      await sleep(700);
+      return;
+    }
     const run = runId;
     const testPlay = !gameActive;                     // ゲーム開始前のテストプレイは山札がないので、カード一覧からランダムに引く(ドローのテストプレイと同じ)
     if (testPlay ? deckCount < 1 : !ownDeck.length) { flashNote(card.name + ' の効果: 山札がないため、発動しません'); return; }
@@ -545,18 +560,19 @@
     if (buff && !buffTargets(buff).length) return '対象になるユニットがいないため、使えません';
     return null;
   }
-  async function atkBuffEffect(card, buff, target) {
+  async function atkBuffEffect(card, buff, target, side) {
+    side = side || 'own';
     if (!target) return;
-    if (!['attack', 'standby'].some(z => field[z].includes(target))) { flashNote(card.name + ' の効果: 対象のユニットがいなくなりました'); return; }
+    if (!['attack', 'standby'].some(z => fieldOf(side)[z].includes(target))) { flashNote(card.name + ' の効果: 対象のユニットがいなくなりました'); return; }
     target.atkBoost = (target.atkBoost || 0) + buff.amount;
-    flashNote(target.card.name + ' のATKが +' + buff.amount + ' されました(次の自分のターンまで)');
-    renderField();
+    flashNote((side === 'own' ? '' : '相手の') + target.card.name + ' のATKが +' + buff.amount + ' されました(次のターンまで)');
+    if (side === 'own') renderField(); else renderOppField();
     await sleep(600);
   }
   async function castEffect(side, card, wait, ctx) {
     const c = card.onCast;
     if (!c) return;
-    if (c.atkBuff && side === 'own') await atkBuffEffect(card, c.atkBuff, ctx && ctx.target);
+    if (c.atkBuff) await atkBuffEffect(card, c.atkBuff, ctx && ctx.target, side);
     if (c.draw) await drawCards(side, card, c.draw, wait);
     if (c.graveToMana) await graveToMana(side, card);
     if (c.reshuffleDraw) await reshuffleDraw(side, card, c.reshuffleDraw, wait);
@@ -851,6 +867,7 @@
   const turn = { started: false, my: false, phase: null, oppPhase: null, drew: false, noDraw: false, placed: false, moved: false, supportUsed: false };
   let ether = 0;
   let oppEther = 0;
+  let oppAnimaHome = true;   // CPU戦: 相手のアニマがアニマゾーンにいるか
   let oppLifeN = 0;
   let oppDeck = [], oppHandCards = [], oppMana = [];   // 相手の山札・手札・マナ(実際のカード)
   const oppField = { attack: [], standby: [] };           // 相手の場(自分の場と同じ形)
@@ -1372,7 +1389,7 @@
     document.getElementById('bfGrave').textContent = 0;
     renderAnima(true);
     animaHome = true;
-    ether = 0; oppEther = 0; etherCards = []; renderEther(); turn.started = false; turn.my = false; turn.phase = null; turn.drew = false; turn.noDraw = false; turn.placed = false; turn.moved = false; turn.supportUsed = false;
+    ether = 0; oppEther = 0; oppAnimaHome = true; etherCards = []; renderEther(); turn.started = false; turn.my = false; turn.phase = null; turn.drew = false; turn.noDraw = false; turn.placed = false; turn.moved = false; turn.supportUsed = false;
     oppLifeN = 0; ownLife = []; oppLife = []; ownGrave = []; oppGrave = [];
     chainSet = null; oppChainSet = null; renderChain();
     oppHandCards = []; oppMana = [];
@@ -1487,7 +1504,7 @@
     [['bfEther', ether, false], ['oppEther', oppEther, true]].forEach(([id, lit, opp]) => {
       const box = document.getElementById(id);
       box.textContent = '';
-      if (!opp && !animaHome) return;   // アニマがアニマゾーンにいないあいだは、エーテルは消えて、溜まらない
+      if ((!opp && !animaHome) || (opp && cpuGame && !oppAnimaHome)) return;   // アニマがアニマゾーンにいないあいだは、エーテルは消えて、溜まらない
       // 縦型のゲージ。5つの区切りが、溜まるごとに1つずつ点く(自分は下から、相手は相手から見て下から=画面の上から)
       for (let i = 0; i < ETHER_MAX; i++) {
         const seg = document.createElement('span');
@@ -1800,6 +1817,7 @@
     if (!canAttack(entry)) return;
     attacking = true;
     const run = runId;
+    if (gameActive && cpuGame && oppChainSet) { await oppChainReact(); if (run !== runId) { attacking = false; return; } }   // CPUがセットしていたチェーンを、こちらのアタックに合わせて発動する
     await lunge(el, target);
     if (run !== runId) { attacking = false; return; }
     if (gameActive) { entry.rested = true; el.classList.add('rested'); }
@@ -1960,7 +1978,15 @@
   // 墓地から1枚を選んで、レスト状態でマナゾーンに置く(魔力回収の護符)。発動したカード自身は選べない。
   // 相手のCPUはサポートを発動しないので、いまは自分の側だけ
   async function graveToMana(side, card) {
-    if (side !== 'own') return;
+    if (side !== 'own') {   // CPU: 墓地でいちばん価値の高い1枚を、マナゾーンへ
+      const l = oppGrave.filter(c => c !== card);
+      if (!l.length) return;
+      const best = l.slice().sort((a, b) => cpuValue(b) - cpuValue(a))[0];
+      removeFromGrave('opp', best);
+      sendToMana('opp', best);
+      await sleep(700);
+      return;
+    }
     const run = runId;
     const list = ownGrave.filter(c => c !== card);
     if (!list.length) { flashNote(card.name + ' の効果: 墓地にカードがありません'); return; }
@@ -1988,12 +2014,15 @@
     }
     fieldOf(side)[loc.zone][loc.index] = null;
     if (side === 'opp' && animaHome && ether < ETHER_MAX) { ether++; renderEther(ether - 1); }   // 相手のユニットを破壊すると、エーテルが1つ溜まる
+    if (side === 'own' && cpuGame && oppAnimaHome && oppEther < ETHER_MAX) { oppEther++; renderEther(undefined, oppEther - 1); }   // CPUも、こちらのユニットを破壊するとエーテルが溜まる
     if (side === 'own' && getCardType(entry.card) === 'anima') { animaHome = true; refreshOwnAnima(); }   // アニマは、破壊されるとアニマゾーンへ戻る
     else if (side === 'own' && getCardType(entry.card) === 'ace') sealAce(entry.card);                     // エーススペックは、封印されて手札へ戻る
+    else if (side === 'opp' && cpuGame && getCardType(entry.card) === 'anima') { oppAnimaHome = true; refreshOppAnima(); }
+    else if (side === 'opp' && cpuGame && getCardType(entry.card) === 'ace') { oppHandCards.push(Object.assign({}, entry.card, { sealed: SEAL_TURNS })); oppHandN = oppHandCards.length; renderOppHand(oppHandN); }
     else if (entry.card.onDestroy && entry.card.onDestroy.toMana) sendToMana(side, entry.card);   // 破壊されたとき、マナゾーンに置かれるカード
     else cardToGrave(side, entry.card);
     (entry.weapons || []).concat(entry.under || []).forEach(w => {   // 下に入っていたウェポン・進化前ユニットは墓地へ(オリジンになっていたアニマは、アニマゾーンへ)
-      if (side === 'own' && w.isOrigin) { animaHome = true; refreshOwnAnima(); } else cardToGrave(side, w);
+      if (side === 'own' && w.isOrigin) { animaHome = true; refreshOwnAnima(); } else if (side === 'opp' && cpuGame && w.isOrigin) { oppAnimaHome = true; refreshOppAnima(); } else cardToGrave(side, w);
     });
     if (side === 'own') renderField(); else renderOppField();
     updateDevButtons();
@@ -2228,6 +2257,7 @@
   window.battleDev.setEther = (n) => { ether = n; renderEther(); updateDevButtons(); };   // (テスト用。あとで消す)
   window.battleDev.destroyOwn = (zone, index) => destroyUnit('own', field[zone][index]);   // (テスト用。あとで消す)
   window.battleDev.endGame = endGame;   // (テスト用。あとで消す)
+  window.battleDev.oppState = () => ({ hand: oppHandCards, mana: oppMana, field: oppField, deck: oppDeck, grave: oppGrave, setEther: (n) => { oppEther = n; renderEther(undefined, n - 1); }, renderAll: () => { oppHandN = oppHandCards.length; renderOppHand(oppHandN); renderOppMana(); renderOppField(); } });   // (テスト用。あとで消す)
 
   let nextResolve = null;
   // フェイズが変わるときのカットイン: 帯が開いて、フェイズ名が横から入ってきて、抜けていく(自分は左から、相手は右から)
@@ -2368,6 +2398,202 @@
       });
     });
   }
+
+  // ===== CPUの頭脳(ふつう・むずかしい) =====
+  // ふつう: 使えるカードの中から、思いつきで選んで使う。 むずかしい: カードのデータ(能力・コスト・進化前・武器種など)を読んで、順番を考えて使う。
+  //   ・ドロー・サポートを先に使って手札を増やしてから、残りのマナで出す  ・エースの進化前ユニットを出して、同じターンに進化できるならそこまで組む
+  //   ・登場時に山札から召喚できるなら、手札のエースの進化前を選ぶ  ・ATK上昇のスペルは、アタックできるユニットに使ってからアタックする
+  //   ・アニマは、エースがいればオリジンにして、いなければユニットとして出す  ・チェーンは、余ったマナでセットしておく
+  //   ・アタックは、倒せるユニットがいればそれを、危ないときはライフを選ぶ
+  const oppUnitsAll = () => ['attack', 'standby'].flatMap(z => oppField[z]).filter(Boolean);
+  const oppAce = () => oppUnitsAll().find(e => getCardType(e.card) === 'ace') || null;
+  const oppAceBase = (c) => oppUnitsAll().some(e => e.card.id === c.id);
+  const oppFree = () => oppMana.filter(m => !m.tapped && !m.locked);
+  function oppPay(n) { oppFree().slice(0, n).forEach(m => { m.tapped = true; m.locked = true; }); renderOppMana(); }
+  function oppRemoveHand(card) { const i = oppHandCards.indexOf(card); if (i >= 0) oppHandCards.splice(i, 1); oppHandN = oppHandCards.length; renderOppHand(oppHandN); }
+  const oppSlot = () => ['attack', 'standby'].map(z => ({ zone: z, index: oppField[z].indexOf(null) })).find(s => s.index >= 0) || null;
+  const oppEntry = (card, rested) => ({ card, rested: !!rested, sick: !hasKw(card, 'effect_haste'), damage: 0, weapons: [], under: [] });
+  function refreshOppAnima() {
+    if (!cpuGame) return;
+    fillAnimaSlot(document.getElementById('oppAnima'), oppAnimaHome ? animaOf(1) : null, true);
+    renderEther();
+  }
+  // カードの価値(だいたいの強さ)。マナにするカードを選ぶときや、山札・墓地から選ぶときに使う
+  function cpuValue(card) {
+    const t = getCardType(card);
+    let v;
+    if (t === 'ace') v = 6000 + cardAtk(card);
+    else if (isWeapon(card)) v = 600 + weaponAtk(card) / 2;
+    else if (isCastCard(card)) v = card.onCast ? 900 : 300;
+    else v = cardAtk(card) + cardHp(card) / 2 + (card.enter ? 400 : 0);
+    if (oppHandCards.some(a => a.evolveFrom === card.id) && !oppAceBase(card)) v += 3000;   // エースの進化前ユニットは、とても大事
+    return v;
+  }
+  // マナに置くカード: 価値がいちばん低いもの(すぐ出せないほど重いカードは、置きやすい)。エースと、その進化前は残す
+  function cpuPickMana() {
+    const mana = oppMana.length;
+    const list = oppHandCards.filter(c => !(c.sealed > 0));
+    if (!list.length) return null;
+    const keep = (c) => cpuValue(c) - (cardCost(c) > mana + 3 ? 400 : 0) + (cardCost(c) <= mana + 1 ? 200 : 0) + (getCardType(c) === 'ace' ? 5000 : 0);
+    return list.slice().sort((a, b) => keep(a) - keep(b))[0];
+  }
+  // むずかしい: アタックの選び方。{ target: ユニット(entry) か null(ライフ), skip: true なら攻撃しない }
+  function cpuPickAttack(entry) {
+    const taunts = tauntsOf('own'), guarded = lineHas('own', 'effect_guard');
+    const units = ['attack', 'standby'].flatMap(z => field[z]).filter(Boolean);
+    const A = entryAtk(entry), myHp = entryHp(entry);
+    const val = (u) => (entryAtk(u) + entryHp(u) / 2) / 10 + (getCardType(u.card) === 'ace' ? 300 : 0) + (getCardType(u.card) === 'anima' ? 150 : 0) + (u.card.enter ? 20 : 0);
+    const opts = [];
+    if (!taunts.length && !guarded) {
+      if (ownLife.length === 0) return { target: null };   // ライフが0なら、直接攻撃で勝ち
+      opts.push({ target: null, v: 120 + entryHit(entry) * 130 + (6 - ownLife.length) * 20 + (ownLife.length <= entryHit(entry) ? 300 : 0) });
+    }
+    (taunts.length ? taunts : units).forEach(u => {
+      let v;
+      if (A >= entryHp(u)) v = val(u) + 40;                                        // 倒せる(反撃なし)
+      else v = A / 10 - (entryAtk(u) >= myHp ? val(entry) : 0);                    // 倒せないなら、反撃で自分が倒れるかを見る
+      opts.push({ target: u, v });
+    });
+    const best = opts.sort((a, b) => b.v - a.v)[0];
+    if (!best || best.v <= 0) return { skip: true };
+    return { target: best.target };
+  }
+  async function oppChainReact() {
+    const card = oppChainSet;
+    if (!card) return;
+    if (cpuGame.level === 'normal' && Math.random() < 0.4) return;
+    oppChainSet = null;
+    renderChain();
+    await showBanner('相手のチェーン!', 900);
+    await playCast(card, 'チェーン', sleep, null, 'opp');
+  }
+  // メインフェイズの動き。1つずつ「いまいちばん良い行動」を選んで実行し、できる行動がなくなるまで繰り返す
+  async function cpuMain(S, pause, smart) {
+    const st = { supportUsed: false };
+    const rnd = () => Math.random() * 100;
+    for (let step = 0; step < 20; step++) {
+      const free = oppFree().length;
+      const ace = oppAce();
+      const cands = [];
+      const sc = (v) => (smart ? v : rnd());
+      const readyAttackers = () => oppField.attack.filter(e => e && !e.rested && !e.sick);
+      for (const card of oppHandCards.slice()) {
+        if (card.sealed > 0) continue;
+        const cost = cardCost(card);
+        if (cost > free) continue;
+        const type = getCardType(card);
+        if (isCastCard(card)) {
+          const support = hasKw(card, 'type_support');
+          if (support && st.supportUsed) continue;
+          const c = card.onCast || {};
+          if (isChainCard(card)) { if (!oppChainSet) cands.push({ s: sc(10), kind: 'chain', card }); continue; }
+          if (c.compass) { if (oppDeck.length && oppHandCards.length < MAX_HAND) cands.push({ s: sc(90), kind: 'cast', card, support }); continue; }
+          if (c.graveToMana) { if (oppGrave.some(g => g !== card)) cands.push({ s: sc(85), kind: 'cast', card, support }); continue; }
+          if (c.draw) { if (oppDeck.length && oppHandCards.length < MAX_HAND - 1) cands.push({ s: sc(free - cost >= 1 ? 80 : 40), kind: 'cast', card, support }); continue; }
+          if (c.reshuffleDraw) {
+            const others = oppHandCards.filter(x => x !== card);
+            const hold = others.some(x => getCardType(x) === 'ace' || oppHandCards.some(a => a.evolveFrom === x.id));
+            if (oppDeck.length && (smart ? (others.length <= 1 && !hold) : others.length <= 3)) cands.push({ s: sc(65), kind: 'cast', card, support });
+            continue;
+          }
+          if (c.atkBuff) {
+            const rq = card.castRequires || {};
+            if (rq.ace && !ace) continue;
+            const ts = readyAttackers().filter(e => hasKw(e.card, c.atkBuff.race) && !(e.card.tags || []).includes(c.atkBuff.exceptType));
+            if (!ts.length) continue;
+            const target = smart ? ts.slice().sort((a, b) => entryAtk(b) - entryAtk(a))[0] : ts[Math.floor(Math.random() * ts.length)];
+            cands.push({ s: sc(100), kind: 'cast', card, support, ctx: { target } });
+          }
+          continue;
+        }
+        if (isWeapon(card)) {
+          const ts = oppUnitsAll().filter(e => canEquip(card, e));
+          if (!ts.length) continue;
+          const target = smart ? ts.slice().sort((a, b) => (oppField.attack.includes(b) ? 1000 : 0) + entryAtk(b) - (oppField.attack.includes(a) ? 1000 : 0) - entryAtk(a))[0] : ts[Math.floor(Math.random() * ts.length)];
+          cands.push({ s: sc(60 + weaponAtk(card) / 20), kind: 'equip', card, target });
+          continue;
+        }
+        if (type === 'ace') {
+          const base = oppUnitsAll().find(e => e.card.id === card.evolveFrom);
+          if (base) cands.push({ s: sc(200), kind: 'evolve', card, base });
+          continue;
+        }
+        if (type === 'normal' && hasKw(card, 'type_unit')) {
+          const slot = oppSlot();
+          if (!slot) continue;
+          let v = 20 + cpuValue(card) / 100 + cost * 2 + (cost === free ? 8 : 0);
+          const myAce = oppHandCards.find(a => a.evolveFrom === card.id && !(a.sealed > 0));
+          if (myAce && !oppAceBase(card)) v += free >= cost + cardCost(myAce) ? 150 : 40;   // 進化前ユニット: 同じターンに進化まで繋げられるなら最優先
+          if (hasKw(card, 'effect_taunt') && ['attack', 'standby'].flatMap(z => field[z]).filter(Boolean).length >= 2) v += 10;
+          cands.push({ s: sc(v), kind: 'unit', card, slot });
+        }
+      }
+      if (oppAnimaHome && oppEther >= ETHER_MAX) {
+        const anima = animaOf(1);
+        const asOrigin = ace && originFits(ace.card, anima);
+        if (asOrigin || oppSlot()) cands.push({ s: sc(asOrigin ? 180 : 120), kind: 'anima', asOrigin });
+      }
+      if (!cands.length) break;
+      cands.sort((a, b) => b.s - a.s);
+      const a = cands[0];
+      if (a.kind === 'unit') {
+        oppPay(cardCost(a.card)); await pause(500);
+        oppRemoveHand(a.card);
+        oppField[a.slot.zone][a.slot.index] = oppEntry(a.card);
+        renderOppField({ zone: a.slot.zone, index: a.slot.index });
+        await S(onEnter('opp', a.card, pause));
+        await pause(1000);
+      } else if (a.kind === 'cast' || a.kind === 'chain') {
+        oppPay(cardCost(a.card)); await pause(400);
+        oppRemoveHand(a.card);
+        if (a.kind === 'chain') {
+          oppChainSet = a.card; renderChain('oppChainSlot');
+          flashNote('相手が、カードをチェーンにセットしました');
+          await pause(900);
+        } else {
+          if (a.support) st.supportUsed = true;
+          await S(playCast(a.card, a.support ? 'サポート' : 'スペル', pause, a.ctx, 'opp'));
+          await pause(500);
+        }
+      } else if (a.kind === 'equip') {
+        oppPay(cardCost(a.card)); await pause(400);
+        oppRemoveHand(a.card);
+        const loc = locate('opp', a.target);
+        (a.target.weapons = a.target.weapons || []).push(a.card);
+        renderOppField(loc);
+        await S(slideWeaponUnder(loc.zone, loc.index, a.card, (a.target.under || []).length + a.target.weapons.length, false, 'opp'));
+        flashNote('相手の' + a.target.card.name + ' に ' + a.card.name + ' が装備されました');
+        await pause(700);
+      } else if (a.kind === 'evolve') {
+        oppPay(cardCost(a.card)); await pause(400);
+        oppRemoveHand(a.card);
+        const loc = locate('opp', a.base);
+        await S(aceCutin(a.card));
+        oppField[loc.zone][loc.index] = { card: a.card, rested: a.base.rested, sick: !hasKw(a.card, 'effect_haste'), damage: 0, weapons: a.base.weapons || [], under: [a.base.card].concat(a.base.under || []) };
+        renderOppField(loc);
+        flashNote('相手の' + a.base.card.name + ' が ' + a.card.name + ' に進化しました');
+        await pause(900);
+      } else if (a.kind === 'anima') {
+        const anima = animaOf(1);
+        oppAnimaHome = false; oppEther = 0;
+        if (a.asOrigin) {
+          const loc = locate('opp', ace);
+          await S(flipUnder(anima));
+          ace.under = (ace.under || []).concat([originOf(anima)]);
+          refreshOppAnima(); renderOppField(loc);
+          await S(slideWeaponUnder(loc.zone, loc.index, anima, ace.under.length + (ace.weapons || []).length, true, 'opp'));
+          flashNote('相手の' + ace.card.name + ' に、オリジンが装備されました');
+        } else {
+          const slot = oppSlot();
+          await S(aceCutin(anima, 'ANIMA'));
+          oppField[slot.zone][slot.index] = oppEntry(anima);
+          refreshOppAnima(); renderOppField(slot);
+          flashNote('相手が ' + anima.name + ' を召喚しました');
+        }
+        await pause(900);
+      }
+    }
+  }
   async function oppTurnFlow(S, oppFirstTurn) {
     const run = runId;
     const pause = (ms) => S(sleep(ms));
@@ -2380,7 +2606,7 @@
     turn.oppPhase = 'stand'; updatePhaseUI();
     await S(phaseCutIn('stand', true));
     oppMana.forEach(m => { m.tapped = false; m.locked = false; });
-    ['attack', 'standby'].forEach(z => oppField[z].forEach(e => { if (e) { e.rested = false; e.sick = false; } }));
+    ['attack', 'standby'].forEach(z => oppField[z].forEach(e => { if (e) { e.rested = false; e.sick = false; e.atkBoost = 0; } }));
     renderOppMana(); renderOppField();
     await pause(600);
     if (!oppFirstTurn && oppDeck.length) {                         // 先攻1ターン目だけドローしない
@@ -2389,15 +2615,21 @@
       renderOppHand(oppHandN);
       await pause(600);
     }
-    if (oppHandCards.length && (TUT.on || Math.random() < 0.8)) {              // 手札から1枚、マナへ
-      const card = oppHandCards.splice(TUT.on ? 0 : Math.floor(Math.random() * oppHandCards.length), 1)[0];
+    const brain = !!cpuGame && cpuGame.level !== 'easy' && !TUT.on;     // ふつう・むずかしい: スペル・チェーン・アニマなども使う
+    const smart = brain && cpuGame.level === 'hard';                     // むずかしい: カードの能力を読んで、順番を考えて動く
+    if (oppHandCards.length && (TUT.on || smart || Math.random() < 0.8)) {              // 手札から1枚、マナへ
+      const pick = smart ? cpuPickMana() : null;
+      if (smart && !pick) { /* 置けるカードがない */ }
+      else {
+      const card = oppHandCards.splice(TUT.on ? 0 : pick ? oppHandCards.indexOf(pick) : Math.floor(Math.random() * oppHandCards.length), 1)[0];
       oppHandN = oppHandCards.length;
       renderOppHand(oppHandN);
       oppMana.push({ card, tapped: false, locked: false });
       renderOppMana();
       await pause(600);
+      }
     }
-    if (!TUT.on && oppMana.length > 1 && oppEther < ETHER_MAX && Math.random() < 0.35) {   // たまにマナをエーテルへ
+    if (!TUT.on && oppMana.length > 1 && oppEther < ETHER_MAX && (!cpuGame || oppAnimaHome) && (smart ? oppMana.length >= 5 + oppEther : Math.random() < 0.35)) {   // たまにマナをエーテルへ(むずかしいは、マナに余裕があればいつも)
       oppMana.pop();
       oppEther++;
       renderOppMana();
@@ -2409,7 +2641,8 @@
     turn.oppPhase = 'main'; updatePhaseUI();
     await S(phaseCutIn('main', true));
     await pause(500);
-    for (;;) {
+    if (brain) await cpuMain(S, pause, smart);
+    else for (;;) {
       const free = oppMana.filter(m => !m.tapped && !m.locked);
       const slot = ['attack', 'standby'].map(z => ({ zone: z, index: oppField[z].indexOf(null) })).find(s => s.index >= 0);
       const options = oppHandCards.filter(c => cardCost(c) <= free.length && !isCastCard(c));   // スペル・サポートは場に出さない(相手はまだ発動できない)
@@ -2432,7 +2665,9 @@
     await S(phaseCutIn('attack', true));
     await pause(500);
     const lifePanel = document.getElementById('bfLife').closest('.bf-life');   // こちら(自分)のライフ
-    for (let i = 0; i < oppField.attack.length; i++) {            // アタックできるのは、アタックラインのユニットだけ
+    const order = oppField.attack.map((_, i) => i);
+    if (smart) order.sort((a, b) => (oppField.attack[b] ? entryAtk(oppField.attack[b]) : 0) - (oppField.attack[a] ? entryAtk(oppField.attack[a]) : 0));   // むずかしい: 強いユニットから順にアタック
+    for (const i of order) {            // アタックできるのは、アタックラインのユニットだけ
       const entry = oppField.attack[i];
       if (!entry || entry.rested || entry.sick) continue;
       if (cpuGame && cpuGame.level === 'easy' && Math.random() < 0.4) continue;   // かんたんは、ときどきアタックしない
@@ -2442,8 +2677,9 @@
       const taunts = tauntsOf('own');
       const guarded = lineHas('own', 'effect_guard');
       const units = ['attack', 'standby'].flatMap(z => field[z]).filter(Boolean);
-      const unitTarget = taunts.length ? taunts[Math.floor(Math.random() * taunts.length)] : guarded && units.length ? units[Math.floor(Math.random() * units.length)] : null;
-      if (!unitTarget && (taunts.length || guarded)) continue;
+      let unitTarget = taunts.length ? taunts[Math.floor(Math.random() * taunts.length)] : guarded && units.length ? units[Math.floor(Math.random() * units.length)] : null;
+      if (smart) { const pk = cpuPickAttack(entry); if (pk.skip) continue; unitTarget = pk.target; }
+      else if (!unitTarget && (taunts.length || guarded)) continue;
       const targetEl = unitTarget ? fieldEl('own', unitTarget) : lifePanel;
       if (chainSet && await offerChain(S, entry.card.name, unitTarget ? '「' + unitTarget.card.name + '」' : 'ライフ')) {
         if (!oppField.attack.includes(entry)) continue;   // チェーンの効果でアタックしたユニットがいなくなったら、アタックは止まる
@@ -2458,6 +2694,7 @@
 
     // エンドフェイズ
     turn.oppPhase = 'end'; updatePhaseUI();
+    oppHandCards.forEach(c => { if (c.sealed > 0) c.sealed--; });   // 封印されたエースは、エンドフェイズごとに1ターン進む
     await S(phaseCutIn('end', true));
     await pause(700);
     turn.oppPhase = null;
