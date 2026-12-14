@@ -311,7 +311,7 @@ $('closeMail').addEventListener('click', () => $('mailScreen').classList.add('hi
 // ===== メール =====
 let mailAttach = { items: {}, gems: 0 };   // 作成中のメールの添付
 let openedMail = null;
-function itemName(id) { const it = SHOP_ITEMS.find(i => i.id === id); return it ? it.name : id; }
+function itemName(id) { const it = SHOP_ITEMS.find(i => i.id === id) || SLEEVES.find(i => i.id === id); return it ? it.name : id; }
 function mailGemIcon() {
   const g = document.createElement('img');
   g.className = 'mail-gem-icon';
@@ -556,35 +556,38 @@ function openDeckSettings(id) {
   $('deckSettings').classList.remove('hidden');
   renderSleeveChoices();
 }
-// スリーブの選択: 「なし」(いまのカードの見た目)と、買ったスリーブ。選ぶとすぐ保存する
+// スリーブの選択: 「なし」(いまのカードの見た目)と、バッグにあるスリーブ。選ぶとすぐ保存する。
+// スリーブは1個で1つの編成にだけつけられる(別の編成につけていると、バッグには残っていないので選べない)
 async function renderSleeveChoices() {
   const box = $('deckSleeveChoices');
   box.textContent = '';
-  const ids = window.getPurchasedItemIds ? await window.getPurchasedItemIds() : null;
-  if (Array.isArray(ids)) purchasedItemIds = ids;
+  const bag = (window.getBagItems ? await window.getBagItems() : null) || {};
   const deck = deckList.find(d => d.id === settingsDeckId);
   if (!deck) return;
-  const options = [{ id: null, name: 'なし' }].concat(SLEEVES.filter(s => purchasedItemIds.includes(s.id)));
+  const mine = deck.sleeve || null;
+  const options = [{ id: null, name: 'なし' }].concat(SLEEVES.filter(s => (bag[s.id] || 0) > 0 || s.id === mine));
   options.forEach(o => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'sleeve-choice' + ((deck.sleeve || null) === o.id ? ' active' : '');
+    b.className = 'sleeve-choice' + (mine === o.id ? ' active' : '');
     const pic = document.createElement('span');
     pic.className = 'sleeve-choice-pic';
     if (o.image) pic.style.background = 'url("' + o.image + '") center/100% 100% no-repeat';
     const nm = document.createElement('span');
     nm.textContent = o.name;
     b.append(pic, nm);
+    if (o.id) { const left = document.createElement('small'); left.textContent = mine === o.id ? 'つけています' : '残り ' + (bag[o.id] || 0) + ' 個'; b.appendChild(left); }
     b.addEventListener('click', async () => {
-      const list = deckList.map(d => d.id === settingsDeckId ? Object.assign({}, d, { sleeve: o.id }) : d);
-      if (!(await window.saveDeckList(list))) { $('deckSettingsMessage').textContent = '保存に失敗しました。もう一度お試しください。'; return; }
-      deckList = list;
+      if (mine === o.id) return;
+      const res = await window.setDeckSleeve(settingsDeckId, o.id);
+      if (!res.ok) { $('deckSettingsMessage').textContent = res.reason === 'none' ? 'そのスリーブは、バッグにありません。' : '保存に失敗しました。もう一度お試しください。'; renderSleeveChoices(); return; }
+      await loadDeckList();
       $('deckSettingsMessage').textContent = 'スリーブを「' + o.name + '」にしました。';
       renderSleeveChoices();
     });
     box.appendChild(b);
   });
-  if (options.length === 1) { const p = document.createElement('p'); p.className = 'field-help'; p.textContent = 'スリーブは、ショップのスリーブの欄で買えます。'; box.appendChild(p); }
+  if (options.length === 1) { const p = document.createElement('p'); p.className = 'field-help'; p.textContent = 'スリーブは、ショップのスリーブの欄で買えます。買うとバッグに入ります。'; box.appendChild(p); }
 }
 $('deckSettingsClose').addEventListener('click', () => $('deckSettings').classList.add('hidden'));
 $('deckNameSave').addEventListener('click', async () => {
@@ -602,6 +605,7 @@ $('deckDelete').addEventListener('click', async () => {
   const id = settingsDeckId;
   if (!await askDialog('「' + deckName(id) + '」を削除しますか?\n(中のカードは、ほかの編成で使えるようになります)', '削除する')) return;
   const rest = deckList.filter(d => d.id !== id);
+  if (window.setDeckSleeve) await window.setDeckSleeve(id, null);   // つけていたスリーブは、バッグに戻す
   // 先にデッキのデータ(入れていたカードの記録)を消し、そのあと一覧から外す。途中で失敗しても、データだけが残ることはない
   if (!await window.saveDeck(id, [])) { message.textContent = '削除に失敗しました。もう一度お試しください。'; return; }
   if (!await window.saveDeckList(rest)) { message.textContent = '削除に失敗しました。もう一度お試しください。'; return; }
@@ -1238,17 +1242,17 @@ async function renderShopItems() {
   box.appendChild(grid);
   renderSleeveShop();
 }
-// スリーブの欄: 1種類ずつ1回だけ買える(バッグには入らず、編成の設定で選べるようになる)
-const SLEEVE_ITEMS = SLEEVES.map(s => Object.assign({ once: true, noBag: true, sleeve: true }, s));
+// スリーブの欄: 何個でも買える。買うとバッグに入り、編成の設定でつける(1個で1つの編成)。メールで送ることもできる
+const SLEEVE_ITEMS = SLEEVES.map(s => Object.assign({ once: false, sleeve: true }, s));
 function renderSleeveShop() {
   const box = $('shopItems-sleeve');
   box.textContent = '';
   const grid = document.createElement('div');
   grid.className = 'shop-grid';
   SLEEVE_ITEMS.forEach(item => {
-    const bought = purchasedItemIds.includes(item.id);
+    const bought = false;
     const tile = document.createElement('div');
-    tile.className = 'shop-item' + (bought ? ' bought' : '');
+    tile.className = 'shop-item';
     const img = document.createElement('img');
     img.className = 'shop-item-image sleeve-image';
     img.src = item.image;
@@ -1258,13 +1262,11 @@ function renderSleeveShop() {
     name.textContent = item.name;
     const note = document.createElement('div');
     note.className = 'shop-item-note';
-    note.textContent = '1回限り';
+    note.textContent = '';
     const buy = document.createElement('button');
     buy.type = 'button';
     buy.className = 'shop-buy';
-    buy.disabled = bought;
-    if (bought) buy.textContent = '購入済み';
-    else {
+    {
       const gem = document.createElement('img');
       gem.className = 'gem-icon';
       gem.src = 'images/gem.png';
@@ -1289,7 +1291,7 @@ async function buyShopItem(item) {
   const result = await window.purchaseShopItem(item.id, item.price, item.once, count, !!item.noBag);
   shopBusy = false;
   if (result.ok) {
-    await noticeDialog(item.sleeve ? item.name + ' を購入しました!編成の「設定」から、編成ごとに使うスリーブを選べます。' : item.name + (count > 1 ? ' を' + count + '個' : ' を') + '購入しました!バッグに入れました。バッグから開けると、カードが手に入ります。');
+    await noticeDialog(item.sleeve ? item.name + (count > 1 ? ' を' + count + '個' : ' を') + '購入しました!バッグに入れました。編成の「設定」から、編成につけられます(1個で1つの編成)。' : item.name + (count > 1 ? ' を' + count + '個' : ' を') + '購入しました!バッグに入れました。バッグから開けると、カードが手に入ります。');
   } else {
     await noticeDialog({ bought: 'この商品はすでに購入済みです。', gems: '夢晶石が足りません。', login: 'ログインが終わっていないため、まだ買えません。' }[result.reason] || '購入に失敗しました。もう一度お試しください。');
   }
@@ -1357,8 +1359,33 @@ async function renderBag() {
   box.textContent = '';
   if (bagTab === 'cards') return renderBagCards(box);
   if (bagTab === 'decks') return renderBagDecks(box);
-  if (bagTab === 'supply') return bagMessage(box, 'サプライは準備中です。');
+  if (bagTab === 'supply') return renderBagSleeves(box);
   return renderBagPacks(box);
+}
+
+// サプライ: 持っているスリーブ(バッグにあるぶん。編成につけているスリーブは、そこに入っているので数に入らない)
+async function renderBagSleeves(box) {
+  const items = window.getBagItems ? await window.getBagItems() : null;
+  if (!items) return bagMessage(box, 'バッグを読み込めませんでした。');
+  const grid = document.createElement('div');
+  grid.className = 'shop-grid';
+  let any = false;
+  SLEEVES.forEach(s => {
+    const n = items[s.id] || 0;
+    if (n < 1) return;
+    any = true;
+    const tile = makeItemTile(s, '所持 ' + n + ' 個', '', () => {});
+    tile.querySelector('img').classList.add('sleeve-image');
+    const btn = tile.querySelector('button');
+    if (btn) btn.remove();
+    const hint = document.createElement('div');
+    hint.className = 'field-help';
+    hint.textContent = '編成の「設定」でつけます';
+    tile.appendChild(hint);
+    grid.appendChild(tile);
+  });
+  if (!any) return bagMessage(box, 'スリーブはありません。ショップのスリーブの欄で買えます。');
+  box.appendChild(grid);
 }
 
 // カード: 持っているカードを、枚数つきで並べる

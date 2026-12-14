@@ -747,6 +747,31 @@ window.purchaseShopItem = async function(itemId, price, once, count = 1, noBag =
   }
 };
 
+// 編成にスリーブをつける/外す(sleeveId が null なら外す)。スリーブは、バッグから1枚ぶん減って、その編成につく。
+// 外したり、別のスリーブに替えたりすると、前のスリーブはバッグに戻る。1枚のスリーブで、つけられる編成は1つ
+// 結果 { ok, reason? }('none': バッグにそのスリーブがない)
+window.setDeckSleeve = async function(deckId, sleeveId) {
+  if (!currentUser) return { ok: false, reason: 'login' };
+  try {
+    const list = await window.getDeckList();
+    const deck = list && list.find((d) => d.id === String(deckId));
+    if (!deck) return { ok: false, reason: 'error' };
+    const old = deck.sleeve || null, next = sleeveId || null;
+    if (old === next) return { ok: true };
+    if (next && !(await takeBagItem(next, 1))) return { ok: false, reason: 'none' };
+    deck.sleeve = next;
+    if (!(await window.saveDeckList(list))) {
+      if (next) await giveBagItem(currentUser.uid, next, 1);   // 保存できなかったので、バッグに戻す
+      return { ok: false, reason: 'error' };
+    }
+    if (old) await giveBagItem(currentUser.uid, old, 1);
+    return { ok: true };
+  } catch (error) {
+    console.error('スリーブの設定エラー:', error);
+    return { ok: false, reason: 'error' };
+  }
+};
+
 // バッグの中身 { 商品id: 個数 }(取得できないときは null)
 window.getBagItems = async function() {
   if (!currentUser) return null;
