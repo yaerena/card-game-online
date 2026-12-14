@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>鍛冶屋ミニゲーム</title>
+  <link rel="stylesheet" href="../css/smithy.css">
+</head>
+<body>
+  <main class="smithy">
+    <h1>鍛冶屋</h1>
+
+    <section class="status">
+      <div>鍛冶Lv <b id="st-level">1</b></div>
+      <div>経験値 <b id="st-exp">0</b></div>
+      <div>SP <b id="st-sp">0</b></div>
+      <div>夢晶石 <b id="st-gems">0</b></div>
+    </section>
+
+    <section class="skill">
+      手の安定 <b id="st-steady">0 / 10</b>
+      <button id="upgrade-btn" type="button" disabled>スキルを上げる(SP 1)</button>
+    </section>
+
+    <section class="craft">
+      <p id="progress">スタートを押して制作開始</p>
+      <div class="bar">
+        <div id="zone" class="zone"></div>
+        <div id="cursor" class="cursor"></div>
+      </div>
+      <button id="hit-btn" class="hit" type="button" disabled>叩く!(スペースキー)</button>
+      <button id="start-btn" type="button">制作スタート</button>
+      <p id="result" class="result"></p>
+      <ul id="log" class="log"></ul>
+    </section>
+  </main>
+
+  <script src="../js/smithy.js"></script>
+  <script src="../js/smithy-ui.js"></script>
+</body>
+</html>
