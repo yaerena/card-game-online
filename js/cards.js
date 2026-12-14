@@ -133,6 +133,19 @@ const SHOP_ITEMS = [
       card_015: 2 } }
 ];
 
+// ===== CPU戦 =====
+// 強さ(reward: 勝ったときにもらえる夢晶石)
+const CPU_LEVELS = [
+  { id: 'easy', name: 'かんたん', reward: 100 },
+  { id: 'normal', name: 'ふつう', reward: 200 },
+  { id: 'hard', name: 'むずかしい', reward: 300 }
+];
+// CPUが使うデッキ(cards: { カードid: 枚数 }。通常50枚 + エーススペック1枚 + アニマ1枚 = 52枚)
+// 新しいデッキは、この一覧に足すと、CPU戦の相手の選択肢とランダムに加わります。
+const CPU_DECKS = [
+  { id: 'cpu_starter', name: 'スターターデッキ', cards: SHOP_ITEMS.find(i => i.id === 'starter_deck').cards }
+];
+
 // 持っているカードの id の一覧(まだ誰も持っていないので空)
 // 今後、Firebaseに保存した所持カードを読み込んでここに入れる予定
 let ownedCardIds = [];

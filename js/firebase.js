@@ -308,6 +308,12 @@ window.claimTutorialReward = async function() {
     return null;
   }
 };
+// CPU戦に勝ったときの報酬(夢晶石)
+window.claimCpuReward = async function(amount) {
+  if (!Number.isInteger(amount) || amount <= 0) return false;
+  return (await addGems(amount)) !== null;
+};
+
 // ===== フレンド =====
 // friendIds/{フレンドID} = ユーザーID(検索用)、profiles/{ユーザーID} = { name, friendId }(検索用の公開情報)
 // friendRequests/{相手のID}/{申請者のID} = { name, at }、friends/{ユーザーID}/{相手のID} = true

@@ -141,6 +141,10 @@ document.querySelectorAll('[data-placeholder]').forEach(button => {
         return;
       }
     }
+    if (button.dataset.placeholder === 'CPU戦') {
+      openCpuScreen();
+      return;
+    }
     if (button.dataset.placeholder === 'ルームマッチ') {
       $('roomModal').hidden = false;
       $('roomPassword').value = '';
@@ -1883,3 +1887,31 @@ function setBadge(name, on) {
     window.watchNotifications(({ mail, requests }) => { setBadge('メール', mail > 0); setBadge('フレンド', requests > 0); });
   }, 500);
 }
+
+// ===== CPU戦 =====
+let cpuLevel = 'normal', cpuDeck = 'random';
+function renderCpuChoices() {
+  const mk = (box, items, current, onPick) => {
+    box.textContent = '';
+    items.forEach(it => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cpu-choice' + (it.id === current ? ' active' : '');
+      b.textContent = it.name;
+      b.addEventListener('click', () => { onPick(it.id); renderCpuChoices(); });
+      box.appendChild(b);
+    });
+  };
+  mk($('cpuLevels'), CPU_LEVELS, cpuLevel, id => { cpuLevel = id; });
+  mk($('cpuDecks'), [{ id: 'random', name: 'ランダム' }].concat(CPU_DECKS), cpuDeck, id => { cpuDeck = id; });
+  const lv = CPU_LEVELS.find(l => l.id === cpuLevel);
+  $('cpuReward').textContent = '勝つと、夢晶石を' + lv.reward + '個もらえます。';
+}
+function openCpuScreen() { renderCpuChoices(); $('cpuScreen').classList.remove('hidden'); }
+$('closeCpu').addEventListener('click', () => $('cpuScreen').classList.add('hidden'));
+$('cpuStart').addEventListener('click', async () => {
+  const deckId = await window.getCurrentDeckId();
+  const myIds = deckId === null ? [] : await window.getDeck(deckId);
+  $('cpuScreen').classList.add('hidden');
+  if (window.startCpuBattle) window.startCpuBattle({ level: cpuLevel, cpuDeck, myIds });
+});

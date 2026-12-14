@@ -1376,3 +1376,6 @@ select.friend-search option{background:#0b1933;color:#fff}
 .notify-dot{position:absolute;top:-2px;right:-2px;width:13px;height:13px;border-radius:50%;background:#ff3b3b;border:2px solid #fff;box-sizing:border-box;pointer-events:none}
 .notify-dot.hidden{display:none}
 .mail-row.unread .mail-row-subject::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:#ff3b3b}
+.cpu-choices{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.cpu-choice{padding:8px 16px;border:2px solid #a9c9ed;border-radius:10px;background:rgba(169,201,237,.14);color:#fff;font:inherit;cursor:pointer}
+.cpu-choice.active{border-color:#f4d99a;background:rgba(244,217,154,.25);font-weight:800}

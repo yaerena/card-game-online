@@ -723,7 +723,9 @@
   }
 
   // アニマゾーン: アニマのカードを1枚置く。faceDown=true の間は、ゲーム開始まで裏向きで置いておく
-  const animaOf = (n) => { const l = CARDS.filter(c => getCardType(c) === 'anima'); return l[Math.min(n, l.length - 1)]; };
+  let cpuGame = null;   // CPU戦のとき { level, myIds, oppIds, reward }
+  let myAnimaCard = null, oppAnimaCard = null;   // CPU戦では、それぞれのデッキのアニマ
+  const animaOf = (n) => { const c = n === 0 ? myAnimaCard : oppAnimaCard; if (c) return c; const l = CARDS.filter(c => getCardType(c) === 'anima'); return l[Math.min(n, l.length - 1)]; };
   function fillAnimaSlot(zone, card, faceDown) {
     zone.textContent = '';
     zone.onclick = null;
@@ -1118,6 +1120,12 @@
     return a;
   }
   // 仮のデッキ(アニマを抜いた51枚。図鑑のカードを繰り返して並べる)
+  // カードidの一覧 → { deck: 山札のカード(アニマ以外), anima }
+  function deckFromIds(ids) {
+    const cards = ids.map(id => CARDS.find(c => c.id === id)).filter(Boolean).map(c => Object.assign({}, c));
+    const anima = cards.find(c => getCardType(c) === 'anima') || null;
+    return { deck: cards.filter(c => c !== anima), anima };
+  }
   function buildTestDeck() {
     const pool = CARDS.filter(c => getCardType(c) !== 'anima');
     const list = [];
@@ -1342,6 +1350,7 @@
 
   async function startGame(opts) {
     const tut = !!(opts && opts.tutorial === true);
+    cpuGame = (opts && opts.cpu) || null;
     if (busy) return;
     const run = ++runId;
     const S = async (p) => { const v = await p; if (run !== runId) throw CANCEL; return v; };
@@ -1377,8 +1386,15 @@
     renderPile(document.getElementById('oppDeckPile'), OPP_PILE_LOOK);
     renderOppHand(0);
     fillAnimaSlot(document.getElementById('oppAnima'), animaOf(1), true);
+    myAnimaCard = null; oppAnimaCard = null;
     ownDeck = tut ? buildTutorialDeck(true) : buildTestDeck();
     oppDeck = tut ? buildTutorialDeck(false) : buildTestDeck();
+    if (cpuGame) {
+      const mine = deckFromIds(cpuGame.myIds), theirs = deckFromIds(cpuGame.oppIds);
+      ownDeck = mine.deck; myAnimaCard = mine.anima;
+      oppDeck = theirs.deck; oppAnimaCard = theirs.anima;
+      fillAnimaSlot(document.getElementById('oppAnima'), animaOf(1), true);
+    }
     deckCount = ownDeck.length;
     updateDeck();
     updateDevButtons();
@@ -2183,10 +2199,18 @@
     banner.textContent = win ? '勝利!' : '敗北…';
     o.appendChild(banner);
     o.classList.remove('hidden');
+    const cpu = cpuGame;
+    if (cpu && win && window.claimCpuReward) {
+      const got = await window.claimCpuReward(cpu.reward);
+      const note = document.createElement('div');
+      note.className = 'bf-ask-note';
+      note.textContent = got ? '夢晶石を' + cpu.reward + '個もらいました!' : '';
+      o.appendChild(note);
+    }
     await sleep(900);
     const buttons = document.createElement('div');
     buttons.className = 'bf-ask-buttons';
-    [['もう一度(テスト)', () => { hideOverlay(); startGame(); }], ['ロビーへ戻る', () => closeBattle()]].forEach(([label, fn]) => {
+    [[cpu ? 'もう一度' : 'もう一度(テスト)', () => { hideOverlay(); if (cpu) window.startCpuBattle(cpu.cfg); else startGame(); }], ['ロビーへ戻る', () => closeBattle()]].forEach(([label, fn]) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'menu-btn back';
@@ -2390,7 +2414,7 @@
       const slot = ['attack', 'standby'].map(z => ({ zone: z, index: oppField[z].indexOf(null) })).find(s => s.index >= 0);
       const options = oppHandCards.filter(c => cardCost(c) <= free.length && !isCastCard(c));   // スペル・サポートは場に出さない(相手はまだ発動できない)
       if (!slot || !options.length) break;
-      const card = options[TUT.on ? 0 : Math.floor(Math.random() * options.length)];
+      const card = cpuGame && cpuGame.level === 'hard' ? options.slice().sort((a, b) => cardCost(b) - cardCost(a))[0] : options[TUT.on ? 0 : Math.floor(Math.random() * options.length)];
       free.slice(0, cardCost(card)).forEach(m => { m.tapped = true; m.locked = true; });   // コストぶんのマナを横向きにして暗くする
       renderOppMana();
       await pause(500);
@@ -2411,6 +2435,7 @@
     for (let i = 0; i < oppField.attack.length; i++) {            // アタックできるのは、アタックラインのユニットだけ
       const entry = oppField.attack[i];
       if (!entry || entry.rested || entry.sick) continue;
+      if (cpuGame && cpuGame.level === 'easy' && Math.random() < 0.4) continue;   // かんたんは、ときどきアタックしない
       const box = document.getElementById('oppAttack');
       const el = box.children[i];
       // こちらの挑発・守護: 挑発がいればそのユニットだけ、守護がいればライフ以外(ユニット)を攻撃する
@@ -2490,6 +2515,16 @@
   }
 
   window.startTutorialBattle = () => { openBattle(); startGame({ tutorial: true }); };
+  // CPU戦: cfg = { level, cpuDeck('random'か、CPU_DECKS の id), myIds(自分の編成のカードid) }
+  window.startCpuBattle = (cfg) => {
+    const level = CPU_LEVELS.find(l => l.id === cfg.level) || CPU_LEVELS[1];
+    const decks = cfg.cpuDeck === 'random' ? CPU_DECKS : CPU_DECKS.filter(d => d.id === cfg.cpuDeck);
+    const deck = (decks.length ? decks : CPU_DECKS)[Math.floor(Math.random() * (decks.length || CPU_DECKS.length))];
+    const oppIds = [];
+    Object.keys(deck.cards).forEach(id => { for (let i = 0; i < deck.cards[id]; i++) oppIds.push(id); });
+    openBattle();
+    startGame({ cpu: { level: level.id, levelName: level.name, reward: level.reward, myIds: cfg.myIds, oppIds, cfg } });
+  };
   document.getElementById('testBattleButton').addEventListener('click', openBattle);
   document.getElementById('exitBattle').addEventListener('click', closeBattle);
   document.getElementById('devShuffle').addEventListener('click', shuffleDeck);
