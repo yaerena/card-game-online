@@ -556,11 +556,18 @@ function openDeckSettings(id) {
   $('deckSettings').classList.remove('hidden');
   renderSleeveChoices();
 }
-// スリーブの選択: 「なし」(いまのカードの見た目)と、バッグにあるスリーブ。選ぶとすぐ保存する。
+// スリーブ: 「スリーブ」ボタンを押すと、持っているスリーブの一覧が出て、そこから選ぶ。選ぶとすぐ保存する。
 // スリーブは1個で1つの編成にだけつけられる(別の編成につけていると、バッグには残っていないので選べない)
-async function renderSleeveChoices() {
-  const box = $('deckSleeveChoices');
+function currentSleeveName() {
+  const deck = deckList.find(d => d.id === settingsDeckId);
+  const s = deck && deck.sleeve && SLEEVES.find(x => x.id === deck.sleeve);
+  return s ? s.name : 'なし';
+}
+function renderSleeveChoices() { $('deckSleeveBtn').textContent = 'スリーブ: ' + currentSleeveName(); }
+$('deckSleeveBtn').addEventListener('click', async () => {
+  const box = $('sleevePickerList');
   box.textContent = '';
+  $('sleevePicker').classList.remove('hidden');
   const bag = (window.getBagItems ? await window.getBagItems() : null) || {};
   const deck = deckList.find(d => d.id === settingsDeckId);
   if (!deck) return;
@@ -578,17 +585,19 @@ async function renderSleeveChoices() {
     b.append(pic, nm);
     if (o.id) { const left = document.createElement('small'); left.textContent = mine === o.id ? 'つけています' : '残り ' + (bag[o.id] || 0) + ' 個'; b.appendChild(left); }
     b.addEventListener('click', async () => {
-      if (mine === o.id) return;
-      const res = await window.setDeckSleeve(settingsDeckId, o.id);
-      if (!res.ok) { $('deckSettingsMessage').textContent = res.reason === 'none' ? 'そのスリーブは、バッグにありません。' : '保存に失敗しました。もう一度お試しください。'; renderSleeveChoices(); return; }
-      await loadDeckList();
-      $('deckSettingsMessage').textContent = 'スリーブを「' + o.name + '」にしました。';
-      renderSleeveChoices();
+      if (mine !== o.id) {
+        const res = await window.setDeckSleeve(settingsDeckId, o.id);
+        if (!res.ok) { $('deckSettingsMessage').textContent = res.reason === 'none' ? 'そのスリーブは、バッグにありません。' : '保存に失敗しました。もう一度お試しください。'; $('sleevePicker').classList.add('hidden'); return; }
+        await loadDeckList();
+        renderSleeveChoices();
+      }
+      $('sleevePicker').classList.add('hidden');
     });
     box.appendChild(b);
   });
   if (options.length === 1) { const p = document.createElement('p'); p.className = 'field-help'; p.textContent = 'スリーブは、ショップのスリーブの欄で買えます。買うとバッグに入ります。'; box.appendChild(p); }
-}
+});
+$('sleevePickerClose').addEventListener('click', () => $('sleevePicker').classList.add('hidden'));
 $('deckSettingsClose').addEventListener('click', () => $('deckSettings').classList.add('hidden'));
 $('deckNameSave').addEventListener('click', async () => {
   const name = $('deckNameInput').value.trim();
