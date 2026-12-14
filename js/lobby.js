@@ -146,9 +146,7 @@ document.querySelectorAll('[data-placeholder]').forEach(button => {
       return;
     }
     if (button.dataset.placeholder === 'ルームマッチ') {
-      $('roomModal').hidden = false;
-      $('roomPassword').value = '';
-      $('roomPassword').focus();
+      openRoomScreen();
     } else if (button.dataset.placeholder === '図鑑') {
       openZukan();
     } else if (button.dataset.placeholder === 'ショップ') {
@@ -470,9 +468,6 @@ $('closeMission').addEventListener('click', () => {
   $('missionScreen').classList.add('hidden');
 });
 
-$('closeRoom').addEventListener('click', () => {
-  $('roomModal').hidden = true;
-});
 
 document.querySelector('[data-placeholder="編成"]').addEventListener('click', () => {
   $('mainMenu').classList.add('hidden');
@@ -1919,4 +1914,226 @@ $('cpuStart').addEventListener('click', async () => {
   const myIds = deckId === null ? [] : await window.getDeck(deckId);
   $('cpuScreen').classList.add('hidden');
   if (window.startCpuBattle) window.startCpuBattle({ level: cpuLevel, cpuDeck, myIds });
+});
+
+
+// ===== ルームマッチ(対戦ロビー風) =====
+// 一覧・作成・合言葉で入る → ルームの中(待機枠2つ / あいことば / メンバー / 現在の編成 / 解散)
+let roomIsPublic = true, roomUnsubList = null, roomUnsub = null, roomCur = null;   // roomCur = { id, password }
+let roomLast = null, roomShownPlaying = false;
+const roomMsg = (t) => { $('roomMessage').textContent = t || ''; };
+const roomShow = (inside) => { $('roomLobby').classList.toggle('hidden', inside); $('roomInside').classList.toggle('hidden', !inside); };
+function autoPass() { return String(Math.floor(100000 + Math.random() * 900000)); }
+
+function openRoomScreen() {
+  roomMsg('');
+  $('roomScreen').classList.remove('hidden');
+  if (roomCur) { roomShow(true); return; }
+  roomShow(false);
+  if (roomUnsubList) roomUnsubList();
+  $('roomList').textContent = '読み込み中…';
+  roomUnsubList = window.roomWatchList ? window.roomWatchList(renderRoomList) : null;
+}
+function closeRoomScreen() {
+  $('roomScreen').classList.add('hidden');
+  if (!roomCur && roomUnsubList) { roomUnsubList(); roomUnsubList = null; }
+}
+$('closeRoom').addEventListener('click', async () => {
+  // ルームの中にいるときは、画面を閉じるだけでは出ないので、確認してから出る
+  if (roomCur && !(await askDialog('ルームから出ますか?' + (roomIsHost() ? '\n(作った人が出ると、ルームは解散します)' : ''), '出る', 'やめる'))) return;
+  if (roomCur) await exitRoom();
+  closeRoomScreen();
+});
+function renderRoomList(list) {
+  const box = $('roomList');
+  box.textContent = '';
+  if (list === null) { box.textContent = 'ルーム一覧を取得できませんでした。'; return; }
+  if (!list.length) { const p = document.createElement('p'); p.className = 'mail-empty'; p.textContent = '募集中のルームはありません。'; box.appendChild(p); return; }
+  list.forEach(r => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'room-item';
+    const name = document.createElement('span');
+    name.className = 'room-item-name';
+    name.textContent = r.name;
+    const host = document.createElement('small');
+    host.className = 'room-item-host';
+    host.textContent = r.creatorName;
+    name.appendChild(host);
+    const cnt = document.createElement('span');
+    cnt.className = 'room-item-count';
+    cnt.textContent = r.count + '人 / バトル枠 ' + r.slots + '/2';
+    b.append(name, cnt);
+    b.addEventListener('click', async () => {
+      const check = await checkCurrentDeckReady();
+      if (!check.ok) { roomMsg(check.message); return; }
+      const res = await window.roomJoin(r.id);
+      if (!res.ok) { roomMsg(res.reason); return; }
+      enterRoom(r.id, '');
+    });
+    box.appendChild(b);
+  });
+}
+document.querySelectorAll('#roomPublicChoice .cpu-choice').forEach(b => b.addEventListener('click', () => {
+  roomIsPublic = b.dataset.public === '1';
+  document.querySelectorAll('#roomPublicChoice .cpu-choice').forEach(x => x.classList.toggle('active', x === b));
+}));
+$('createRoom').addEventListener('click', async () => {
+  const check = await checkCurrentDeckReady();
+  if (!check.ok) { roomMsg(check.message); return; }
+  const password = $('roomPassword').value.trim() || autoPass();
+  const res = await window.roomCreate({ name: $('roomName').value.trim(), password, isPublic: roomIsPublic });
+  if (!res.ok) { roomMsg(res.reason); return; }
+  enterRoom(res.id, password);
+});
+$('joinRoom').addEventListener('click', async () => {
+  const password = $('joinPassword').value.trim();
+  if (!password) { roomMsg('合言葉を入力してください。'); return; }
+  const check = await checkCurrentDeckReady();
+  if (!check.ok) { roomMsg(check.message); return; }
+  const res = await window.roomJoinByPassword(password);
+  if (!res.ok) { roomMsg(res.reason); return; }
+  enterRoom(res.id, password);
+});
+function enterRoom(id, password) {
+  if (roomUnsubList) { roomUnsubList(); roomUnsubList = null; }
+  roomCur = { id, password };
+  roomLast = null; roomShownPlaying = false;
+  roomMsg('');
+  roomShow(true);
+  $('roomInvite').classList.add('hidden');
+  renderRoomDeck();
+  if (roomUnsub) roomUnsub();
+  roomUnsub = window.roomWatch(id, onRoomUpdate);
+}
+const roomIsHost = () => !!(roomLast && window.myUid && roomLast.creatorUid === window.myUid());
+async function exitRoom() {
+  const host = roomIsHost();
+  const id = roomCur && roomCur.id;
+  if (roomUnsub) { roomUnsub(); roomUnsub = null; }
+  roomCur = null; roomLast = null;
+  if (id) await window.roomLeave(id, host);
+  roomShow(false);
+  if (!$('roomScreen').classList.contains('hidden')) openRoomScreen();
+}
+function onRoomUpdate(room) {
+  if (!roomCur) return;
+  if (!room) {   // 解散された(または、つながりが切れた)
+    if (roomUnsub) { roomUnsub(); roomUnsub = null; }
+    roomCur = null; roomLast = null;
+    roomShow(false);
+    openRoomScreen();
+    roomMsg('ルームが解散されました。');
+    return;
+  }
+  roomLast = room;
+  const me = window.myUid && window.myUid();
+  renderRoomInside(room, me);
+  const s = room.slots || {};
+  const both = s[0] && s[1];
+  const host = room.creatorUid === me;
+  if (both && room.status === 'waiting' && host) window.roomSetStatus(room.id, 'playing');   // 2人そろったら、作った人が開始にする
+  if (room.status === 'playing' && !roomShownPlaying) {
+    roomShownPlaying = true;
+    onRoomBattleStart(room, me);
+  }
+  if (room.status === 'waiting') roomShownPlaying = false;
+}
+// 2人がそろったとき。対人バトルの通信はこれから作る(いまは、開始の合図まで)
+function onRoomBattleStart(room, me) {
+  const s = room.slots || {};
+  const inSlot = s[0] && s[0].uid === me || s[1] && s[1].uid === me;
+  if (window.startRoomBattle && inSlot) { window.startRoomBattle(room, me); return; }
+  if (inSlot) roomMsg('2人がそろいました! (対人バトルの通信は、まだ準備中です。待機枠を空けます)');
+  if (room.creatorUid === me) setTimeout(() => { if (roomCur && roomCur.id === room.id) window.roomSetStatus(room.id, 'waiting'); }, 3500);
+}
+function renderRoomInside(room, me) {
+  const host = room.creatorUid === me;
+  $('roomInsideName').textContent = room.name || 'ルーム';
+  $('roomTitle').textContent = 'ルームマッチ';
+  const slots = room.slots || {};
+  const mine = [0, 1].find(i => slots[i] && slots[i].uid === me);
+  document.querySelectorAll('.room-slot').forEach(btn => {
+    const i = Number(btn.dataset.slot), v = slots[i];
+    btn.textContent = '';
+    btn.classList.toggle('filled', !!v);
+    btn.classList.toggle('mine', !!v && v.uid === me);
+    const no = document.createElement('span'); no.className = 'room-slot-no'; no.textContent = 'PLAYER ' + (i + 1);
+    const nm = document.createElement('span'); nm.className = 'room-slot-name'; nm.textContent = v ? v.name : '空き';
+    const sub = document.createElement('span'); sub.className = 'room-slot-sub';
+    sub.textContent = v ? (v.uid === me ? 'クリックで枠から出る' : '待機中') : (mine === undefined ? 'クリックで入る' : 'クリックで、この枠に移る');
+    btn.append(no, nm, sub);
+  });
+  $('roomPassValue').textContent = roomCur.password || (room.isPublic ? '(公開ルームなので、不要です)' : '(作った人だけが知っています)');
+  $('roomPassCopy').classList.toggle('hidden', !roomCur.password);
+  const members = Object.keys(room.members || {}).map(uid => Object.assign({ uid }, room.members[uid]));
+  $('roomMemberCount').textContent = '(' + members.length + '人)';
+  const box = $('roomMembers');
+  box.textContent = '';
+  members.sort((a, b) => (a.uid === room.creatorUid ? -1 : b.uid === room.creatorUid ? 1 : a.at - b.at)).forEach(m => {
+    const row = document.createElement('div');
+    row.className = 'room-member';
+    const nm = document.createElement('span'); nm.textContent = m.name || 'プレイヤー';
+    row.appendChild(nm);
+    if (m.uid === room.creatorUid) { const b = document.createElement('span'); b.className = 'room-badge'; b.textContent = 'ホスト'; row.appendChild(b); }
+    if (m.uid === me) { const t = document.createElement('small'); t.textContent = '(あなた)'; row.appendChild(t); }
+    box.appendChild(row);
+  });
+  $('leaveRoom').textContent = host ? '部屋を解散する' : '部屋から出る';
+}
+document.querySelectorAll('.room-slot').forEach(btn => btn.addEventListener('click', async () => {
+  if (!roomCur || !roomLast) return;
+  const me = window.myUid && window.myUid();
+  const i = Number(btn.dataset.slot), v = (roomLast.slots || {})[i];
+  if (v && v.uid === me) { await window.roomLeaveSlot(roomCur.id, i); return; }
+  if (v) { roomMsg('その枠は、もう埋まっています。'); return; }
+  const check = await checkCurrentDeckReady();
+  if (!check.ok) { roomMsg(check.message); return; }
+  roomMsg('');
+  const res = await window.roomTakeSlot(roomCur.id, i);
+  if (!res.ok) roomMsg(res.reason);
+}));
+$('roomPassCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(roomCur.password); roomMsg('合言葉をコピーしました。'); } catch (e) { roomMsg('コピーできませんでした。'); }
+});
+$('leaveRoom').addEventListener('click', async () => {
+  const host = roomIsHost();
+  if (!(await askDialog(host ? 'ルームを解散しますか?\n(中にいる人は、みんな出ることになります)' : 'ルームから出ますか?', host ? '解散する' : '出る', 'やめる'))) return;
+  await exitRoom();
+  roomMsg(host ? 'ルームを解散しました。' : 'ルームから出ました。');
+});
+// 現在の編成
+async function renderRoomDeck() {
+  const box = $('roomDeck');
+  box.textContent = '確認中…';
+  const id = await window.getCurrentDeckId();
+  if (id === null) { box.textContent = 'ログイン処理中です。'; return; }
+  await loadDeckList();
+  const check = await checkCurrentDeckReady();
+  box.textContent = '「' + deckName(id) + '」 ' + (check.ok ? '— 52枚そろっています。対戦できます。' : '— ' + check.message);
+}
+$('roomDeckChange').addEventListener('click', () => openCurrentDeck());
+new MutationObserver(() => { if (roomCur && $('currentDeckModal').classList.contains('hidden')) renderRoomDeck(); }).observe($('currentDeckModal'), { attributes: true, attributeFilter: ['class'] });
+// フレンドを招待: 合言葉つきのメールを送る
+$('roomInviteBtn').addEventListener('click', async () => {
+  const box = $('roomInvite');
+  if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  box.textContent = '読み込み中…';
+  const list = window.getFriends ? await window.getFriends() : null;
+  box.textContent = '';
+  if (!list || !list.length) { const p = document.createElement('p'); p.className = 'mail-empty'; p.textContent = list ? 'フレンドはいません。' : 'フレンドを取得できませんでした。'; box.appendChild(p); return; }
+  list.forEach(f => {
+    const row = friendRow(f.name, [['招待', 'ok', async (btn) => {
+      btn.disabled = true;
+      const pass = roomCur.password || '(公開ルームです。一覧から入れます)';
+      const res = await window.sendMail({
+        to: f.uid, subject: 'ルームへの招待',
+        body: '「' + (roomLast && roomLast.name || 'ルーム') + '」に招待されました。\nルームマッチの画面から、' + (roomCur.password ? '「合言葉で入る」に次の合言葉を入力してください。\n合言葉: ' + pass : '一覧から入室してください。')
+      });
+      btn.textContent = res.ok ? '送りました' : '失敗';
+      if (!res.ok) { btn.disabled = false; roomMsg(res.reason || '招待を送れませんでした。'); }
+    }]]);
+    box.appendChild(row);
+  });
 });

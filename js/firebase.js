@@ -1,6 +1,6 @@
   import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
   import { getAuth } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-  import { getDatabase, ref, set, get, update, remove, onValue, push, runTransaction } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+  import { getDatabase, ref, set, get, update, remove, onValue, push, runTransaction, onDisconnect } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
   import { signInAnonymously, GoogleAuthProvider, linkWithPopup, signInWithPopup, signInWithCredential, signOut, getAdditionalUserInfo } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
   
   const firebaseConfig = {
@@ -65,45 +65,6 @@
       console.error('交換ポイントの取得エラー:', error);
     });
 
-onValue(ref(database, 'rooms'), (snapshot) => {
-  const roomList = $('roomList');
-  roomList.replaceChildren();
-
-  if (!snapshot.exists()) {
-    roomList.textContent = '現在、募集中のルームはありません。';
-    return;
-  }
-
-  const displayedCreators = new Set();
-
-snapshot.forEach((roomSnapshot) => {
-    const room = roomSnapshot.val();
-
-    if (room.status !== 'waiting') return;
-
-    if (displayedCreators.has(room.creatorUid)) return;
-    displayedCreators.add(room.creatorUid);
-
-    const item = document.createElement('div');
-    item.style.padding = '12px';
-    item.style.margin = '8px 0';
-    item.style.border = '1px solid #8bbce8';
-    item.style.borderRadius = '8px';
-    item.style.color = 'white';
-
-    const name = document.createElement('p');
-    name.textContent = (room.creatorName || 'プレイヤー') + ' のルーム';
-
-    const status = document.createElement('p');
-    status.textContent = '対戦相手募集中';
-
-    item.append(name, status);
-    roomList.appendChild(item);
-  });
-}, (error) => {
-  console.error('ルーム一覧取得エラー:', error);
-});
-
   })
   .catch((error) => {
     console.error("ログインエラー:", error);
@@ -114,135 +75,138 @@ snapshot.forEach((roomSnapshot) => {
 console.log("データベース接続準備完了");
   console.log("Firebase接続準備完了");
   
-$('createRoom').addEventListener('click', async () => {
-  const password = $('roomPassword').value.trim();
-  const message = $('roomMessage');
-
-  if (!currentUser) {
-    message.textContent = 'ログイン処理中です。少し待ってください。';
-    return;
-  }
-
-  if (!password) {
-    message.textContent = '合言葉を入力してください。';
-    return;
-  }
-
-  try {
-    const passwordHash = await crypto.subtle.digest(
-      'SHA-256',
-      new TextEncoder().encode(password)
-    );
-
-    const hashArray = Array.from(new Uint8Array(passwordHash));
-    const hashedPassword = hashArray
-      .map(b => b.toString(16).padStart(2, '0'))
-      .join('');
-
-    const roomRef = push(ref(database, 'rooms'));
-
-    await set(roomRef, {
-      passwordHash: hashedPassword,
-      creatorUid: currentUser.uid,
-      creatorName: localStorage.getItem('cardBattlePlayerName') || 'プレイヤー',
-      status: 'waiting',
-      createdAt: Date.now()
+// ===== ルームマッチ =====
+// rooms/{id} = { name, passwordHash, creatorUid, creatorName, isPublic, status: 'waiting' | 'playing', createdAt,
+//                members/{uid} = { name, at }, slots/{0|1} = { uid, name } }
+//   ・公開のルームは、一覧から合言葉なしで入れる。非公開は、一覧に出ず、合言葉でだけ入れる
+//   ・バトルの待機枠は2つ。2人が入ると status が 'playing' になる
+//   ・ルームを作った人が切断したら、ルームは消える。メンバーが切断したら、そのメンバーと待機枠が消える
+const ROOM_MAX_MEMBERS = 8;
+window.myUid = () => (currentUser ? currentUser.uid : null);
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+const roomRef = (id) => ref(database, 'rooms/' + id);
+// ルームの一覧(公開で、募集中のものだけ)を見張る。cb(配列) が、変わるたびに呼ばれる。返り値は、見張りをやめる関数
+window.roomWatchList = function(cb) {
+  return onValue(ref(database, 'rooms'), (snap) => {
+    const list = [];
+    snap.forEach((r) => {
+      const v = r.val();
+      if (!v || !v.isPublic || v.status !== 'waiting') return;
+      list.push({
+        id: r.key, name: v.name || (v.creatorName || 'プレイヤー') + ' のルーム', creatorName: v.creatorName || 'プレイヤー',
+        count: Object.keys(v.members || {}).length, slots: Object.keys(v.slots || {}).length, at: v.createdAt || 0
+      });
     });
-
-currentRoomId = roomRef.key;
-$('roomList').hidden = true;
-$('roomWaiting').hidden = false;
-$('waitingRoomId').textContent = 'ルームID：' + currentRoomId;
-message.textContent = 'ルームを作成しました！';
+    list.sort((a, b) => b.at - a.at);
+    cb(list);
+  }, (error) => { console.error('ルーム一覧取得エラー:', error); cb(null); });
+};
+// 1つのルームを見張る。cb(ルーム) が呼ばれる(解散されたら null)。返り値は、見張りをやめる関数
+window.roomWatch = function(id, cb) {
+  return onValue(roomRef(id), (snap) => cb(snap.exists() ? Object.assign({ id }, snap.val()) : null), (error) => { console.error(error); cb(null); });
+};
+window.roomCreate = async function({ name, password, isPublic }) {
+  if (!currentUser) return { ok: false, reason: 'ログイン処理中です。少し待ってください。' };
+  try {
+    const r = push(ref(database, 'rooms'));
+    const me = myName();
+    await set(r, {
+      name: String(name || '').slice(0, 20) || me + ' のルーム',
+      passwordHash: await sha256Hex(password),
+      creatorUid: currentUser.uid, creatorName: me,
+      isPublic: !!isPublic, status: 'waiting', createdAt: Date.now(),
+      members: { [currentUser.uid]: { name: me, at: Date.now() } }
+    });
+    onDisconnect(r).remove();   // 作った人が切断したら、ルームは消える
+    return { ok: true, id: r.key };
   } catch (error) {
     console.error('ルーム作成エラー:', error);
-    message.textContent = 'ルーム作成に失敗しました。';
+    return { ok: false, reason: 'ルームを作成できませんでした。' };
   }
-});
-  
-$('joinRoom').addEventListener('click', async () => {
-  const password = $('roomPassword').value.trim();
-  const message = $('roomMessage');
-
-  if (!currentUser) {
-    message.textContent = 'ログイン処理中です。少し待ってください。';
-    return;
-  }
-
-  if (!password) {
-    message.textContent = '合言葉を入力してください。';
-    return;
-  }
-
+};
+async function roomEnter(id) {
+  const snap = await get(roomRef(id));
+  const v = snap.val();
+  if (!v) return { ok: false, reason: 'ルームが見つかりません。' };
+  if (v.status !== 'waiting') return { ok: false, reason: 'このルームは、いま対戦中です。' };
+  const members = v.members || {};
+  if (!members[currentUser.uid] && Object.keys(members).length >= ROOM_MAX_MEMBERS) return { ok: false, reason: 'このルームは満員です。' };
+  const mr = ref(database, 'rooms/' + id + '/members/' + currentUser.uid);
+  await set(mr, { name: myName(), at: Date.now() });
+  onDisconnect(mr).remove();
+  return { ok: true, id };
+}
+window.roomJoin = async function(id) {
+  if (!currentUser) return { ok: false, reason: 'ログイン処理中です。少し待ってください。' };
+  try { return await roomEnter(id); }
+  catch (error) { console.error('ルーム入室エラー:', error); return { ok: false, reason: '入室できませんでした。' }; }
+};
+window.roomJoinByPassword = async function(password) {
+  if (!currentUser) return { ok: false, reason: 'ログイン処理中です。少し待ってください。' };
   try {
-    const passwordHash = await crypto.subtle.digest(
-      'SHA-256',
-      new TextEncoder().encode(password)
-    );
-
-    const hashArray = Array.from(new Uint8Array(passwordHash));
-    const hashedPassword = hashArray
-      .map(b => b.toString(16).padStart(2, '0'))
-      .join('');
-
-    const roomsSnapshot = await get(ref(database, 'rooms'));
-    let matchedRoom = null;
-
-    roomsSnapshot.forEach((roomSnapshot) => {
-      const room = roomSnapshot.val();
-
-      if (
-        room.passwordHash === hashedPassword &&
-        room.status === 'waiting'
-      ) {
-        matchedRoom = {
-          id: roomSnapshot.key,
-          data: room
-        };
-      }
-    });
-
-    if (!matchedRoom) {
-      message.textContent = '合言葉が違うか、参加できるルームがありません。';
-      return;
-    }
-
-
-currentRoomId = matchedRoom.id;
-$('roomList').hidden = true;
-$('roomWaiting').hidden = false;
-$('waitingRoomId').textContent = 'ルームID：' + currentRoomId;
-message.textContent = 'ルームを見つけました！';
-
-
+    const hash = await sha256Hex(password);
+    const all = await get(ref(database, 'rooms'));
+    let found = null;
+    all.forEach((r) => { const v = r.val(); if (!found && v && v.passwordHash === hash && v.status === 'waiting') found = r.key; });
+    if (!found) return { ok: false, reason: '合言葉が違うか、入れるルームがありません。' };
+    return await roomEnter(found);
   } catch (error) {
     console.error('ルーム入室エラー:', error);
-    message.textContent = 'ルームの検索に失敗しました。';
+    return { ok: false, reason: 'ルームの検索に失敗しました。' };
   }
-});
-
-let currentRoomId = null;
-
-$('leaveRoom').addEventListener('click', async () => {
-  if (!currentRoomId) return;
-
-  if (!confirm('このルームを解散しますか？')) return;
-
+};
+// 待機枠に入る(先に入った人が優先)。ok / 'taken'(埋まっている)
+window.roomTakeSlot = async function(id, index) {
+  if (!currentUser || (index !== 0 && index !== 1)) return { ok: false, reason: 'できませんでした。' };
   try {
-    await remove(ref(database, 'rooms/' + currentRoomId));
-
-    currentRoomId = null;
-    $('roomWaiting').hidden = true;
-    $('roomList').hidden = false;
-    $('roomMessage').textContent = 'ルームを解散しました。';
-
-
-} catch (error) {
-    console.error('ルーム削除エラー:', error);
-    $('roomMessage').textContent =
-      'ルームの解散に失敗しました：' + error.message;
-}
-});
+    const sr = ref(database, 'rooms/' + id + '/slots/' + index);
+    const other = (await get(ref(database, 'rooms/' + id + '/slots/' + (1 - index)))).val();
+    if (other && other.uid === currentUser.uid) await remove(ref(database, 'rooms/' + id + '/slots/' + (1 - index)));   // 自分が反対の枠にいたら、移る
+    let took = false;
+    const r = await runTransaction(sr, (cur) => {
+      took = false;
+      if (cur !== null && cur.uid !== currentUser.uid) return;   // 埋まっている
+      took = true;
+      return { uid: currentUser.uid, name: myName() };
+    });
+    if (!r.committed || !took) return { ok: false, reason: 'その枠は、もう埋まっています。' };
+    onDisconnect(sr).remove();
+    return { ok: true };
+  } catch (error) {
+    console.error('待機枠エラー:', error);
+    return { ok: false, reason: '待機枠に入れませんでした。' };
+  }
+};
+window.roomLeaveSlot = async function(id, index) {
+  if (!currentUser) return false;
+  try {
+    const sr = ref(database, 'rooms/' + id + '/slots/' + index);
+    const v = (await get(sr)).val();
+    if (v && v.uid === currentUser.uid) await remove(sr);
+    return true;
+  } catch (error) { console.error(error); return false; }
+};
+// ルームを出る(作った人が出たら、ルームは解散)
+window.roomLeave = async function(id, isHost) {
+  if (!currentUser) return false;
+  try {
+    if (isHost) { await onDisconnect(roomRef(id)).cancel(); await remove(roomRef(id)); return true; }
+    for (const i of [0, 1]) await window.roomLeaveSlot(id, i);
+    await remove(ref(database, 'rooms/' + id + '/members/' + currentUser.uid));
+    return true;
+  } catch (error) { console.error('ルーム退出エラー:', error); return false; }
+};
+// 作った人だけ: 状態を変える('playing' にする / 'waiting' に戻して待機枠を空ける)
+window.roomSetStatus = async function(id, status) {
+  try {
+    if (status === 'waiting') await update(roomRef(id), { status: 'waiting', slots: null });
+    else await update(roomRef(id), { status });
+    return true;
+  } catch (error) { console.error(error); return false; }
+};
 
 // ===== 所持石の管理 =====
 

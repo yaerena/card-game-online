@@ -457,46 +457,56 @@
   </div>
  </section>
 
-<section class="room-modal" id="roomModal" hidden>
-  <div class="room-box">
-    <h2>ルームマッチ</h2>
+<section class="mypage-overlay hidden" id="roomScreen" aria-modal="true" role="dialog" aria-labelledby="roomTitle">
+  <div class="mypage-card room-card">
+   <button class="close-mypage" id="closeRoom" type="button" aria-label="閉じる">×</button>
+   <h2 id="roomTitle">ルームマッチ</h2>
 
-    <button class="menu-btn primary" id="createRoom" type="button">
-      ＋ ルームを作成
-    </button>
+   <div class="room-view" id="roomLobby">
+    <div class="room-col">
+     <div class="field-label">ルーム一覧(公開のルーム)</div>
+     <div class="room-list" id="roomList"></div>
+    </div>
+    <div class="room-col">
+     <div class="field-label">ルームを作る</div>
+     <input type="text" class="room-input" id="roomName" maxlength="20" placeholder="ルーム名(空欄なら自動で決まります)" autocomplete="off">
+     <input type="text" class="room-input" id="roomPassword" maxlength="20" placeholder="合言葉(空欄なら自動で決まります)" autocomplete="off">
+     <div class="cpu-choices" id="roomPublicChoice">
+      <button type="button" class="cpu-choice active" data-public="1">公開(一覧に出す)</button>
+      <button type="button" class="cpu-choice" data-public="0">非公開(合言葉だけ)</button>
+     </div>
+     <button type="button" class="friend-row-btn ok room-wide" id="createRoom">ルームを作成</button>
+     <div class="field-label">合言葉で入る</div>
+     <input type="text" class="room-input" id="joinPassword" maxlength="20" placeholder="合言葉を入力" autocomplete="off">
+     <button type="button" class="friend-row-btn room-wide" id="joinRoom">入室する</button>
+    </div>
+   </div>
 
-    <p>参加するルームの合言葉を入力してください。</p>
-
-    <input
-      type="text"
-      id="roomPassword"
-      placeholder="合言葉を入力"
-      autocomplete="off"
-    >
-
-    <button class="menu-btn primary" id="joinRoom" type="button">
-      入室する
-    </button>
-
-<div id="roomMessage"></div>
-<div id="roomList"></div>
-   
-<div id="roomWaiting" hidden>
-  <h3>対戦相手を待っています</h3>
-  <p id="waitingRoomId"></p>
-  <p>相手が入室するまでお待ちください。</p>
-  <button class="menu-btn" id="leaveRoom" type="button">
-    ルームを解散する
-  </button>
-</div>
-
-
-<button class="menu-btn" id="closeRoom" type="button">
-  戻る
-</button>
-    </button>
+   <div class="room-view hidden" id="roomInside">
+    <div class="room-col">
+     <div class="field-label" id="roomInsideName"></div>
+     <div class="room-slots">
+      <button type="button" class="room-slot" data-slot="0"></button>
+      <button type="button" class="room-slot" data-slot="1"></button>
+     </div>
+     <p class="field-help" id="roomSlotHelp">枠をクリックしてバトル枠に入ります。2人入ると、バトルが始まります。</p>
+    </div>
+    <div class="room-col">
+     <div class="room-block"><div class="room-block-title">あいことば</div>
+      <div class="room-pass-row"><span id="roomPassValue"></span><button type="button" class="friend-row-btn" id="roomPassCopy">コピー</button></div></div>
+     <div class="room-block"><div class="room-block-title">メンバー <span id="roomMemberCount"></span></div>
+      <div id="roomMembers"></div>
+      <button type="button" class="friend-row-btn" id="roomInviteBtn">フレンドを招待する</button>
+      <div class="room-invite hidden" id="roomInvite"></div></div>
+     <div class="room-block"><div class="room-block-title">現在の編成</div>
+      <p class="room-deck" id="roomDeck"></p>
+      <button type="button" class="friend-row-btn" id="roomDeckChange">編成を変える</button></div>
+     <button type="button" class="friend-row-btn room-wide room-danger" id="leaveRoom">部屋を解散する</button>
+    </div>
+   </div>
+   <p class="mypage-message" id="roomMessage" aria-live="polite"></p>
   </div>
-</section>
+ </section>
 
 </main>
  <script type="module" src="./js/firebase.js"></script>

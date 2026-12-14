@@ -80,52 +80,6 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
  .currency{min-width:92px;padding:5px 10px;gap:7px}.gem-icon{width:25px;height:25px}
 }
  
-.room-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(3, 10, 25, 0.75);
-}
-
-.room-modal[hidden] {
-  display: none;
-}
-
-.room-box {
-  width: min(90%, 420px);
-  padding: 30px;
-  border: 1px solid rgba(150, 210, 255, 0.7);
-  border-radius: 18px;
-  background: rgba(10, 25, 55, 0.96);
-  color: white;
-  text-align: center;
-  box-shadow: 0 0 30px rgba(50, 150, 255, 0.35);
-}
-
-.room-box h2 {
-  margin-top: 0;
-  color: #bce7ff;
-}
-
-.room-box input {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 13px;
-  margin: 15px 0;
-  border: 1px solid #8bbce8;
-  border-radius: 8px;
-  background: #f5f8ff;
-  color: #17243a;
-  font-size: 16px;
-}
-
-.room-box button {
-  width: 100%;
-  margin-top: 10px;
-}
  /* デッキ編成画面 */
 #deckScreen {
   position: fixed;
@@ -1379,3 +1333,38 @@ select.friend-search option{background:#0b1933;color:#fff}
 .cpu-choices{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
 .cpu-choice{padding:8px 16px;border:2px solid #a9c9ed;border-radius:10px;background:rgba(169,201,237,.14);color:#fff;font:inherit;cursor:pointer}
 .cpu-choice.active{border-color:#f4d99a;background:rgba(244,217,154,.25);font-weight:800}
+
+/* ルームマッチ(対戦ロビー風) */
+#currentDeckModal{z-index:20}
+.room-card{width:min(1000px,95vw);max-height:92vh;padding:26px 30px}
+.room-card h2{margin:0 0 6px;color:#bce7ff;letter-spacing:.06em}
+.room-view{display:grid;grid-template-columns:1.25fr 1fr;gap:26px;align-items:start}
+.room-view.hidden{display:none}
+.room-col{min-width:0}
+.room-input{box-sizing:border-box;width:100%;margin:0 0 8px;padding:11px 12px;border:1px solid #8bbce8;border-radius:8px;background:#f5f8ff;color:#17243a;font:inherit}
+.room-wide{display:block;width:100%;margin:8px 0 4px;padding:10px 14px}
+.room-danger{border-color:#e58a8a;color:#ffd4d4;background:rgba(190,70,70,.22)}
+.room-list{max-height:420px;overflow-y:auto;padding-right:4px}
+.room-item{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;margin-bottom:8px;padding:12px 14px;border:2px solid #a9c9ed;border-radius:12px;background:rgba(169,201,237,.14);color:#fff;font:inherit;text-align:left;cursor:pointer}
+.room-item:hover{background:rgba(169,201,237,.3);border-color:#f4d99a}
+.room-item-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800}
+.room-item-host{display:block;font-size:.76rem;font-weight:400;color:#a9c1e1}
+.room-item-count{font-size:.82rem;color:#f4d99a;white-space:nowrap}
+.room-slots{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:8px 0 10px}
+.room-slot{box-sizing:border-box;min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;border:3px dashed #8bbce8;border-radius:16px;background:rgba(139,188,232,.1);color:#a9c1e1;font:inherit;font-weight:700;cursor:pointer}
+.room-slot:hover{background:rgba(139,188,232,.22);color:#fff}
+.room-slot.filled{border-style:solid;border-color:#f4d99a;background:linear-gradient(180deg,#2a4d8f,#1a2f5c);color:#fff}
+.room-slot.mine{box-shadow:0 0 18px #f4d99a88}
+.room-slot-no{font-size:.8rem;letter-spacing:.2em;color:#f4d99a}
+.room-slot-name{font-size:1.25rem}
+.room-slot-sub{font-size:.8rem;font-weight:400;color:#cfe1ff}
+.room-block{margin-bottom:12px;padding:10px 12px;border-radius:12px;background:rgba(169,201,237,.12)}
+.room-block-title{margin-bottom:6px;font-weight:800;color:#e8f1ff}
+.room-pass-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#roomPassValue{font-size:1.2rem;font-weight:800;letter-spacing:.12em;color:#f4d99a;overflow:hidden;text-overflow:ellipsis}
+.room-member{display:flex;align-items:center;gap:8px;padding:4px 0;color:#fff}
+.room-member small{color:#a9c1e1}
+.room-badge{padding:1px 8px;border-radius:99px;background:#f4d99a;color:#1a2f5c;font-size:.7rem;font-weight:800}
+.room-invite{margin-top:8px}
+.room-deck{margin:0 0 8px;font-size:.86rem;color:#cfe1ff;line-height:1.5}
+@media (max-width:760px){.room-view{grid-template-columns:1fr}}
