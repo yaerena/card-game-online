@@ -1418,3 +1418,9 @@ select.friend-search option{background:#0b1933;color:#fff}
 .smith-shelf-empty{align-self:center;padding:5px 10px;border-radius:8px;background:#000a;font-size:.82rem;color:#d7c9a6}
 .smith-floor{position:absolute;left:0;right:0;bottom:0;height:34%;background:repeating-linear-gradient(90deg,#0000 0 160px,#0003 160px 164px),linear-gradient(180deg,#a89a8c,#7a6c60);border-top:6px solid #4d351c;perspective:600px}
 .smith-rug{position:absolute;left:22%;right:22%;top:10%;bottom:-10%;border:6px double #d2b06a;border-radius:6px;background:radial-gradient(circle at 50% 50%,#6b49c8 0,#3d2a86 55%,#2a1c62 100%);transform:rotateX(38deg);transform-origin:top;box-shadow:0 0 30px #0008}
+
+/* 運命の羅針盤: 山札から引いたカードを画面の中央に並べて、1枚を選ぶ */
+.bf-center-card { filter: drop-shadow(0 0 1.2cqw rgba(255, 220, 130, 0.85)); }
+.bf-center-card.pickable { cursor: pointer; }
+.bf-center-card.pickable:hover { filter: drop-shadow(0 0 1.8cqw #fff3b0) brightness(1.18); }
+.bf-center-sub { position: absolute; left: 4%; right: 4%; bottom: 5%; font-size: 0.8cqw; line-height: 1.2; text-align: center; color: #f4d99a; }

@@ -454,7 +454,15 @@
       if (chosen) slot = side === 'own' && empties.length > 1 ? await pickEmptySlot(chosen.name + ' を召喚する、空いている枠を選んでください', empties) : empties[0];
       if (run !== runId) return;
       if (!slot) chosen = null;
-      // 見た10枚のうち、召喚するカード以外は山札に戻してシャッフルする
+      // ① 召喚するなら、先に場へ出す
+      if (chosen) {
+        f[slot.zone][slot.index] = { card: chosen, rested: !!e.rested, sick: newSick(chosen) };
+        flashNote(who + chosen.name + ' を召喚');
+        if (side === 'own') renderField({ zone: slot.zone, index: slot.index }); else renderOppField({ zone: slot.zone, index: slot.index });
+        await wait(700);
+        if (run !== runId) return;
+      }
+      // ② 見たカードのうち、召喚したカード以外を山札に戻して、シャッフルする(召喚のあと)
       {
         const rest = deck.splice(0, looked.length).filter(c => c !== chosen);
         deck.push(...rest);
@@ -462,12 +470,9 @@
         deck.length = 0; deck.push(...mixed);
         if (side === 'own') { deckCount = deck.length; updateDeck && updateDeck(); await shuffleAnim('bfDeckPile', 1); }
       }
-      if (!chosen) { flashNote(who + (looked.some(isTarget) ? '召喚しませんでした' : '対象がいませんでした') + '(山札をシャッフル)'); return; }
-      f[slot.zone][slot.index] = { card: chosen, rested: !!e.rested, sick: newSick(chosen) };
-      flashNote(who + chosen.name + ' を召喚');
-      if (side === 'own') renderField({ zone: slot.zone, index: slot.index }); else renderOppField({ zone: slot.zone, index: slot.index });
-      await wait(700);
       if (run !== runId) return;
+      if (!chosen) { flashNote(who + (looked.some(isTarget) ? '召喚しませんでした' : '対象がいませんでした') + '(山札をシャッフル)'); return; }
+      // ③ 召喚されたユニットの「登場時」効果(シャッフルのあと)
       await onEnter(side, chosen, wait);   // 召喚されたユニットの「登場時」効果も発動する
       return;
     }
@@ -514,13 +519,107 @@
     const look = testPlay
       ? shuffled(CARDS.filter(c => getCardType(c) === 'normal')).slice(0, Math.min(e.look || 2, deckCount)).map(c => Object.assign({}, c))
       : ownDeck.splice(0, e.look || 2);               // 上から取り出す(まだ山札の枚数には数えたまま)
-    let chosen = look[0];
-    if (look.length > 1) {
-      chosen = await pickFromLooked('「' + card.name + '」: 山札の上から' + look.length + '枚', '手札に加える1枚を選んでください。残りの1枚は、山札の一番下に置かれます。', look, () => true, false);
-      if (run !== runId) return;
-    } else flashNote(card.name + ' の効果: 山札が1枚だけなので、その1枚を手札に加えます');
-    if (!testPlay) { look.filter(c => c !== chosen).forEach(c => ownDeck.push(c)); updateDeck(); }   // 残りは山札の一番下へ
-    await drawCardAnim(chosen, 520);                  // 選んだ1枚を手札へ(山札の枚数も1枚減る)
+    if (look.length < 2) {                            // 山札が1枚だけなら、その1枚を手札に加える
+      flashNote(card.name + ' の効果: 山札が1枚だけなので、その1枚を手札に加えます');
+      await drawCardAnim(look[0], 520);
+      return;
+    }
+    // ① 山札から2枚を引いて、画面の中央に並べる
+    const startRect = deckTopRect();
+    deckCount -= look.length; updateDeck();
+    const shown = await compassDraw(look, startRect);
+    if (run !== runId) return;
+    // ② 手札に加える1枚を、タップして選ぶ
+    const picked = await compassPick(shown, card);
+    if (run !== runId) return;
+    // ③ 選んだ1枚は手札へ、もう1枚は山札の一番下へ(同時に動かす)
+    const other = shown.find(s => s !== picked);
+    await Promise.all([compassToHand(picked), compassToDeck(other)]);
+    if (run !== runId) return;
+    if (!testPlay) ownDeck.push(other.card);          // 山札の一番下へ
+    deckCount += 1; updateDeck();
+    if (e.shuffle) { if (!testPlay) ownDeck = shuffled(ownDeck); await shuffleAnim('bfDeckPile', 1); }   // 説明文どおり、いまは一番下のまま(シャッフルしない)
+  }
+  // ---- 運命の羅針盤の演出 ----
+  const deckTopRect = () => { const pile = document.getElementById('bfDeckPile'); return (pile.querySelector('.bf-face-top') || pile).getBoundingClientRect(); };
+  const flyT = (x, y, sc, rot, rx) => 'translate(' + x + 'px,' + y + 'px) perspective(900px) scale(' + sc + ') rotate(' + rot + 'deg) rotateX(' + rx + 'deg)';   // 遠近感は、移動したあとの場所で掛ける
+  const COMPASS_SCALE = 1.8;                          // 中央に並べるときの大きさ(手札のカードの何倍か)
+  // 山札の上から、見るカードが1枚ずつ飛び出して、画面の中央に並び、表向きになる。戻り値: [{ card, fly, w, h, tx, ty }]
+  async function compassDraw(look, startRect) {
+    const stage = document.getElementById('battleStage');
+    const sr = stage.getBoundingClientRect();
+    const hand = document.getElementById('bfHand');
+    const probe = document.createElement('div'); probe.className = 'bf-hand-card'; probe.style.visibility = 'hidden'; hand.appendChild(probe);
+    const w = probe.offsetWidth, h = probe.offsetHeight; probe.remove();
+    const cx = sr.left + sr.width / 2, cy = sr.top + sr.height * 0.45;
+    const gap = w * COMPASS_SCALE * 1.15;
+    const ratio = Math.min(1, (startRect.height / startRect.width) / (h / w));
+    const tilt = Math.acos(ratio) * 180 / Math.PI;
+    const shown = look.map((card, i) => {
+      const tx = cx + (i - (look.length - 1) / 2) * gap, ty = cy;
+      const fly = document.createElement('div');
+      fly.className = 'bf-fly bf-center-card';
+      fly.style.width = w + 'px'; fly.style.height = h + 'px';
+      fly.style.left = (tx - sr.left - w / 2) + 'px'; fly.style.top = (ty - sr.top - h / 2) + 'px';
+      fly.innerHTML = '<div class="bf-fly-back"></div><div class="bf-fly-front"><span class="bf-cost"></span><span class="bf-hand-number"></span><span class="bf-hand-name"></span><span class="bf-center-sub"></span></div>';
+      fly.querySelector('.bf-cost').textContent = cardCost(card);
+      fly.querySelector('.bf-hand-number').textContent = card.number;
+      fly.querySelector('.bf-hand-name').textContent = card.name;
+      fly.querySelector('.bf-center-sub').textContent = (card.atk != null && card.hp != null ? 'ATK ' + cardAtk(card) + ' / HP ' + cardHp(card) : typeLabelOf(card));
+      stage.appendChild(fly);
+      return { card, fly, w, h, tx, ty };
+    });
+    const anims = shown.map((s, i) => s.fly.animate([
+      { transform: flyT(startRect.left + startRect.width / 2 - s.tx, startRect.top + startRect.height / 2 - s.ty, startRect.width / w, 0, tilt), offset: 0, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' },
+      { transform: flyT(0, 0, COMPASS_SCALE, 0, -180), offset: 1 }
+    ], { duration: 800, delay: i * 220, fill: 'forwards' }));   // 1枚ずつ、少しずらして引く
+    await Promise.all(anims.map(a => a.finished.catch(() => null)));
+    return shown;
+  }
+  // 中央に並んだカードを、タップして1枚選ぶ(やめられない)
+  function compassPick(shown, card) {
+    return new Promise(resolve => {
+      const o = overlayEl(); o.textContent = ''; o.classList.add('top');
+      const box = document.createElement('div');
+      box.className = 'bf-ask';
+      box.innerHTML = '<div class="bf-ask-title"></div><div class="bf-ask-note"></div>';
+      box.querySelector('.bf-ask-title').textContent = '「' + card.name + '」: 山札の上から' + shown.length + '枚';
+      box.querySelector('.bf-ask-note').textContent = '手札に加える1枚をタップしてください。残りの1枚は、山札の一番下に置かれます。';
+      o.appendChild(box);
+      const finish = (s) => { shown.forEach(x => { x.fly.style.pointerEvents = 'none'; x.fly.classList.remove('pickable'); }); hideOverlay(); resolve(s); };
+      shown.forEach(s => {
+        s.fly.style.pointerEvents = 'auto'; s.fly.classList.add('pickable');
+        s.fly.addEventListener('click', () => finish(s), { once: true });
+      });
+    });
+  }
+  // 選んだ1枚が、中央から手札の空きへ飛んでいく
+  async function compassToHand(s) {
+    handCards.push(s.card); renderHand(); updateDevButtons();
+    const newEl = document.getElementById('bfHand').lastElementChild;
+    newEl.style.visibility = 'hidden';
+    const r = newEl.getBoundingClientRect();
+    const dx = r.left + r.width / 2 - s.tx, dy = r.top + r.height / 2 - s.ty;
+    const rot = parseFloat(newEl.style.getPropertyValue('--offset')) * 3;
+    const a = s.fly.animate([
+      { transform: flyT(0, 0, COMPASS_SCALE, 0, -180), offset: 0, easing: 'cubic-bezier(0.3, 0.2, 0.2, 1)' },
+      { transform: flyT(dx, dy, 1, rot, -180), offset: 1 }
+    ], { duration: 700, fill: 'forwards' });
+    await a.finished.catch(() => null);
+    s.fly.remove(); newEl.style.visibility = '';
+  }
+  // 選ばなかった1枚が、裏返りながら山札の上へ戻っていく
+  async function compassToDeck(s) {
+    const end = deckTopRect();
+    const dx = end.left + end.width / 2 - s.tx, dy = end.top + end.height / 2 - s.ty;
+    const ratio = Math.min(1, (end.height / end.width) / (s.h / s.w));
+    const tilt = Math.acos(ratio) * 180 / Math.PI;
+    const a = s.fly.animate([
+      { transform: flyT(0, 0, COMPASS_SCALE, 0, -180), offset: 0, easing: 'cubic-bezier(0.5, 0, 0.7, 1)' },
+      { transform: flyT(dx, dy, end.width / s.w, 0, tilt), offset: 1 }
+    ], { duration: 700, fill: 'forwards' });
+    await a.finished.catch(() => null);
+    s.fly.remove();
   }
   // 手札をすべて山札に戻して、シャッフルして、n枚引く(運命の再編)
   async function reshuffleDraw(side, card, n, wait) {

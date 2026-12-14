@@ -102,7 +102,7 @@ const CARDS = [
   { id: 'card_013', number: 13, name: '運命の羅針盤',
     tags: ['type_support', 'color_none', 'cost_0'],
     cost: 0,
-    onCast: { compass: { look: 2 } },
+    onCast: { compass: { look: 2, shuffle: false } },   // shuffle: true にすると、戻したあとにシャッフルする(説明文は「一番下に置く」なので、いまは false)
     text: '山札の上から2枚を見て、1枚を手札に加え、もう1枚を山札の一番下に置く。' },
   { id: 'card_014', number: 14, name: '魔力回収の護符',
     tags: ['type_support', 'color_none', 'cost_0'],
