@@ -155,6 +155,8 @@ document.querySelectorAll('[data-placeholder]').forEach(button => {
       openBag();
     } else if (button.dataset.placeholder === '現在の編成') {
       openCurrentDeck();
+    } else if (button.dataset.placeholder === '鍛冶屋') {
+      openSmith();
     } else if (button.dataset.placeholder === 'ミッション') {
       $('missionScreen').classList.remove('hidden');
       checkLoginBonus();
@@ -2259,3 +2261,14 @@ $('roomInviteBtn').addEventListener('click', async () => {
     box.appendChild(row);
   });
 });
+
+
+// ===== 鍛冶屋(ミニゲーム): 一人ひとりが自分の店を営業する。鍛冶屋 / 工房 / スキル / ショップ の4つの画面 =====
+function selectSmithTab(tab) {
+  document.querySelectorAll('.smith-tab').forEach(b => b.classList.toggle('active', b.dataset.smith === tab));
+  document.querySelectorAll('.smith-pane').forEach(p => p.classList.toggle('hidden', p.id !== 'smithPane-' + tab));
+  $('smithTitle').textContent = { shop: '鍛冶屋', work: '工房', skill: 'スキル', buy: 'ショップ' }[tab];
+}
+function openSmith() { selectSmithTab('shop'); $('smithScreen').classList.remove('hidden'); }
+document.querySelectorAll('.smith-tab').forEach(b => b.addEventListener('click', () => selectSmithTab(b.dataset.smith)));
+$('smithBack').addEventListener('click', () => $('smithScreen').classList.add('hidden'));

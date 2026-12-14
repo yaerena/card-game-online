@@ -30,7 +30,7 @@
   <button class="menu-btn secondary" data-placeholder="編成">▤　編成　›</button>
   <button class="menu-btn secondary" data-placeholder="図鑑">▥　図鑑　›</button>
   <button class="menu-btn secondary" data-placeholder="ショップ">🛒　ショップ　›</button>
-  <button class="menu-btn secondary" data-placeholder="ミニゲーム">🎮　ミニゲーム　›</button>
+  <button class="menu-btn secondary" data-placeholder="鍛冶屋">⚒　鍛冶屋　›</button>
   <div class="small-row">
    <button class="menu-btn mission" data-placeholder="ミッション">▧ ミッション</button>
    <button class="menu-btn bag" data-placeholder="バッグ">🎒 バッグ</button>
@@ -451,6 +451,38 @@
    </div>
   </div>
  </section>
+ <section class="smith-screen hidden" id="smithScreen" aria-label="鍛冶屋">
+  <header class="smith-head">
+   <h2 id="smithTitle">鍛冶屋</h2>
+   <button type="button" class="smith-back" id="smithBack">↩　ロビーに戻る</button>
+  </header>
+  <main class="smith-main">
+   <!-- 鍛冶屋: 自分が営業する店(カウンターも店員もなし) -->
+   <div class="smith-pane" id="smithPane-shop">
+    <div class="smith-room">
+     <div class="smith-window"></div>
+     <div class="smith-banner b1"></div><div class="smith-banner b2"></div><div class="smith-banner b3"></div>
+     <div class="smith-lamp l1"></div><div class="smith-lamp l2"></div><div class="smith-lamp l3"></div>
+     <div class="smith-shelves">
+      <div class="smith-shelf"><span class="smith-shelf-label">剣の棚</span><span class="smith-shelf-empty">棚を置くと、剣を並べられます</span></div>
+      <div class="smith-shelf"><span class="smith-shelf-label">杖の棚</span><span class="smith-shelf-empty">棚を置くと、杖を並べられます</span></div>
+      <div class="smith-shelf"><span class="smith-shelf-label">銃の棚</span><span class="smith-shelf-empty">棚を置くと、銃を並べられます</span></div>
+     </div>
+     <div class="smith-floor"><div class="smith-rug"></div></div>
+    </div>
+   </div>
+   <div class="smith-pane hidden" id="smithPane-work"><p class="smith-soon">工房は準備中です。<br>ここで、素材から商品を作ります。</p></div>
+   <div class="smith-pane hidden" id="smithPane-skill"><p class="smith-soon">スキルは準備中です。</p></div>
+   <div class="smith-pane hidden" id="smithPane-buy"><p class="smith-soon">ショップは準備中です。<br>ここで、棚や素材を買います。</p></div>
+  </main>
+  <nav class="smith-nav" aria-label="鍛冶屋のメニュー">
+   <button type="button" class="smith-tab active" data-smith="shop">鍛冶屋</button>
+   <button type="button" class="smith-tab" data-smith="work">工房</button>
+   <button type="button" class="smith-tab" data-smith="skill">スキル</button>
+   <button type="button" class="smith-tab" data-smith="buy">ショップ</button>
+  </nav>
+ </section>
+
  <section class="mypage-overlay hidden" id="missionScreen" aria-modal="true" role="dialog" aria-labelledby="missionTitle">
   <div class="mypage-card mission-card">
    <button class="close-mypage" id="closeMission" type="button" aria-label="閉じる">×</button>

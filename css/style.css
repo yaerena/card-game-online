@@ -1381,3 +1381,39 @@ select.friend-search option{background:#0b1933;color:#fff}
 .sleeve-choice{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 10px;border:2px solid #a9c9ed;border-radius:10px;background:rgba(169,201,237,.14);color:#fff;font:inherit;font-size:.8rem;cursor:pointer}
 .sleeve-choice.active{border-color:#f4d99a;background:linear-gradient(180deg,#2a4d8f,#1a2f5c)}
 .sleeve-choice-pic{display:block;width:54px;height:76px;border-radius:6px;border:1px dashed #a9c9ed;background:var(--back-default)}
+
+/* 鍛冶屋(ミニゲーム) */
+.smith-screen{position:fixed;inset:0;z-index:12;display:flex;flex-direction:column;background:#120d24;color:#fff}
+.smith-screen.hidden{display:none}
+.smith-head{position:relative;z-index:3;display:flex;align-items:center;justify-content:space-between;padding:10px 22px;background:linear-gradient(180deg,#0b1030f2,#0b103099);border-bottom:2px solid #c9a867}
+.smith-head h2{margin:0;font-size:1.7rem;letter-spacing:.1em;color:#f4e3b8;text-shadow:0 2px 8px #000}
+.smith-back{padding:9px 22px;border:2px solid #e6d092;border-radius:99px;background:linear-gradient(180deg,#2a4d9f,#16307a);color:#fff;font:inherit;font-weight:800;cursor:pointer}
+.smith-back:hover{filter:brightness(1.2)}
+.smith-main{position:relative;flex:1;min-height:0}
+.smith-pane{position:absolute;inset:0}
+.smith-pane.hidden{display:none}
+.smith-soon{display:grid;place-items:center;height:100%;margin:0;text-align:center;line-height:1.9;font-size:1.1rem;color:#cfd8f0;background:radial-gradient(circle at 50% 40%,#2a2150,#120d24)}
+.smith-nav{position:relative;z-index:3;display:flex;gap:14px;justify-content:center;padding:12px 18px;background:linear-gradient(180deg,#0b103099,#0b1030f2);border-top:2px solid #c9a867}
+.smith-tab{flex:0 1 250px;padding:14px 10px;border:2px solid #7c8fc6;border-radius:14px;background:linear-gradient(180deg,#1d2a5c,#101a3d);color:#dbe4ff;font:inherit;font-size:1.15rem;font-weight:800;cursor:pointer}
+.smith-tab:hover{filter:brightness(1.2)}
+.smith-tab.active{border-color:#f0d99a;background:linear-gradient(180deg,#8a52f0,#4a26a8);color:#fff;box-shadow:0 0 18px #a77bff99}
+/* 店の中: 石の壁・木の梁・紫の旗・ランタン・棚・絨毯(カウンターも店員もなし) */
+.smith-room{position:absolute;inset:0;overflow:hidden;background:
+ linear-gradient(180deg,#2a1f12 0,#3c2a18 9%,#00000000 9.1%),
+ repeating-linear-gradient(90deg,#00000022 0 2px,#0000 2px 120px),
+ repeating-linear-gradient(0deg,#00000026 0 2px,#0000 2px 60px),
+ linear-gradient(180deg,#6a5f6c,#4a4054 62%)}
+.smith-room::before{content:"";position:absolute;left:0;right:0;top:0;height:9%;background:repeating-linear-gradient(90deg,#4d351c 0 90px,#2e1f10 90px 96px);box-shadow:0 6px 16px #0008}
+.smith-window{position:absolute;left:3%;top:15%;width:17%;height:46%;border:10px solid #4d351c;border-radius:90px 90px 8px 8px;background:linear-gradient(180deg,#a9c9ff,#e8d9ff 70%,#f6e7c4);box-shadow:inset 0 0 40px #fff8,0 0 40px #ffe7a866}
+.smith-banner{position:absolute;top:9%;width:5.5%;height:26%;background:linear-gradient(180deg,#6a4bc4,#3d2a86);clip-path:polygon(0 0,100% 0,100% 82%,50% 100%,0 82%);border-top:6px solid #c9a867}
+.smith-banner::after{content:"✦";position:absolute;inset:0;display:grid;place-items:center;font-size:2.4rem;color:#e6d092aa;padding-bottom:20%}
+.smith-banner.b1{left:21.3%}.smith-banner.b2{display:none}.smith-banner.b3{right:1%}
+.smith-lamp{position:absolute;top:13%;width:90px;height:90px;border-radius:50%;background:radial-gradient(circle,#ffe9a8 0,#ffc86655 35%,#0000 70%);animation:smithGlow 3.2s ease-in-out infinite}
+.smith-lamp.l1{left:55%;top:9%}.smith-lamp.l2{left:12%;top:8%}.smith-lamp.l3{right:2%;top:36%;animation-delay:1.2s}
+@keyframes smithGlow{50%{opacity:.7;transform:scale(1.12)}}
+.smith-shelves{position:absolute;left:28%;right:8%;top:22%;display:flex;gap:3%;height:40%}
+.smith-shelf{position:relative;flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:10px 12px;border:8px solid #5a3d20;border-radius:6px 6px 0 0;background:repeating-linear-gradient(180deg,#00000033 0 8px,#2c1d10 8px 12px,#00000033 12px 33%);box-shadow:inset 0 0 22px #000a,0 8px 20px #0007}
+.smith-shelf-label{align-self:flex-start;padding:2px 12px;border-radius:99px;background:#3d2a86;border:1px solid #c9a867;font-size:.85rem;font-weight:800;color:#f4e3b8}
+.smith-shelf-empty{align-self:center;padding:5px 10px;border-radius:8px;background:#000a;font-size:.82rem;color:#d7c9a6}
+.smith-floor{position:absolute;left:0;right:0;bottom:0;height:34%;background:repeating-linear-gradient(90deg,#0000 0 160px,#0003 160px 164px),linear-gradient(180deg,#a89a8c,#7a6c60);border-top:6px solid #4d351c;perspective:600px}
+.smith-rug{position:absolute;left:22%;right:22%;top:10%;bottom:-10%;border:6px double #d2b06a;border-radius:6px;background:radial-gradient(circle at 50% 50%,#6b49c8 0,#3d2a86 55%,#2a1c62 100%);transform:rotateX(38deg);transform-origin:top;box-shadow:0 0 30px #0008}
