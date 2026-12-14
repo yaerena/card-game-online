@@ -155,13 +155,15 @@
   // 自分の場(アタックライン・スタンバイライン)を描く。空いている枠には、手札のカードを落とせる
   const isCastCard = (card) => (card.tags || []).some(t => t === 'type_spell' || t === 'type_support');   // 場に置かず、発動するカード
   // メインフェイズ: レスト中のマナの数ぶんがコストになる。払うと、使ったマナを暗くしてロックする。払えなければ false
-  function payCost(card) {
+  // dryRun が true のときは、払えるかどうかだけを調べる(何も消費せず、メッセージも出さない)
+  function payCost(card, dryRun) {
     if (!gameActive) return true;
     const cost = cardCost(card);
     const pending = restedMana();
-    if (pending.length < cost) { flashNote('コストが足りません(必要 ' + cost + ' / レスト中のマナ ' + pending.length + ')'); return false; }
+    if (pending.length < cost) { if (!dryRun) flashNote('コストが足りません(必要 ' + cost + ' / レスト中のマナ ' + pending.length + ')'); return false; }
     const pay = pickPayment(card, pending, cost);
-    if (!pay) { flashNote('このカードと同じ色のマナが、コストに必要です'); return false; }
+    if (!pay) { if (!dryRun) flashNote('このカードと同じ色のマナが、コストに必要です'); return false; }
+    if (dryRun) return true;
     pay.forEach(m => { m.locked = true; });
     flash = null;
     renderMana();
@@ -200,7 +202,7 @@
     if (isSupport && gameActive && turn.supportUsed) { flashNote('サポートは1ターンに1枚までです'); return; }
     const blocked = castBlockedReason(card);          // 使える条件(例: エーススペックが場にいる)を、コストを払う前に確認する
     if (blocked) { flashNote(blocked); return; }
-    if (!canPay(card)) { payCost(card); return; }      // 払えないときは、理由を表示して終わる(ここでは何も消費しない)
+    if (!payCost(card, true)) { payCost(card); return; }   // 払えないときは、理由を表示して終わる(ここでは何も消費しない)
     let target = null;
     const buff = card.onCast && card.onCast.atkBuff;
     if (buff) {                                       // 対象を選ぶ。やめたら、コストは払わず、カードは手札に残る
@@ -543,8 +545,6 @@
     if (buff && !buffTargets(buff).length) return '対象になるユニットがいないため、使えません';
     return null;
   }
-  // 事前に、コストが払えるかだけを調べる(何も消費しない)
-  const canPay = (card) => { if (!gameActive) return true; const cost = cardCost(card), pending = restedMana(); return pending.length >= cost && !!pickPayment(card, pending, cost); };
   async function atkBuffEffect(card, buff, target) {
     if (!target) return;
     if (!['attack', 'standby'].some(z => field[z].includes(target))) { flashNote(card.name + ' の効果: 対象のユニットがいなくなりました'); return; }
