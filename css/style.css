@@ -1398,26 +1398,43 @@ select.friend-search option{background:#0b1933;color:#fff}
 .smith-tab{flex:0 1 250px;padding:14px 10px;border:2px solid #7c8fc6;border-radius:14px;background:linear-gradient(180deg,#1d2a5c,#101a3d);color:#dbe4ff;font:inherit;font-size:1.15rem;font-weight:800;cursor:pointer}
 .smith-tab:hover{filter:brightness(1.2)}
 .smith-tab.active{border-color:#f0d99a;background:linear-gradient(180deg,#8a52f0,#4a26a8);color:#fff;box-shadow:0 0 18px #a77bff99}
-/* 店の中: 石の壁・木の梁・紫の旗・ランタン・棚・絨毯(カウンターも店員もなし) */
+/* 店の中: 石壁・木の梁・炉・金床・床 (カウンターも店員もなし) */
 .smith-room{position:absolute;inset:0;overflow:hidden;background:
- linear-gradient(180deg,#2a1f12 0,#3c2a18 9%,#00000000 9.1%),
- repeating-linear-gradient(90deg,#00000022 0 2px,#0000 2px 120px),
- repeating-linear-gradient(0deg,#00000026 0 2px,#0000 2px 60px),
- linear-gradient(180deg,#6a5f6c,#4a4054 62%)}
-.smith-room::before{content:"";position:absolute;left:0;right:0;top:0;height:9%;background:repeating-linear-gradient(90deg,#4d351c 0 90px,#2e1f10 90px 96px);box-shadow:0 6px 16px #0008}
-.smith-window{position:absolute;left:3%;top:15%;width:17%;height:46%;border:10px solid #4d351c;border-radius:90px 90px 8px 8px;background:linear-gradient(180deg,#a9c9ff,#e8d9ff 70%,#f6e7c4);box-shadow:inset 0 0 40px #fff8,0 0 40px #ffe7a866}
-.smith-banner{position:absolute;top:9%;width:5.5%;height:26%;background:linear-gradient(180deg,#6a4bc4,#3d2a86);clip-path:polygon(0 0,100% 0,100% 82%,50% 100%,0 82%);border-top:6px solid #c9a867}
-.smith-banner::after{content:"✦";position:absolute;inset:0;display:grid;place-items:center;font-size:2.4rem;color:#e6d092aa;padding-bottom:20%}
-.smith-banner.b1{left:21.3%}.smith-banner.b2{display:none}.smith-banner.b3{right:1%}
-.smith-lamp{position:absolute;top:13%;width:90px;height:90px;border-radius:50%;background:radial-gradient(circle,#ffe9a8 0,#ffc86655 35%,#0000 70%);animation:smithGlow 3.2s ease-in-out infinite}
-.smith-lamp.l1{left:55%;top:9%}.smith-lamp.l2{left:12%;top:8%}.smith-lamp.l3{right:2%;top:36%;animation-delay:1.2s}
+ repeating-linear-gradient(90deg,#0000 0 118px,#0003 118px 121px),
+ repeating-linear-gradient(0deg,#0000 0 54px,#0004 54px 57px),
+ linear-gradient(180deg,#5b5560,#3d3844 70%)}
+.smith-beam{position:absolute;left:0;right:0;top:0;height:8%;background:repeating-linear-gradient(90deg,#5a3d20 0 140px,#3a2813 140px 150px);border-bottom:6px solid #2a1c0e;box-shadow:0 8px 18px #000a}
+.smith-window{position:absolute;right:3%;top:14%;width:13%;height:34%;border:10px solid #4d351c;border-radius:80px 80px 6px 6px;background:linear-gradient(180deg,#7da6e8,#c9b8f0 65%,#f3d9a8);box-shadow:inset 0 0 30px #fff6,0 0 36px #ffd88a55}
+.smith-chimney{position:absolute;left:4%;top:8%;width:15%;height:34%;background:repeating-linear-gradient(0deg,#0004 0 3px,#0000 3px 36px),repeating-linear-gradient(90deg,#0000 0 60px,#0004 60px 63px),linear-gradient(180deg,#4a4350,#2f2a36);clip-path:polygon(18% 0,82% 0,100% 100%,0 100%)}
+.smith-forge{position:absolute;left:1.5%;bottom:30%;width:21%;height:38%;border:10px solid #2c2730;border-bottom:none;border-radius:20px 20px 0 0;background:repeating-linear-gradient(90deg,#0004 0 3px,#0000 3px 50px),linear-gradient(180deg,#625a68,#3b3641);box-shadow:inset 0 0 30px #000a,0 0 40px #0008;z-index:1}
+.smith-forge-mouth{position:absolute;left:14%;right:14%;bottom:0;height:62%;border-radius:80px 80px 0 0;background:radial-gradient(ellipse at 50% 100%,#ffd35a 0,#ff8a1f 35%,#b02a08 65%,#1a0a06 100%);box-shadow:inset 0 0 26px #000c,0 0 50px #ff7a1d88;animation:forgeGlow 1.8s ease-in-out infinite}
+.smith-fire{position:absolute;left:30%;right:30%;bottom:6%;height:45%;z-index:2;background:radial-gradient(ellipse at 50% 100%,#fff3b0 0,#ffb62e 40%,#ff5a0f 70%,#0000 100%);border-radius:50% 50% 30% 30%/70% 70% 30% 30%;filter:blur(2px);animation:fireFlick .9s ease-in-out infinite alternate}
+@keyframes forgeGlow{50%{filter:brightness(1.2)}}
+@keyframes fireFlick{0%{transform:scale(1,.9)}100%{transform:scale(1.1,1.12) translateY(-3%)}}
+.smith-tools{position:absolute;left:26%;top:11%;display:flex;gap:26px}
+.smith-tools i{display:block;width:10px;height:92px;background:linear-gradient(90deg,#8d8a96,#4a4852);border-radius:3px;position:relative}
+.smith-tools i:nth-child(2){height:70px}.smith-tools i:nth-child(3){height:104px;background:linear-gradient(90deg,#7a4a22,#4a2a10)}
+.smith-tools i::before{content:"";position:absolute;left:-12px;top:-4px;width:34px;height:20px;background:#6f6c78;border-radius:6px 6px 2px 2px}
+.smith-tools i:nth-child(3)::before{left:-9px;width:28px;height:12px;background:#9a97a3}
+.smith-lamp{position:absolute;width:90px;height:90px;border-radius:50%;background:radial-gradient(circle,#ffe9a8 0,#ffc86655 35%,#0000 70%);animation:smithGlow 3.2s ease-in-out infinite}
+.smith-lamp.l1{left:58%;top:9%}.smith-lamp.l2{left:27%;top:36%;animation-delay:1.2s}
 @keyframes smithGlow{50%{opacity:.7;transform:scale(1.12)}}
-.smith-shelves{position:absolute;left:28%;right:8%;top:22%;display:flex;gap:3%;height:40%}
-.smith-shelf{position:relative;flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:10px 12px;border:8px solid #5a3d20;border-radius:6px 6px 0 0;background:repeating-linear-gradient(180deg,#00000033 0 8px,#2c1d10 8px 12px,#00000033 12px 33%);box-shadow:inset 0 0 22px #000a,0 8px 20px #0007}
-.smith-shelf-label{align-self:flex-start;padding:2px 12px;border-radius:99px;background:#3d2a86;border:1px solid #c9a867;font-size:.85rem;font-weight:800;color:#f4e3b8}
-.smith-shelf-empty{align-self:center;padding:5px 10px;border-radius:8px;background:#000a;font-size:.82rem;color:#d7c9a6}
-.smith-floor{position:absolute;left:0;right:0;bottom:0;height:34%;background:repeating-linear-gradient(90deg,#0000 0 160px,#0003 160px 164px),linear-gradient(180deg,#a89a8c,#7a6c60);border-top:6px solid #4d351c;perspective:600px}
-.smith-rug{position:absolute;left:22%;right:22%;top:10%;bottom:-10%;border:6px double #d2b06a;border-radius:6px;background:radial-gradient(circle at 50% 50%,#6b49c8 0,#3d2a86 55%,#2a1c62 100%);transform:rotateX(38deg);transform-origin:top;box-shadow:0 0 30px #0008}
+.smith-floor{position:absolute;left:0;right:0;bottom:0;height:30%;background:repeating-linear-gradient(90deg,#0000 0 150px,#0004 150px 154px),repeating-linear-gradient(0deg,#0000 0 56px,#0003 56px 59px),linear-gradient(180deg,#6f6672,#4a424f);border-top:6px solid #2a1c0e;box-shadow:inset 0 14px 24px #0007}
+.smith-anvil{position:absolute;left:30%;bottom:12%;width:12%;height:13%;background:linear-gradient(180deg,#8a8794 0,#55525d 45%,#33303a 100%);clip-path:polygon(0 0,100% 0,88% 40%,66% 48%,70% 100%,30% 100%,34% 48%,12% 40%);filter:drop-shadow(0 8px 6px #0008)}
+.smith-slot{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:3px dashed #f0d99aaa;border-radius:12px;background:#1a1226aa;color:#f4e3b8;font:inherit;cursor:pointer;transition:.15s}
+.smith-slot:hover{background:#3a2a66cc;border-color:#fff;box-shadow:0 0 24px #a77bffaa}
+.smith-slot .plus{font-size:3.4rem;line-height:1;text-shadow:0 0 14px #c9a8ff}
+.smith-slot .slot-name{font-size:.9rem;font-weight:800;white-space:nowrap;margin-top:8px;text-shadow:0 1px 4px #000}
+.smith-slot.wall{top:20%;width:19%;height:30%}
+.smith-slot[data-slot="wall1"]{left:45%}.smith-slot[data-slot="wall2"]{left:68%;top:20%;width:12%}
+.smith-slot.floor{right:7%;bottom:6%;width:12%;height:24%;border-radius:50% 50% 14px 14px/18% 18% 14px 14px}
+.smith-slot.filled{border-style:solid;border-width:6px;border-color:#5a3d20;background:repeating-linear-gradient(180deg,#00000033 0 8px,#2c1d10 8px 12px,#00000033 12px 33%)}
+.smith-slot.filled .plus{display:none}
+.smith-slot.floor.filled{background:repeating-linear-gradient(90deg,#0003 0 6px,#0000 6px 40px),linear-gradient(180deg,#8a5a2c,#5a3a1a);border-color:#3a2410}
+.smith-pick-list{display:flex;flex-direction:column;gap:8px;margin:8px 0 12px;max-height:50vh;overflow:auto}
+.smith-pick{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border:2px solid #a9c9ed;border-radius:10px;background:rgba(169,201,237,.14);color:#fff;font:inherit;font-weight:800;cursor:pointer}
+.smith-pick:hover{border-color:#f4d99a}
+.smith-pick-empty{margin:10px 0;line-height:1.7;color:#cfd8f0}
 
 /* 運命の羅針盤: 山札から引いたカードを画面の中央に並べて、1枚を選ぶ */
 .bf-center-card { filter: drop-shadow(0 0 1.2cqw rgba(255, 220, 130, 0.85)); }

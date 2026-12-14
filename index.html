@@ -65,6 +65,15 @@
   </div>
  </section>
 
+ <section id="smithPicker" class="card-filter-overlay hidden" role="dialog" aria-modal="true" style="z-index:320">
+  <div class="card-filter-box dialog-box">
+   <h2 id="smithPickerTitle">棚を選ぶ</h2>
+   <div class="smith-pick-list" id="smithPickerList"></div>
+   <button type="button" id="smithPickerRemove" class="dialog-btn hidden">いまの設置物をしまう</button>
+   <button type="button" id="smithPickerClose" class="dialog-btn cancel">閉じる</button>
+  </div>
+ </section>
+
  <section id="sleevePicker" class="card-filter-overlay hidden" role="dialog" aria-modal="true" style="z-index:310">
   <div class="card-filter-box dialog-box">
    <h2>スリーブを選ぶ</h2>
@@ -460,15 +469,17 @@
    <!-- 鍛冶屋: 自分が営業する店(カウンターも店員もなし) -->
    <div class="smith-pane" id="smithPane-shop">
     <div class="smith-room">
+     <div class="smith-beam"></div>
      <div class="smith-window"></div>
-     <div class="smith-banner b1"></div><div class="smith-banner b2"></div><div class="smith-banner b3"></div>
-     <div class="smith-lamp l1"></div><div class="smith-lamp l2"></div><div class="smith-lamp l3"></div>
-     <div class="smith-shelves">
-      <div class="smith-shelf"><span class="smith-shelf-label">剣の棚</span><span class="smith-shelf-empty">棚を置くと、剣を並べられます</span></div>
-      <div class="smith-shelf"><span class="smith-shelf-label">杖の棚</span><span class="smith-shelf-empty">棚を置くと、杖を並べられます</span></div>
-      <div class="smith-shelf"><span class="smith-shelf-label">銃の棚</span><span class="smith-shelf-empty">棚を置くと、銃を並べられます</span></div>
-     </div>
-     <div class="smith-floor"><div class="smith-rug"></div></div>
+     <div class="smith-chimney"></div>
+     <div class="smith-forge"><div class="smith-fire"></div><div class="smith-forge-mouth"></div></div>
+     <div class="smith-tools"><i></i><i></i><i></i></div>
+     <div class="smith-lamp l1"></div><div class="smith-lamp l2"></div>
+     <button type="button" class="smith-slot wall" data-slot="wall1" aria-label="壁の棚スペース1"><span class="plus">⊕</span><span class="slot-name">棚を置く</span></button>
+     <button type="button" class="smith-slot wall" data-slot="wall2" aria-label="壁の棚スペース2"><span class="plus">⊕</span><span class="slot-name">棚を置く</span></button>
+     <div class="smith-floor"></div>
+     <div class="smith-anvil"></div>
+     <button type="button" class="smith-slot floor" data-slot="barrel1" aria-label="床の樽スペース"><span class="plus">⊕</span><span class="slot-name">樽を置く</span></button>
     </div>
    </div>
    <div class="smith-pane hidden" id="smithPane-work"><p class="smith-soon">工房は準備中です。<br>ここで、素材から商品を作ります。</p></div>

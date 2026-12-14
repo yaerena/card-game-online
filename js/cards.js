@@ -205,3 +205,14 @@ function getCardType(card) {
   if (card.tags.includes('type_anima')) return 'anima';
   return 'normal';
 }
+
+// 鍛冶屋に置ける設備(slot: wall=壁のスペース / floor=床のスペース)
+const SMITH_FIXTURES = [
+  { id: 'shelf_sword', name: '剣の棚', slot: 'wall' },
+  { id: 'shelf_staff', name: '杖の棚', slot: 'wall' },
+  { id: 'shelf_gun', name: '銃の棚', slot: 'wall' },
+  { id: 'barrel_basic', name: '樽', slot: 'floor', note: '安い商品をまとめて入れられる' }
+];
+const SMITH_SLOTS = [
+  { id: 'wall1', slot: 'wall' }, { id: 'wall2', slot: 'wall' }, { id: 'barrel1', slot: 'floor' }
+];

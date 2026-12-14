@@ -295,6 +295,21 @@ window.getCpuRewardsToday = async function() {
   } catch (error) { console.error(error); return {}; }
 };
 
+// ===== 鍛冶屋 =====
+// players/{uid}/smith = { owned:{設備ID:個数}, placed:{スペースID:設備ID} }
+window.getSmith = async function() {
+  if (!currentUser) return { owned: {}, placed: {} };
+  try {
+    const v = (await get(ref(database, 'players/' + currentUser.uid + '/smith'))).val() || {};
+    return { owned: v.owned || {}, placed: v.placed || {} };
+  } catch (error) { console.error(error); return { owned: {}, placed: {} }; }
+};
+window.saveSmith = async function(smith) {
+  if (!currentUser) return false;
+  try { await set(ref(database, 'players/' + currentUser.uid + '/smith'), { owned: smith.owned || {}, placed: smith.placed || {} }); return true; }
+  catch (error) { console.error(error); return false; }
+};
+
 // ===== フレンド =====
 // friendIds/{フレンドID} = ユーザーID(検索用)、profiles/{ユーザーID} = { name, friendId }(検索用の公開情報)
 // friendRequests/{相手のID}/{申請者のID} = { name, at }、friends/{ユーザーID}/{相手のID} = true

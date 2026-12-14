@@ -2269,6 +2269,51 @@ function selectSmithTab(tab) {
   document.querySelectorAll('.smith-pane').forEach(p => p.classList.toggle('hidden', p.id !== 'smithPane-' + tab));
   $('smithTitle').textContent = { shop: '鍛冶屋', work: '工房', skill: 'スキル', buy: 'ショップ' }[tab];
 }
-function openSmith() { selectSmithTab('shop'); $('smithScreen').classList.remove('hidden'); }
+let smithData = { owned: {}, placed: {} };
+let smithPickSlot = null;
+const smithFx = id => SMITH_FIXTURES.find(x => x.id === id);
+function renderSmithSlots() {
+  document.querySelectorAll('.smith-slot').forEach(b => {
+    const fx = smithFx(smithData.placed[b.dataset.slot]);
+    b.classList.toggle('filled', !!fx);
+    b.querySelector('.slot-name').textContent = fx ? fx.name : (b.classList.contains('floor') ? '樽を置く' : '棚を置く');
+  });
+}
+async function saveSmithData() { if (window.saveSmith) await window.saveSmith(smithData); }
+function openSmithPicker(slotId) {
+  smithPickSlot = slotId;
+  const kind = SMITH_SLOTS.find(s => s.id === slotId).slot;
+  $('smithPickerTitle').textContent = kind === 'floor' ? '置く樽を選ぶ' : '置く棚を選ぶ';
+  const list = $('smithPickerList'); list.innerHTML = '';
+  const items = SMITH_FIXTURES.filter(x => x.slot === kind && (smithData.owned[x.id] || 0) > 0);
+  if (!items.length) {
+    const p = document.createElement('p'); p.className = 'smith-pick-empty';
+    p.textContent = (kind === 'floor' ? '置ける樽を持っていません。' : '置ける棚を持っていません。') + '鍛冶屋の「ショップ」で買えるようになります。';
+    list.appendChild(p);
+  }
+  items.forEach(x => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'smith-pick';
+    b.innerHTML = '<span></span><span></span>'; b.children[0].textContent = x.name; b.children[1].textContent = '持っている数 ' + smithData.owned[x.id];
+    b.addEventListener('click', () => placeSmith(slotId, x.id));
+    list.appendChild(b);
+  });
+  $('smithPickerRemove').classList.toggle('hidden', !smithData.placed[slotId]);
+  $('smithPicker').classList.remove('hidden');
+}
+async function placeSmith(slotId, fxId) {
+  const old = smithData.placed[slotId];
+  if (old) smithData.owned[old] = (smithData.owned[old] || 0) + 1;
+  if (fxId) { smithData.owned[fxId] = (smithData.owned[fxId] || 0) - 1; if (smithData.owned[fxId] <= 0) delete smithData.owned[fxId]; smithData.placed[slotId] = fxId; }
+  else delete smithData.placed[slotId];
+  $('smithPicker').classList.add('hidden'); renderSmithSlots(); await saveSmithData();
+}
+document.querySelectorAll('.smith-slot').forEach(b => b.addEventListener('click', () => openSmithPicker(b.dataset.slot)));
+$('smithPickerClose').addEventListener('click', () => $('smithPicker').classList.add('hidden'));
+$('smithPickerRemove').addEventListener('click', () => placeSmith(smithPickSlot, null));
+async function openSmith() {
+  selectSmithTab('shop'); $('smithScreen').classList.remove('hidden');
+  if (window.getSmith) { smithData = await window.getSmith(); }
+  renderSmithSlots();
+}
 document.querySelectorAll('.smith-tab').forEach(b => b.addEventListener('click', () => selectSmithTab(b.dataset.smith)));
 $('smithBack').addEventListener('click', () => $('smithScreen').classList.add('hidden'));
