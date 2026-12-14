@@ -321,7 +321,7 @@ function mailGemIcon() {
 }
 function attachLines(items, gems) {
   const lines = Object.keys(items || {}).map(id => itemName(id) + ' ×' + items[id]);
-  if (gems) lines.push('夢晶石 ×' + gems);
+  if (gems) lines.unshift('夢晶石 ×' + gems);   // 夢晶石は、いつも一番上
   return lines;
 }
 function fillAttachList(box, items, gems, emptyText) {
@@ -454,8 +454,8 @@ $('mailAttach').addEventListener('click', async () => {
     row.append(name, minus, input, plus);
     box.appendChild(row);
   };
-  Object.keys(bag || {}).forEach(id => addRow(itemName(id), bag[id], () => draft.items[id] || 0, v => { if (v) draft.items[id] = v; else delete draft.items[id]; }));
   addRow('夢晶石', gemsNow, () => draft.gems, v => { draft.gems = v; });
+  Object.keys(bag || {}).forEach(id => addRow(itemName(id), bag[id], () => draft.items[id] || 0, v => { if (v) draft.items[id] = v; else delete draft.items[id]; }));
   $('attachOk').onclick = () => {
     mailAttach = draft;
     fillAttachList($('mailAttachSummary'), draft.items, draft.gems, '添付なし(右上の＋で選べます)');
