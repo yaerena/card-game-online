@@ -133,6 +133,13 @@ const SHOP_ITEMS = [
       card_015: 2 } }
 ];
 
+// スリーブ(カードの背面の見た目)。ショップのスリーブの欄で売る。買うと、編成の「設定」で、編成ごとに選べる
+//   id は一度付けたら変えないこと(購入済みの記録と、編成の設定に使う)。image は背面いっぱいに広げて表示する
+const SLEEVES = [
+  { id: 'sleeve_white', name: '基本白スリーブ', image: 'images/sleeve-white.png', price: 100 },
+  { id: 'sleeve_black', name: '基本黒スリーブ', image: 'images/sleeve-black.png', price: 100 }
+];
+
 // ===== CPU戦 =====
 // 強さ(reward: 勝ったときにもらえる夢晶石)
 const CPU_LEVELS = [

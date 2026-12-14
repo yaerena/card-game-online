@@ -610,7 +610,7 @@ window.getDeckList = async function() {
     const value = snapshot.val();
     const list = (Array.isArray(value) ? value : Object.values(value))
       .filter((d) => d && d.id !== undefined)
-      .map((d) => ({ id: String(d.id), name: typeof d.name === 'string' && d.name ? d.name : 'デッキ' + d.id }));
+      .map((d) => ({ id: String(d.id), name: typeof d.name === 'string' && d.name ? d.name : 'デッキ' + d.id, sleeve: typeof d.sleeve === 'string' ? d.sleeve : null }));
     return list.length ? list : defaults;
   } catch (error) {
     console.error('編成の一覧の取得エラー:', error);
@@ -622,7 +622,7 @@ window.getDeckList = async function() {
 window.saveDeckList = async function(list) {
   if (!currentUser) return false;
   try {
-    await set(ref(database, 'players/' + currentUser.uid + '/deckList'), list.map((d) => ({ id: String(d.id), name: d.name })));
+    await set(ref(database, 'players/' + currentUser.uid + '/deckList'), list.map((d) => ({ id: String(d.id), name: d.name, sleeve: d.sleeve || null })));
     return true;
   } catch (error) {
     console.error('編成の一覧の保存エラー:', error);
@@ -724,7 +724,7 @@ window.getPurchasedItemIds = async function() {
 // ショップで商品を買う。結果は { ok: true } または { ok: false, reason }
 //   reason: 'login'(ログイン前) / 'bought'(買い済み) / 'gems'(石が足りない) / 'error'
 // once が true の商品は、購入済みの記録を先に取り(二重購入を防ぐ)、石を引いてから、カードを渡す
-window.purchaseShopItem = async function(itemId, price, once, count = 1) {   // 買った商品は、バッグに入る
+window.purchaseShopItem = async function(itemId, price, once, count = 1, noBag = false) {   // noBag: スリーブなど、バッグに入れず「購入済み」の記録だけ残す商品   // 買った商品は、バッグに入る
   if (!currentUser) return { ok: false, reason: 'login' };
   const base = 'players/' + currentUser.uid;
   const flagRef = ref(database, base + '/purchases/' + itemId);
@@ -739,7 +739,7 @@ window.purchaseShopItem = async function(itemId, price, once, count = 1) {   // 
       if (once) await set(flagRef, null);   // 石が足りなかったので、購入済みの記録を戻す
       return { ok: false, reason: 'gems' };
     }
-    await runTransaction(ref(database, base + '/bag/' + itemId), (current) => (typeof current === 'number' ? current : 0) + count);
+    if (!noBag) await runTransaction(ref(database, base + '/bag/' + itemId), (current) => (typeof current === 'number' ? current : 0) + count);
     return { ok: true };
   } catch (error) {
     console.error('購入エラー:', error);

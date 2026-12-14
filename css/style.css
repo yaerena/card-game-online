@@ -2,7 +2,8 @@
 :root{--gold:#f5d58a;--blue:#1268bd;--deep:#0a1b3a;
 /* カードの色(ロゴの紫に近づけた単色)。アニマ以外のカードの裏は、ロゴ入り。あとからスリーブをつけるときは、--card-back-bg を差し替える */
 --card-face:#3c2a70;
---card-back-bg:url("../images/logo.png") center/74% auto no-repeat, #48348e}
+--back-default:url("../images/logo.png") center/74% auto no-repeat, #48348e;
+--card-back-bg:var(--back-default)}
 html,body{margin:0;min-height:100%;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;background:#0b1730}
 body{min-height:100vh}
 .lobby{position:relative;min-height:100vh;overflow:hidden;background:
@@ -1372,3 +1373,11 @@ select.friend-search option{background:#0b1933;color:#fff}
 .room-prompt{position:absolute;inset:0;z-index:5;display:grid;place-items:center;border-radius:20px;background:#020817d9}
 .room-prompt.hidden{display:none}
 .room-prompt-box{width:min(420px,90%);padding:22px;border:1px solid #e6d092;border-radius:16px;background:linear-gradient(155deg,#1c3760,#0b1933 78%)}
+
+/* スリーブ: 自分のカードの背面だけ、編成のスリーブに差し替わる(相手側は、いつもの背面のまま) */
+.battle-opp{--card-back-bg:var(--back-default)}
+.shop-item-image.sleeve-image{height:200px}
+.sleeve-choices{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 12px}
+.sleeve-choice{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 10px;border:2px solid #a9c9ed;border-radius:10px;background:rgba(169,201,237,.14);color:#fff;font:inherit;font-size:.8rem;cursor:pointer}
+.sleeve-choice.active{border-color:#f4d99a;background:linear-gradient(180deg,#2a4d8f,#1a2f5c)}
+.sleeve-choice-pic{display:block;width:54px;height:76px;border-radius:6px;border:1px dashed #a9c9ed;background:var(--back-default)}

@@ -2712,7 +2712,15 @@
     }
   }
 
+  // スリーブ: 自分のカードの背面を、編成に設定したスリーブにする(なし・見つからないときは、いつもの背面)
+  function applySleeve(id) {
+    const stage = document.getElementById('battleStage');
+    const s = id && SLEEVES.find(x => x.id === id);
+    if (s) stage.style.setProperty('--card-back-bg', 'url("' + new URL(s.image, document.baseURI).href + '") center/100% 100% no-repeat');   // CSS の中の url は CSS ファイルからの位置になるので、絶対の場所にする
+    else stage.style.removeProperty('--card-back-bg');
+  }
   function openBattle() {
+    applySleeve(null);
     tutStop(); TUT.on = false; screen.classList.remove('tutorial-mode');
     runId++;
     gameActive = false;
@@ -2761,6 +2769,7 @@
     const oppIds = [];
     Object.keys(deck.cards).forEach(id => { for (let i = 0; i < deck.cards[id]; i++) oppIds.push(id); });
     openBattle();
+    applySleeve(cfg.sleeve);
     startGame({ cpu: { level: level.id, levelName: level.name, reward: level.reward, myIds: cfg.myIds, oppIds, cfg } });
   };
   document.getElementById('testBattleButton').addEventListener('click', openBattle);
