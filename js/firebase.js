@@ -309,9 +309,39 @@ window.claimTutorialReward = async function() {
   }
 };
 // CPU戦に勝ったときの報酬(夢晶石)
-window.claimCpuReward = async function(amount) {
-  if (!Number.isInteger(amount) || amount <= 0) return false;
-  return (await addGems(amount)) !== null;
+// 強さごとに、1日(日本時間)1回まで。'given'(渡した) / 'already'(今日は受け取り済み) / null(失敗)
+window.claimCpuReward = async function(level, amount) {
+  if (!currentUser || !Number.isInteger(amount) || amount <= 0 || !/^[a-z]+$/.test(level)) return null;
+  const r0 = ref(database, 'players/' + currentUser.uid + '/cpuRewards/' + level);
+  try {
+    const today = todayJst();
+    let took = false;
+    const r = await runTransaction(r0, (cur) => {
+      took = false;
+      if (cur === today) return;
+      took = true;
+      return today;
+    });
+    if (!r.committed || !took) return 'already';
+    if ((await addGems(amount)) === null) {   // 渡せなかったら、印を戻してやり直せるようにする
+      await remove(r0);
+      return null;
+    }
+    return 'given';
+  } catch (error) {
+    console.error('CPU戦の報酬エラー:', error);
+    return null;
+  }
+};
+// 今日すでに報酬を受け取った強さの一覧({ easy: true, ... })
+window.getCpuRewardsToday = async function() {
+  if (!currentUser) return {};
+  try {
+    const v = (await get(ref(database, 'players/' + currentUser.uid + '/cpuRewards'))).val() || {};
+    const today = todayJst(), out = {};
+    Object.keys(v).forEach(k => { if (v[k] === today) out[k] = true; });
+    return out;
+  } catch (error) { console.error(error); return {}; }
 };
 
 // ===== フレンド =====

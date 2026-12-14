@@ -883,10 +883,11 @@
   // ※ ゲーム開始の流れの外(テストプレイ)では、ターンの決まりなしに、好きなだけ操作できる
   const canTapMana = () => gameActive && turn.my && turn.phase === 'main' && tutOk('tap');
   const canAttack = (entry) => !attacking && field.attack.includes(entry) && (!gameActive || (turn.my && turn.phase === 'attack' && !entry.rested && !entry.sick && tutOk('attack')));   // テストプレイ(ゲーム外)では、いつでも何度でもアタックできる
-  const canMove = () => gameActive && turn.my && turn.phase === 'stand' && !turn.moved && !attacking && !moving && tutOk('move');
+  const canMove = () => !drawPending() && gameActive && turn.my && turn.phase === 'stand' && !turn.moved && !attacking && !moving && tutOk('move');
   let moving = false;
-  const canPlaceMana = () => handCards.length > 0 && (!gameActive || (turn.my && turn.phase === 'stand' && !turn.placed)) && tutOk('mana');
-  const canEther = () => animaHome && ether < ETHER_MAX && (!gameActive || (turn.my && turn.phase === 'stand')) && tutOk('ether');
+  const drawPending = () => needDraw() && deckCount >= 1 && handCards.length < MAX_HAND;   // スタンドフェイズは、まずドローしてから(ドローするまで、マナ・エーテル・ライン移動・次のフェイズに進めない)
+  const canPlaceMana = () => !drawPending() && handCards.length > 0 && (!gameActive || (turn.my && turn.phase === 'stand' && !turn.placed)) && tutOk('mana');
+  const canEther = () => !drawPending() && animaHome && ether < ETHER_MAX && (!gameActive || (turn.my && turn.phase === 'stand')) && tutOk('ether');
   const PHASES = [['stand', 'スタンドフェイズ'], ['main', 'メインフェイズ'], ['attack', 'アタックフェイズ'], ['end', 'エンドフェイズ']];
   function updateDevButtons() {
     document.getElementById('devShuffle').disabled = busy || deckCount < 2 || gameActive;
@@ -2230,10 +2231,10 @@
     o.classList.remove('hidden');
     const cpu = cpuGame;
     if (cpu && win && window.claimCpuReward) {
-      const got = await window.claimCpuReward(cpu.reward);
+      const got = await window.claimCpuReward(cpu.level, cpu.reward);
       const note = document.createElement('div');
       note.className = 'bf-ask-note';
-      note.textContent = got ? '夢晶石を' + cpu.reward + '個もらいました!' : '';
+      note.textContent = got === 'given' ? '夢晶石を' + cpu.reward + '個もらいました!' : got === 'already' ? '「' + cpu.levelName + '」の報酬は、今日はもう受け取り済みです(1日1回)' : '';
       o.appendChild(note);
     }
     await sleep(900);
@@ -2605,16 +2606,16 @@
     // スタンドフェイズ
     turn.oppPhase = 'stand'; updatePhaseUI();
     await S(phaseCutIn('stand', true));
+    if (!oppFirstTurn && oppDeck.length && oppHandCards.length < MAX_HAND) {   // スタンドフェイズの最初に、必ずドロー(先攻1ターン目だけドローしない)
+      oppHandCards.push(oppDeck.shift());
+      oppHandN = oppHandCards.length;
+      renderOppHand(oppHandN);
+      await pause(700);
+    }
     oppMana.forEach(m => { m.tapped = false; m.locked = false; });
     ['attack', 'standby'].forEach(z => oppField[z].forEach(e => { if (e) { e.rested = false; e.sick = false; e.atkBoost = 0; } }));
     renderOppMana(); renderOppField();
     await pause(600);
-    if (!oppFirstTurn && oppDeck.length) {                         // 先攻1ターン目だけドローしない
-      oppHandCards.push(oppDeck.shift());
-      oppHandN = oppHandCards.length;
-      renderOppHand(oppHandN);
-      await pause(600);
-    }
     const brain = !!cpuGame && cpuGame.level !== 'easy' && !TUT.on;     // ふつう・むずかしい: スペル・チェーン・アニマなども使う
     const smart = brain && cpuGame.level === 'hard';                     // むずかしい: カードの能力を読んで、順番を考えて動く
     if (oppHandCards.length && (TUT.on || smart || Math.random() < 0.8)) {              // 手札から1枚、マナへ

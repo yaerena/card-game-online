@@ -136,8 +136,8 @@ const SHOP_ITEMS = [
 // ===== CPU戦 =====
 // 強さ(reward: 勝ったときにもらえる夢晶石)
 const CPU_LEVELS = [
-  { id: 'easy', name: 'かんたん', reward: 100 },
-  { id: 'normal', name: 'ふつう', reward: 200 },
+  { id: 'easy', name: 'かんたん', reward: 50 },
+  { id: 'normal', name: 'ふつう', reward: 100 },
   { id: 'hard', name: 'むずかしい', reward: 300 }
 ];
 // CPUが使うデッキ(cards: { カードid: 枚数 }。通常50枚 + エーススペック1枚 + アニマ1枚 = 52枚)

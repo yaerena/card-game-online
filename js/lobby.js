@@ -1905,9 +1905,14 @@ function renderCpuChoices() {
   mk($('cpuLevels'), CPU_LEVELS, cpuLevel, id => { cpuLevel = id; });
   mk($('cpuDecks'), [{ id: 'random', name: 'ランダム' }].concat(CPU_DECKS), cpuDeck, id => { cpuDeck = id; });
   const lv = CPU_LEVELS.find(l => l.id === cpuLevel);
-  $('cpuReward').textContent = '勝つと、夢晶石を' + lv.reward + '個もらえます。';
+  $('cpuReward').textContent = cpuDone[cpuLevel] ? '「' + lv.name + '」の報酬は、今日はもう受け取りました(1日1回)。' : '勝つと、夢晶石を' + lv.reward + '個もらえます(1日1回)。';
 }
-function openCpuScreen() { renderCpuChoices(); $('cpuScreen').classList.remove('hidden'); }
+let cpuDone = {};
+async function openCpuScreen() {
+  cpuDone = {};
+  renderCpuChoices(); $('cpuScreen').classList.remove('hidden');
+  if (window.getCpuRewardsToday) { cpuDone = await window.getCpuRewardsToday(); renderCpuChoices(); }
+}
 $('closeCpu').addEventListener('click', () => $('cpuScreen').classList.add('hidden'));
 $('cpuStart').addEventListener('click', async () => {
   const deckId = await window.getCurrentDeckId();
