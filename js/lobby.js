@@ -1919,11 +1919,10 @@ $('cpuStart').addEventListener('click', async () => {
 
 // ===== ルームマッチ(対戦ロビー風) =====
 // 一覧・作成・合言葉で入る → ルームの中(待機枠2つ / あいことば / メンバー / 現在の編成 / 解散)
-let roomIsPublic = true, roomUnsubList = null, roomUnsub = null, roomCur = null;   // roomCur = { id, password }
+let roomUnsubList = null, roomUnsub = null, roomCur = null;   // roomCur = { id, password }
 let roomLast = null, roomShownPlaying = false;
 const roomMsg = (t) => { $('roomMessage').textContent = t || ''; };
 const roomShow = (inside) => { $('roomLobby').classList.toggle('hidden', inside); $('roomInside').classList.toggle('hidden', !inside); };
-function autoPass() { return String(Math.floor(100000 + Math.random() * 900000)); }
 
 function openRoomScreen() {
   roomMsg('');
@@ -1932,6 +1931,7 @@ function openRoomScreen() {
   roomShow(false);
   if (roomUnsubList) roomUnsubList();
   $('roomList').textContent = '読み込み中…';
+  roomPromptClose();
   roomUnsubList = window.roomWatchList ? window.roomWatchList(renderRoomList) : null;
 }
 function closeRoomScreen() {
@@ -1955,10 +1955,10 @@ function renderRoomList(list) {
     b.className = 'room-item';
     const name = document.createElement('span');
     name.className = 'room-item-name';
-    name.textContent = r.name;
+    name.textContent = (r.hasPassword ? '🔒 ' : '') + r.creatorName + ' のルーム';
     const host = document.createElement('small');
     host.className = 'room-item-host';
-    host.textContent = r.creatorName;
+    host.textContent = r.hasPassword ? 'あいことばが必要です' : '誰でも入れます';
     name.appendChild(host);
     const cnt = document.createElement('span');
     cnt.className = 'room-item-count';
@@ -1967,34 +1967,48 @@ function renderRoomList(list) {
     b.addEventListener('click', async () => {
       const check = await checkCurrentDeckReady();
       if (!check.ok) { roomMsg(check.message); return; }
-      const res = await window.roomJoin(r.id);
+      roomMsg('');
+      if (r.hasPassword) { roomPromptOpen(r); return; }
+      const res = await window.roomJoin(r.id, '');
       if (!res.ok) { roomMsg(res.reason); return; }
       enterRoom(r.id, '');
     });
     box.appendChild(b);
   });
 }
-document.querySelectorAll('#roomPublicChoice .cpu-choice').forEach(b => b.addEventListener('click', () => {
-  roomIsPublic = b.dataset.public === '1';
-  document.querySelectorAll('#roomPublicChoice .cpu-choice').forEach(x => x.classList.toggle('active', x === b));
-}));
 $('createRoom').addEventListener('click', async () => {
   const check = await checkCurrentDeckReady();
   if (!check.ok) { roomMsg(check.message); return; }
-  const password = $('roomPassword').value.trim() || autoPass();
-  const res = await window.roomCreate({ name: $('roomName').value.trim(), password, isPublic: roomIsPublic });
+  const password = $('roomPassword').value.trim();   // 空欄なら、あいことばなし(誰でも入れる)
+  const res = await window.roomCreate({ password });
   if (!res.ok) { roomMsg(res.reason); return; }
+  $('roomPassword').value = '';
   enterRoom(res.id, password);
 });
-$('joinRoom').addEventListener('click', async () => {
-  const password = $('joinPassword').value.trim();
-  if (!password) { roomMsg('合言葉を入力してください。'); return; }
-  const check = await checkCurrentDeckReady();
-  if (!check.ok) { roomMsg(check.message); return; }
-  const res = await window.roomJoinByPassword(password);
-  if (!res.ok) { roomMsg(res.reason); return; }
-  enterRoom(res.id, password);
-});
+// あいことばの入力
+let roomPromptTarget = null;
+function roomPromptOpen(r) {
+  roomPromptTarget = r;
+  $('roomPromptTitle').textContent = r.creatorName + ' のルーム: あいことばを入力してください';
+  $('roomPromptInput').value = '';
+  $('roomPromptMsg').textContent = '';
+  $('roomPrompt').classList.remove('hidden');
+  $('roomPromptInput').focus();
+}
+function roomPromptClose() { roomPromptTarget = null; $('roomPrompt').classList.add('hidden'); }
+$('roomPromptCancel').addEventListener('click', roomPromptClose);
+async function roomPromptSubmit() {
+  const r = roomPromptTarget;
+  const pw = $('roomPromptInput').value.trim();
+  if (!r) return;
+  if (!pw) { $('roomPromptMsg').textContent = 'あいことばを入力してください。'; return; }
+  const res = await window.roomJoin(r.id, pw);
+  if (!res.ok) { $('roomPromptMsg').textContent = res.reason; return; }
+  roomPromptClose();
+  enterRoom(r.id, pw);
+}
+$('roomPromptOk').addEventListener('click', roomPromptSubmit);
+$('roomPromptInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') roomPromptSubmit(); });
 function enterRoom(id, password) {
   if (roomUnsubList) { roomUnsubList(); roomUnsubList = null; }
   roomCur = { id, password };
@@ -2049,7 +2063,7 @@ function onRoomBattleStart(room, me) {
 }
 function renderRoomInside(room, me) {
   const host = room.creatorUid === me;
-  $('roomInsideName').textContent = room.name || 'ルーム';
+  $('roomInsideName').textContent = room.creatorName + ' のルーム';
   $('roomTitle').textContent = 'ルームマッチ';
   const slots = room.slots || {};
   const mine = [0, 1].find(i => slots[i] && slots[i].uid === me);
@@ -2064,7 +2078,7 @@ function renderRoomInside(room, me) {
     sub.textContent = v ? (v.uid === me ? 'クリックで枠から出る' : '待機中') : (mine === undefined ? 'クリックで入る' : 'クリックで、この枠に移る');
     btn.append(no, nm, sub);
   });
-  $('roomPassValue').textContent = roomCur.password || (room.isPublic ? '(公開ルームなので、不要です)' : '(作った人だけが知っています)');
+  $('roomPassValue').textContent = roomCur.password || 'なし(誰でも入れます)';
   $('roomPassCopy').classList.toggle('hidden', !roomCur.password);
   const members = Object.keys(room.members || {}).map(uid => Object.assign({ uid }, room.members[uid]));
   $('roomMemberCount').textContent = '(' + members.length + '人)';
@@ -2126,10 +2140,9 @@ $('roomInviteBtn').addEventListener('click', async () => {
   list.forEach(f => {
     const row = friendRow(f.name, [['招待', 'ok', async (btn) => {
       btn.disabled = true;
-      const pass = roomCur.password || '(公開ルームです。一覧から入れます)';
       const res = await window.sendMail({
         to: f.uid, subject: 'ルームへの招待',
-        body: '「' + (roomLast && roomLast.name || 'ルーム') + '」に招待されました。\nルームマッチの画面から、' + (roomCur.password ? '「合言葉で入る」に次の合言葉を入力してください。\n合言葉: ' + pass : '一覧から入室してください。')
+        body: '「' + (roomLast ? roomLast.creatorName + ' のルーム' : 'ルーム') + '」に招待されました。\nルームマッチの画面の一覧から、このルームを選んで入室してください。' + (roomCur.password ? '\nあいことば: ' + roomCur.password : '')
       });
       btn.textContent = res.ok ? '送りました' : '失敗';
       if (!res.ok) { btn.disabled = false; roomMsg(res.reason || '招待を送れませんでした。'); }

@@ -464,21 +464,14 @@
 
    <div class="room-view" id="roomLobby">
     <div class="room-col">
-     <div class="field-label">ルーム一覧(公開のルーム)</div>
+     <div class="field-label">ルーム一覧</div>
      <div class="room-list" id="roomList"></div>
     </div>
     <div class="room-col">
      <div class="field-label">ルームを作る</div>
-     <input type="text" class="room-input" id="roomName" maxlength="20" placeholder="ルーム名(空欄なら自動で決まります)" autocomplete="off">
-     <input type="text" class="room-input" id="roomPassword" maxlength="20" placeholder="合言葉(空欄なら自動で決まります)" autocomplete="off">
-     <div class="cpu-choices" id="roomPublicChoice">
-      <button type="button" class="cpu-choice active" data-public="1">公開(一覧に出す)</button>
-      <button type="button" class="cpu-choice" data-public="0">非公開(合言葉だけ)</button>
-     </div>
+     <input type="text" class="room-input" id="roomPassword" maxlength="20" placeholder="あいことば(空欄なら、誰でも入れます)" autocomplete="off">
      <button type="button" class="friend-row-btn ok room-wide" id="createRoom">ルームを作成</button>
-     <div class="field-label">合言葉で入る</div>
-     <input type="text" class="room-input" id="joinPassword" maxlength="20" placeholder="合言葉を入力" autocomplete="off">
-     <button type="button" class="friend-row-btn room-wide" id="joinRoom">入室する</button>
+     <p class="field-help">入りたいときは、左の一覧からルームをクリックします。あいことばがあるルームは、入力が必要です。</p>
     </div>
    </div>
 
@@ -505,6 +498,17 @@
     </div>
    </div>
    <p class="mypage-message" id="roomMessage" aria-live="polite"></p>
+   <div class="room-prompt hidden" id="roomPrompt">
+    <div class="room-prompt-box">
+     <div class="room-block-title" id="roomPromptTitle"></div>
+     <input type="text" class="room-input" id="roomPromptInput" maxlength="20" placeholder="あいことばを入力" autocomplete="off">
+     <p class="mypage-message" id="roomPromptMsg"></p>
+     <div class="mail-actions">
+      <button type="button" class="friend-row-btn" id="roomPromptCancel">やめる</button>
+      <button type="button" class="friend-row-btn ok" id="roomPromptOk">入室する</button>
+     </div>
+    </div>
+   </div>
   </div>
  </section>
 

@@ -76,9 +76,9 @@ console.log("データベース接続準備完了");
   console.log("Firebase接続準備完了");
   
 // ===== ルームマッチ =====
-// rooms/{id} = { name, passwordHash, creatorUid, creatorName, isPublic, status: 'waiting' | 'playing', createdAt,
+// rooms/{id} = { name, passwordHash(なければ null), creatorUid, creatorName, status: 'waiting' | 'playing', createdAt,
 //                members/{uid} = { name, at }, slots/{0|1} = { uid, name } }
-//   ・公開のルームは、一覧から合言葉なしで入れる。非公開は、一覧に出ず、合言葉でだけ入れる
+//   ・入るときは、一覧からルームを選ぶ。あいことば(passwordHash)があるルームは、入力が必要。なければ、誰でも入れる
 //   ・バトルの待機枠は2つ。2人が入ると status が 'playing' になる
 //   ・ルームを作った人が切断したら、ルームは消える。メンバーが切断したら、そのメンバーと待機枠が消える
 const ROOM_MAX_MEMBERS = 8;
@@ -94,9 +94,9 @@ window.roomWatchList = function(cb) {
     const list = [];
     snap.forEach((r) => {
       const v = r.val();
-      if (!v || !v.isPublic || v.status !== 'waiting') return;
+      if (!v || v.status !== 'waiting' || !v.creatorUid) return;
       list.push({
-        id: r.key, name: v.name || (v.creatorName || 'プレイヤー') + ' のルーム', creatorName: v.creatorName || 'プレイヤー',
+        id: r.key, creatorName: v.creatorName || 'プレイヤー', hasPassword: !!v.passwordHash,
         count: Object.keys(v.members || {}).length, slots: Object.keys(v.slots || {}).length, at: v.createdAt || 0
       });
     });
@@ -108,16 +108,16 @@ window.roomWatchList = function(cb) {
 window.roomWatch = function(id, cb) {
   return onValue(roomRef(id), (snap) => cb(snap.exists() ? Object.assign({ id }, snap.val()) : null), (error) => { console.error(error); cb(null); });
 };
-window.roomCreate = async function({ name, password, isPublic }) {
+window.roomCreate = async function({ password }) {
   if (!currentUser) return { ok: false, reason: 'ログイン処理中です。少し待ってください。' };
   try {
     const r = push(ref(database, 'rooms'));
     const me = myName();
     await set(r, {
-      name: String(name || '').slice(0, 20) || me + ' のルーム',
-      passwordHash: await sha256Hex(password),
+      name: me + ' のルーム',
+      passwordHash: password ? await sha256Hex(password) : null,   // あいことばがなければ、誰でも入れる
       creatorUid: currentUser.uid, creatorName: me,
-      isPublic: !!isPublic, status: 'waiting', createdAt: Date.now(),
+      status: 'waiting', createdAt: Date.now(),
       members: { [currentUser.uid]: { name: me, at: Date.now() } }
     });
     onDisconnect(r).remove();   // 作った人が切断したら、ルームは消える
@@ -127,10 +127,11 @@ window.roomCreate = async function({ name, password, isPublic }) {
     return { ok: false, reason: 'ルームを作成できませんでした。' };
   }
 };
-async function roomEnter(id) {
+async function roomEnter(id, password) {
   const snap = await get(roomRef(id));
   const v = snap.val();
   if (!v) return { ok: false, reason: 'ルームが見つかりません。' };
+  if (v.passwordHash && v.passwordHash !== await sha256Hex(password || '')) return { ok: false, reason: 'あいことばが違います。', wrongPassword: true };
   if (v.status !== 'waiting') return { ok: false, reason: 'このルームは、いま対戦中です。' };
   const members = v.members || {};
   if (!members[currentUser.uid] && Object.keys(members).length >= ROOM_MAX_MEMBERS) return { ok: false, reason: 'このルームは満員です。' };
@@ -139,24 +140,10 @@ async function roomEnter(id) {
   onDisconnect(mr).remove();
   return { ok: true, id };
 }
-window.roomJoin = async function(id) {
+window.roomJoin = async function(id, password) {
   if (!currentUser) return { ok: false, reason: 'ログイン処理中です。少し待ってください。' };
-  try { return await roomEnter(id); }
+  try { return await roomEnter(id, password); }
   catch (error) { console.error('ルーム入室エラー:', error); return { ok: false, reason: '入室できませんでした。' }; }
-};
-window.roomJoinByPassword = async function(password) {
-  if (!currentUser) return { ok: false, reason: 'ログイン処理中です。少し待ってください。' };
-  try {
-    const hash = await sha256Hex(password);
-    const all = await get(ref(database, 'rooms'));
-    let found = null;
-    all.forEach((r) => { const v = r.val(); if (!found && v && v.passwordHash === hash && v.status === 'waiting') found = r.key; });
-    if (!found) return { ok: false, reason: '合言葉が違うか、入れるルームがありません。' };
-    return await roomEnter(found);
-  } catch (error) {
-    console.error('ルーム入室エラー:', error);
-    return { ok: false, reason: 'ルームの検索に失敗しました。' };
-  }
 };
 // 待機枠に入る(先に入った人が優先)。ok / 'taken'(埋まっている)
 window.roomTakeSlot = async function(id, index) {
