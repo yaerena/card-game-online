@@ -2996,7 +2996,7 @@
     else for (;;) {
       const free = oppMana.filter(m => !m.tapped && !m.locked);
       const slot = ['attack', 'standby'].map(z => ({ zone: z, index: oppField[z].indexOf(null) })).find(s => s.index >= 0);
-      const options = oppHandCards.filter(c => cardCost(c) <= free.length && !isCastCard(c));   // スペル・サポートは場に出さない(相手はまだ発動できない)
+      const options = oppHandCards.filter(c => cardCost(c) <= free.length && !isCastCard(c) && !isWeapon(c) && getCardType(c) === 'normal');   // スペル・サポート・ウェポン・エースは、ユニットとして場に出さない
       if (!slot || !options.length) break;
       const card = cpuGame && cpuGame.level === 'hard' ? options.slice().sort((a, b) => cardCost(b) - cardCost(a))[0] : options[TUT.on ? 0 : Math.floor(Math.random() * options.length)];
       free.slice(0, cardCost(card)).forEach(m => { m.tapped = true; m.locked = true; });   // コストぶんのマナを横向きにして暗くする
