@@ -263,11 +263,12 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // ===== 戦闘画面の見た目の上書き =====
-// 場のカードのヒット数(⚔1など)は、カードの右下に出す。
-// (本来は css/style.css の .bf-hit に書く内容。大きいファイルなので、ここから後付けで上書きしている。
-//  style.css 側の .bf-hit を直したときは、この行を消すこと)
+// (本来は css/style.css に書く内容。大きいファイルなので、ここから後付けで上書きしている。
+//  style.css 側の該当の行を直したときは、ここの同じ行を消すこと)
+//   .bf-hit  : 場のカードのヒット数(⚔1など)は、カードの右下に出す
+//   .bf-cost : カードの左上の黄色いコストの丸は出さない(カードの絵にコストが描いてあるため)
 {
   const style = document.createElement('style');
-  style.textContent = '.bf-hit { left: auto; right: 0.2cqw; }';
+  style.textContent = '.bf-hit { left: auto; right: 0.2cqw; } .bf-cost { display: none; }';
   document.head.appendChild(style);
 }
