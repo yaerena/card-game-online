@@ -40,7 +40,8 @@ const TAG_GROUPS = [
 const CARDS = [
   { id: 'card_001', number: 1, name: '見習い兵士',
     tags: ['type_unit', 'color_none', 'race_human', 'race_knight', 'cost_1'],
-    cost: 1, atk: 500, hp: 700 },
+    cost: 1, atk: 500, hp: 700,
+    image: 'images/見習い兵士.png' },
   { id: 'card_002', number: 2, name: '書架を駆ける少女',
     tags: ['type_unit', 'color_blue', 'race_human', 'cost_2'],
     cost: 2, atk: 500, hp: 800,
@@ -216,3 +217,4 @@ const SMITH_FIXTURES = [
 const SMITH_SLOTS = [
   { id: 'wall1', slot: 'wall' }, { id: 'wall2', slot: 'wall' }, { id: 'barrel1', slot: 'floor' }
 ];
+
