@@ -2790,21 +2790,39 @@
     const keep = (c) => cpuValue(c) - (cardCost(c) > mana + 3 ? 400 : 0) + (cardCost(c) <= mana + 1 ? 200 : 0) + (getCardType(c) === 'ace' ? 5000 : 0);
     return list.slice().sort((a, b) => keep(a) - keep(b))[0];
   }
+  // むずかしい: ユニットを置く場所。攻撃力の低いユニットは、攻撃されにくいスタンバイラインへ(狙撃がなければ、スタンバイは攻撃されない)。進化前のユニットや強いユニットは、アタックラインへ
+  function cpuSlot(card) {
+    const free = (z) => ({ zone: z, index: oppField[z].indexOf(null) });
+    const atk = free('attack'), sb = free('standby');
+    if (atk.index < 0) return sb.index >= 0 ? sb : null;
+    if (sb.index < 0) return atk;
+    const aceBase = oppHandCards.some(a => a.evolveFrom === card.id);
+    const lineUnits = oppField.attack.filter(Boolean).length;
+    if (!aceBase && cardAtk(card) < 1000 && lineUnits >= 2 && !hasKw(card, 'effect_taunt') && !hasKw(card, 'effect_guard')) return sb;
+    return atk;
+  }
   // むずかしい: アタックの選び方。{ target: ユニット(entry) か null(ライフ), skip: true なら攻撃しない }
   function cpuPickAttack(entry) {
     const taunts = tauntsOf('own'), guarded = lineHas('own', 'effect_guard');
     const units = (hasKw(entry.card, 'effect_snipe') ? ['attack', 'standby'] : ['attack']).flatMap(z => field[z]).filter(Boolean);   // 狙撃がなければ、スタンバイラインは攻撃できない
     const A = entryAtk(entry), myHp = entryHp(entry);
-    const val = (u) => (entryAtk(u) + entryHp(u) / 2) / 10 + (getCardType(u.card) === 'ace' ? 300 : 0) + (getCardType(u.card) === 'anima' ? 150 : 0) + (u.card.enter ? 20 : 0);
+    const blocker = (u) => hasKw(u.card, 'effect_taunt') || hasKw(u.card, 'effect_guard');   // ライフへの道をふさぐ守りのユニット
+    const val = (u) => (entryAtk(u) + entryHp(u) / 2) / 10 + (getCardType(u.card) === 'ace' ? 300 : 0) + (getCardType(u.card) === 'anima' ? 150 : 0) + (u.card.enter ? 20 : 0) + (blocker(u) ? 60 : 0) + (u.weapons || []).length * 15;
+    // いま攻撃できるユニットのヒットの合計: ライフを削りきれるなら、ライフに集中する
+    const readyHits = oppField.attack.filter(e => e && !e.rested && !e.sick).reduce((n, e) => n + entryHit(e), 0);
+    const lethal = ownLife.length > 0 && readyHits >= ownLife.length;
     const opts = [];
     if (!taunts.length && !guarded) {
       if (ownLife.length === 0) return { target: null };   // ライフが0なら、直接攻撃で勝ち
-      opts.push({ target: null, v: 120 + entryHit(entry) * 130 + (6 - ownLife.length) * 20 + (ownLife.length <= entryHit(entry) ? 300 : 0) });
+      opts.push({ target: null, v: 120 + entryHit(entry) * 130 + (6 - ownLife.length) * 20 + (ownLife.length <= entryHit(entry) ? 300 : 0) + (lethal ? 800 : 0) });
     }
     (taunts.length ? taunts : units).forEach(u => {
       let v;
-      if (A >= entryHp(u)) v = val(u) + 40;                                        // 倒せる(反撃なし)
-      else v = A / 10 - (entryAtk(u) >= myHp ? val(entry) : 0);                    // 倒せないなら、反撃で自分が倒れるかを見る
+      const kills = A >= entryHp(u), diesBack = !kills && entryAtk(u) >= myHp, tradeBoth = kills && entryAtk(u) >= myHp;
+      if (kills) v = val(u) + (tradeBoth ? 0 : 40) - (tradeBoth ? val(entry) * 0.6 : 0);   // 倒せる(反撃を受けないなら、おいしい)。相打ちは、自分の価値ぶん割り引く
+      else v = A / 10 - (diesBack ? val(entry) : 0) - 10;                                  // 倒せないなら、反撃で自分が倒れるかを見る
+      if (guarded && blocker(u) && kills) v += 120;                                        // 守りを崩せば、あとのユニットがライフに届く
+      if (lethal && !taunts.length && !guarded) v -= 400;                                  // ライフを削りきれるなら、ユニットは狙わない
       opts.push({ target: u, v });
     });
     const best = opts.sort((a, b) => b.v - a.v)[0];
@@ -2821,14 +2839,16 @@
     await playCast(card, 'チェーン', sleep, null, 'opp');
   }
   // メインフェイズの動き。1つずつ「いまいちばん良い行動」を選んで実行し、できる行動がなくなるまで繰り返す
-  async function cpuMain(S, pause, smart) {
+  async function cpuMain(S, pause, smart) {   // smart: むずかしい(完全に考える)。ふつうは smart が false で、考えた点数にばらつきを足す
     const st = { supportUsed: false };
     const rnd = () => Math.random() * 100;
+    const noisy = !smart && !!cpuGame && cpuGame.level === 'normal';   // ふつう: 点数どおりに動くが、ときどき別の手を選ぶ
+    const wise = smart || noisy;
     for (let step = 0; step < 20; step++) {
       const free = oppFree().length;
       const ace = oppAce();
       const cands = [];
-      const sc = (v) => (smart ? v : rnd());
+      const sc = (v) => (smart ? v : noisy ? v * (0.6 + Math.random() * 0.8) : rnd());
       const readyAttackers = () => oppField.attack.filter(e => e && !e.rested && !e.sick);
       for (const card of oppHandCards.slice()) {
         if (card.sealed > 0) continue;
@@ -2854,15 +2874,16 @@
             if (rq.ace && !ace) continue;
             const ts = readyAttackers().filter(e => hasKw(e.card, c.atkBuff.race) && !(e.card.tags || []).includes(c.atkBuff.exceptType));
             if (!ts.length) continue;
-            const target = smart ? ts.slice().sort((a, b) => entryAtk(b) - entryAtk(a))[0] : ts[Math.floor(Math.random() * ts.length)];
-            cands.push({ s: sc(100), kind: 'cast', card, support, ctx: { target } });
+            const target = wise ? ts.slice().sort((a, b) => entryAtk(b) - entryAtk(a))[0] : ts[Math.floor(Math.random() * ts.length)];
+            cands.push({ s: sc(smart || noisy ? 62 : 100), kind: 'cast', card, support, ctx: { target } });
           }
           continue;
         }
         if (isWeapon(card)) {
           const ts = oppUnitsAll().filter(e => canEquip(card, e));
           if (!ts.length) continue;
-          const target = smart ? ts.slice().sort((a, b) => (oppField.attack.includes(b) ? 1000 : 0) + entryAtk(b) - (oppField.attack.includes(a) ? 1000 : 0) - entryAtk(a))[0] : ts[Math.floor(Math.random() * ts.length)];
+          const ready = (e) => (oppField.attack.includes(e) ? 1000 : 0) + (!e.rested && !e.sick ? 300 : 0);   // すぐ攻撃できるユニットに持たせる
+          const target = wise ? ts.slice().sort((a, b) => ready(b) + entryAtk(b) - ready(a) - entryAtk(a))[0] : ts[Math.floor(Math.random() * ts.length)];
           cands.push({ s: sc(60 + weaponAtk(card) / 20), kind: 'equip', card, target });
           continue;
         }
@@ -2872,9 +2893,9 @@
           continue;
         }
         if (type === 'normal' && hasKw(card, 'type_unit')) {
-          const slot = oppSlot();
+          const slot = smart ? cpuSlot(card) : oppSlot();
           if (!slot) continue;
-          let v = 20 + cpuValue(card) / 100 + cost * 2 + (cost === free ? 8 : 0);
+          let v = 20 + cpuValue(card) / 100 + cost * 2 + (cost === free ? (smart ? 16 : 8) : 0);   // マナをぴったり使い切れる手を好む
           const myAce = oppHandCards.find(a => a.evolveFrom === card.id && !(a.sealed > 0));
           if (myAce && !oppAceBase(card)) v += free >= cost + cardCost(myAce) ? 150 : 40;   // 進化前ユニット: 同じターンに進化まで繋げられるなら最優先
           if (hasKw(card, 'effect_taunt') && ['attack', 'standby'].flatMap(z => field[z]).filter(Boolean).length >= 2) v += 10;
@@ -2969,9 +2990,10 @@
     renderOppMana(); renderOppField();
     await pause(600);
     const brain = !!cpuGame && cpuGame.level !== 'easy' && !TUT.on;     // ふつう・むずかしい: スペル・チェーン・アニマなども使う
-    const smart = brain && cpuGame.level === 'hard';                     // むずかしい: カードの能力を読んで、順番を考えて動く
+    const smart = brain && cpuGame.level === 'hard';
+    const mid = brain && cpuGame.level === 'normal';                    // ふつう: 考えるが、ときどきうっかりする
     if (oppHandCards.length && (TUT.on || smart || Math.random() < 0.8)) {              // 手札から1枚、マナへ
-      const pick = smart ? cpuPickMana() : null;
+      const pick = smart || (mid && Math.random() < 0.7) ? cpuPickMana() : null;
       if (smart && !pick) { /* 置けるカードがない */ }
       else {
       const card = oppHandCards.splice(TUT.on ? 0 : pick ? oppHandCards.indexOf(pick) : Math.floor(Math.random() * oppHandCards.length), 1)[0];
@@ -3019,7 +3041,7 @@
     await pause(500);
     const lifePanel = document.getElementById('bfLife').closest('.bf-life');   // こちら(自分)のライフ
     const order = oppField.attack.map((_, i) => i);
-    if (smart) order.sort((a, b) => (oppField.attack[b] ? entryAtk(oppField.attack[b]) : 0) - (oppField.attack[a] ? entryAtk(oppField.attack[a]) : 0));   // むずかしい: 強いユニットから順にアタック
+    if (smart || mid) order.sort((a, b) => (oppField.attack[b] ? entryAtk(oppField.attack[b]) : 0) - (oppField.attack[a] ? entryAtk(oppField.attack[a]) : 0));   // むずかしい: 強いユニットから順にアタック
     for (const i of order) {            // アタックできるのは、アタックラインのユニットだけ
       const entry = oppField.attack[i];
       if (!entry || entry.rested || entry.sick) continue;
@@ -3031,7 +3053,7 @@
       const guarded = lineHas('own', 'effect_guard');
       const units = (hasKw(entry.card, 'effect_snipe') ? ['attack', 'standby'] : ['attack']).flatMap(z => field[z]).filter(Boolean);
       let unitTarget = taunts.length ? taunts[Math.floor(Math.random() * taunts.length)] : guarded && units.length ? units[Math.floor(Math.random() * units.length)] : null;
-      if (smart) { const pk = cpuPickAttack(entry); if (pk.skip) continue; unitTarget = pk.target; }
+      if (smart || (mid && Math.random() < 0.75)) { const pk = cpuPickAttack(entry); if (pk.skip) continue; unitTarget = pk.target; }
       else if (!unitTarget && (taunts.length || guarded)) continue;
       const targetEl = unitTarget ? fieldEl('own', unitTarget) : lifePanel;
       if (chainSet && await offerChain(S, entry.card.name, unitTarget ? '「' + unitTarget.card.name + '」' : 'ライフ')) {
