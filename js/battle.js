@@ -75,7 +75,7 @@
   const entryHit = (entry) => cardHit(entry.card) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponHit(w), 0);
   // カードの絵・能力の文字: 絵(card.image)があれば絵を、なければ名前とコストを表示し、名前の下に能力(card.text)を文字で書く
   // 効果: 速効(召喚酔いを受けない) / 守護(アタックラインにいる間、相手はライフにアタックできない) / 挑発(アタックラインにいる間、相手はこのカード以外を攻撃対象にできない)
-  const KEYWORDS = [['effect_haste', '速効'], ['effect_guard', '守護'], ['effect_taunt', '挑発']];
+  const KEYWORDS = [['effect_haste', '速効'], ['effect_guard', '守護'], ['effect_taunt', '挑発'], ['effect_snipe', '狙撃']];
   const hasKw = (card, id) => (card.tags || []).includes(id);
   const newSick = (card) => gameActive && !hasKw(card, 'effect_haste');
   const lineHas = (side, id) => fieldOf(side).attack.some(e => e && hasKw(e.card, id));
@@ -1887,7 +1887,7 @@
       noGhost: true,
       targetAt: (under, x, y) => {
         if (canOrigin(entry)) { const a = aceSlotAt(under, entry.card); if (a) return a; }   // エーススペックの上なら、アタックより先に「オリジン化」を優先(テストプレイでは、アタックラインのアニマもアタックできるため)
-        if (canAttack(entry)) { const t = under.closest('#oppLifePanel') || under.closest('.battle-opp .bf-slot.filled') || oppCardAt(x, y); return t && attackAllowed(t) ? t : null; }
+        if (canAttack(entry)) { const t = under.closest('#oppLifePanel') || under.closest('.battle-opp .bf-slot.filled') || oppCardAt(x, y); return t && attackAllowed(t, entry) ? t : null; }
         if (canMove()) { const slot = under.closest('#bfAttack .bf-slot, #bfStandby .bf-slot'); return slot && slot.dataset.zone !== zoneOf(entry) ? slot : null; }
         if (canOrigin(entry)) return aceSlotAt(under, entry.card);
         return null;
@@ -1895,6 +1895,7 @@
       onStart: () => {
         if (!canAttack(entry) && !canMove() && !canOrigin(entry)) return;
         if (canAttack(entry) && (tauntsOf('opp').length || lineHas('opp', 'effect_guard'))) flashNote(tauntsOf('opp').length ? '相手の挑発のため、挑発のユニットしか攻撃できません' : '相手の守護のため、ライフにアタックできません');
+        if (canAttack(entry) && !hasKw(entry.card, 'effect_snipe') && oppField.standby.some(Boolean)) flashNote('狙撃を持たないユニットは、相手のスタンバイラインのユニットを攻撃できません');
         aiming = true;
         aim.classList.remove('hidden');
         aim.classList.remove('on-target');
@@ -1930,11 +1931,12 @@
     return hit[0] || null;
   }
   // 相手の挑発・守護による制限: 挑発がいれば、挑発のユニット以外は攻撃対象にできない。守護がいれば、ライフにアタックできない
-  function attackAllowed(targetEl) {
+  function attackAllowed(targetEl, attacker) {
     const taunts = tauntsOf('opp');
     if (targetEl.id === 'oppLifePanel') return !taunts.length && !lineHas('opp', 'effect_guard');
-    if (!taunts.length) return true;
     const box = targetEl.parentElement;
+    if (box.id === 'oppStandby' && !(attacker && hasKw(attacker.card, 'effect_snipe'))) return false;   // 狙撃を持たないユニットは、スタンバイラインの相手ユニットを攻撃できない
+    if (!taunts.length) return true;
     const e = oppField[box.id === 'oppAttack' ? 'attack' : 'standby'][Array.from(box.children).indexOf(targetEl)];
     return !!e && taunts.includes(e);
   }
@@ -2606,7 +2608,7 @@
   window.battleDev.hurtOwn = (z, i, n) => { field[z][i].damage = (field[z][i].damage || 0) + n; renderField(); };   // (テスト用。あとで消す)
   window.battleDev.setEther = (n) => { ether = n; renderEther(); updateDevButtons(); };   // (テスト用。あとで消す)
   window.battleDev.destroyOwn = (zone, index) => destroyUnit('own', field[zone][index]);   // (テスト用。あとで消す)
-  window.battleDev.own = () => ({ hand: handCards, deck: ownDeck, grave: ownGrave, mana: manaCards, renderAll: () => { renderHand(); renderMana(); deckCount = ownDeck.length; updateDeck(); renderPile(document.getElementById('bfGravePile'), ownGrave.length, ownGrave[ownGrave.length - 1]); document.getElementById('bfGrave').textContent = ownGrave.length; }, compassEffect, graveToMana, onEnter, openGrave, shatterSide, summon: (card, z, i) => { draggedFrom.card = card; summon(z, i); }, castCard, setChain: (card) => { draggedFrom.card = card; return setChain(card); } });   // (テスト用。あとで消す)
+  window.battleDev.own = () => ({ hand: handCards, deck: ownDeck, grave: ownGrave, mana: manaCards, renderAll: () => { renderHand(); renderMana(); deckCount = ownDeck.length; updateDeck(); renderPile(document.getElementById('bfGravePile'), ownGrave.length, ownGrave[ownGrave.length - 1]); document.getElementById('bfGrave').textContent = ownGrave.length; }, compassEffect, graveToMana, onEnter, openGrave, shatterSide, field, oppField: () => oppField, cpuPickAttack, attackAllowed, hasKw, summon: (card, z, i) => { draggedFrom.card = card; summon(z, i); }, castCard, setChain: (card) => { draggedFrom.card = card; return setChain(card); } });   // (テスト用。あとで消す)
   window.battleDev.endGame = endGame;   // (テスト用。あとで消す)
   window.battleDev.oppState = () => ({ hand: oppHandCards, mana: oppMana, field: oppField, deck: oppDeck, grave: oppGrave, setEther: (n) => { oppEther = n; renderEther(undefined, n - 1); }, renderAll: () => { oppHandN = oppHandCards.length; renderOppHand(oppHandN); renderOppMana(); renderOppField(); } });   // (テスト用。あとで消す)
 
@@ -2791,7 +2793,7 @@
   // むずかしい: アタックの選び方。{ target: ユニット(entry) か null(ライフ), skip: true なら攻撃しない }
   function cpuPickAttack(entry) {
     const taunts = tauntsOf('own'), guarded = lineHas('own', 'effect_guard');
-    const units = ['attack', 'standby'].flatMap(z => field[z]).filter(Boolean);
+    const units = (hasKw(entry.card, 'effect_snipe') ? ['attack', 'standby'] : ['attack']).flatMap(z => field[z]).filter(Boolean);   // 狙撃がなければ、スタンバイラインは攻撃できない
     const A = entryAtk(entry), myHp = entryHp(entry);
     const val = (u) => (entryAtk(u) + entryHp(u) / 2) / 10 + (getCardType(u.card) === 'ace' ? 300 : 0) + (getCardType(u.card) === 'anima' ? 150 : 0) + (u.card.enter ? 20 : 0);
     const opts = [];
@@ -3027,7 +3029,7 @@
       // こちらの挑発・守護: 挑発がいればそのユニットだけ、守護がいればライフ以外(ユニット)を攻撃する
       const taunts = tauntsOf('own');
       const guarded = lineHas('own', 'effect_guard');
-      const units = ['attack', 'standby'].flatMap(z => field[z]).filter(Boolean);
+      const units = (hasKw(entry.card, 'effect_snipe') ? ['attack', 'standby'] : ['attack']).flatMap(z => field[z]).filter(Boolean);
       let unitTarget = taunts.length ? taunts[Math.floor(Math.random() * taunts.length)] : guarded && units.length ? units[Math.floor(Math.random() * units.length)] : null;
       if (smart) { const pk = cpuPickAttack(entry); if (pk.skip) continue; unitTarget = pk.target; }
       else if (!unitTarget && (taunts.length || guarded)) continue;
