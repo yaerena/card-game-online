@@ -261,3 +261,13 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 });
+
+// ===== 戦闘画面の見た目の上書き =====
+// 場のカードのヒット数(⚔1など)は、カードの右下に出す。
+// (本来は css/style.css の .bf-hit に書く内容。大きいファイルなので、ここから後付けで上書きしている。
+//  style.css 側の .bf-hit を直したときは、この行を消すこと)
+{
+  const style = document.createElement('style');
+  style.textContent = '.bf-hit { left: auto; right: 0.2cqw; }';
+  document.head.appendChild(style);
+}
