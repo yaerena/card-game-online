@@ -238,7 +238,8 @@
       { transform: 'translate(-50%, -50%) scale(1.15)', opacity: 0 }
     ], { duration: 1100 }).finished.catch(() => null);
     cast.remove();
-    cardToGrave(side, card);
+    const graveLater = !!(card.onCast && card.onCast.graveToMana);   // 魔力回収の護符は、マナにカードを置いたあとで墓地へ送る
+    if (!graveLater) cardToGrave(side, card);
     flashNote((side === 'own' ? '' : '相手が ') + card.name + ' を発動しました');
     if (card.heal && side === 'own') await healFlow(card.heal);
     if (card.onCast && side !== 'own') await castEffect(side, card, wait, ctx);
@@ -248,6 +249,7 @@
       try { await castEffect('own', card, wait, ctx); }
       finally { if (run === runId) { busy = false; updateDevButtons(); } }
     }
+    if (graveLater) cardToGrave(side, card);
   }
 
   // ===== チェーン =====
@@ -420,7 +422,7 @@
     if (card.enter) {                       // 登場時の効果が終わるまで、ほかの操作を止める
       const run = runId;
       busy = true; updateDevButtons();
-      onEnter('own', card, sleep).catch(() => null).then(() => { if (run === runId) { busy = false; updateDevButtons(); } });
+      onEnter('own', card, sleep).catch(err => console.error(err)).then(() => { if (run === runId) { busy = false; updateDevButtons(); } });
     }
   }
   // ===== 登場時の効果 =====
@@ -437,13 +439,15 @@
       const f = fieldOf(side);
       const empties = ['attack', 'standby'].flatMap(z => f[z].map((v, i) => v ? null : { zone: z, index: i }).filter(Boolean));   // 盤面の枠(アタック3・待機5)の中の、空いている場所だけ
       if (!empties.length) { flashNote(who + '場に空きがないため、発動しません'); return; }
-      const deck = side === 'own' ? ownDeck : oppDeck;
+      const testPlay = side === 'own' && !gameActive;   // ゲーム開始前のテストプレイは山札がないので、カード一覧からランダムに見る(羅針盤と同じ)
+      const dc0 = deckCount;
+      const deck = testPlay ? shuffled(CARDS.filter(c => getCardType(c) === 'normal')).map(c => Object.assign({}, c)) : side === 'own' ? ownDeck : oppDeck;
       if (!deck.length) { flashNote(who + '山札がないため、発動しません'); return; }   // 見るのは、実際に山札に残っているカードだけ(10枚に満たなければ、残り全部)
       const looked = deck.slice(0, e.look || 10);
       const isTarget = (c) => getCardType(c) === 'normal' && (c.tags || []).includes('type_unit') && (c.tags || []).includes(e.summonRace) && cardAtk(c) <= e.maxAtk;
       let chosen = null, shown = null, pickedS = null;
       if (side === 'own') {   // 山札の上から見るカードを、画面の中央に表向きで並べて、その中から選ぶ
-        deckCount = deck.length - looked.length; updateDeck && updateDeck();
+        deckCount = Math.max(0, (testPlay ? dc0 : deck.length) - looked.length); updateDeck && updateDeck();
         shown = await centerDraw(looked, deckTopRect(), isTarget);
         if (run !== runId) return;
         pickedS = await centerPick(shown, { title: card.name + ' の効果', note: '山札の上から ' + looked.length + ' 枚を見ています。召喚する騎士を選びます(召喚しないこともできます)。', isTarget, cancelLabel: '召喚しない' });
@@ -489,7 +493,7 @@
         deck.push(...rest);
         const mixed = shuffled(deck);
         deck.length = 0; deck.push(...mixed);
-        if (side === 'own') { deckCount = deck.length; updateDeck && updateDeck(); await shuffleAnim('bfDeckPile', 1); }
+        if (side === 'own') { deckCount = testPlay ? dc0 : deck.length; updateDeck && updateDeck(); await shuffleAnim('bfDeckPile', 1); }
       }
       if (run !== runId) return;
       if (!chosen) { flashNote(who + (looked.some(isTarget) ? '召喚しませんでした' : '対象がいませんでした') + '(山札をシャッフル)'); return; }
@@ -2479,7 +2483,7 @@
   window.battleDev.hurtOwn = (z, i, n) => { field[z][i].damage = (field[z][i].damage || 0) + n; renderField(); };   // (テスト用。あとで消す)
   window.battleDev.setEther = (n) => { ether = n; renderEther(); updateDevButtons(); };   // (テスト用。あとで消す)
   window.battleDev.destroyOwn = (zone, index) => destroyUnit('own', field[zone][index]);   // (テスト用。あとで消す)
-  window.battleDev.own = () => ({ hand: handCards, deck: ownDeck, grave: ownGrave, mana: manaCards, renderAll: () => { renderHand(); renderMana(); deckCount = ownDeck.length; updateDeck(); renderPile(document.getElementById('bfGravePile'), ownGrave.length, ownGrave[ownGrave.length - 1]); document.getElementById('bfGrave').textContent = ownGrave.length; }, compassEffect, graveToMana, onEnter, openGrave });   // (テスト用。あとで消す)
+  window.battleDev.own = () => ({ hand: handCards, deck: ownDeck, grave: ownGrave, mana: manaCards, renderAll: () => { renderHand(); renderMana(); deckCount = ownDeck.length; updateDeck(); renderPile(document.getElementById('bfGravePile'), ownGrave.length, ownGrave[ownGrave.length - 1]); document.getElementById('bfGrave').textContent = ownGrave.length; }, compassEffect, graveToMana, onEnter, openGrave, summon: (card, z, i) => { draggedFrom.card = card; summon(z, i); }, castCard });   // (テスト用。あとで消す)
   window.battleDev.endGame = endGame;   // (テスト用。あとで消す)
   window.battleDev.oppState = () => ({ hand: oppHandCards, mana: oppMana, field: oppField, deck: oppDeck, grave: oppGrave, setEther: (n) => { oppEther = n; renderEther(undefined, n - 1); }, renderAll: () => { oppHandN = oppHandCards.length; renderOppHand(oppHandN); renderOppMana(); renderOppField(); } });   // (テスト用。あとで消す)
 
