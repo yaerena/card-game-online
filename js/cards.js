@@ -266,9 +266,9 @@ document.addEventListener('DOMContentLoaded', () => {
 // (本来は css/style.css に書く内容。大きいファイルなので、ここから後付けで上書きしている。
 //  style.css 側の該当の行を直したときは、ここの同じ行を消すこと)
 //   .bf-hit  : 場のカードのヒット数(⚔1など)は、カードの右下に出す
-//   .bf-cost : カードの左上の黄色いコストの丸は出さない(カードの絵にコストが描いてあるため)
+//   .has-image .bf-cost : 絵のあるカード(battle.js が has-image を付ける)は、左上の黄色いコストの丸を出さない(絵にコストが描いてあるため)。絵のないカードは、そのまま出す
 {
   const style = document.createElement('style');
-  style.textContent = '.bf-hit { left: auto; right: 0.2cqw; } .bf-cost { display: none; }';
+  style.textContent = '.bf-hit { left: auto; right: 0.2cqw; } .has-image .bf-cost { display: none; }';
   document.head.appendChild(style);
 }
