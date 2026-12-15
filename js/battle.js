@@ -2179,7 +2179,8 @@
     const graveLeft = ownGrave.length - list.length;
     const showGrave = (n, top) => { renderPile(document.getElementById('bfGravePile'), n, top); document.getElementById('bfGrave').textContent = n; };
     const startRect = graveTopRect();
-    showGrave(graveLeft, ownGrave.filter(c => !list.includes(c)).pop());
+    const graveBase = ownGrave.filter(c => !list.includes(c)).pop();
+    showGrave(graveLeft, graveBase);
     const shown = await centerDraw(list, startRect);
     if (run !== runId) return;
     // ② 1枚を選ぶ(選ばないこともできる)
@@ -2189,6 +2190,7 @@
     const rest = shown.filter(x => x !== picked);
     if (picked) {
       removeFromGrave('own', picked.card);
+      showGrave(graveLeft, graveBase);   // 戻る演出が墓地に着くまで、墓地の山は元のまま(残りのカードはまだ飛んでいる)
       sendToMana('own', picked.card);
       const el = [...document.querySelectorAll('#bfMana .bf-mana-card')].pop();
       if (el) el.style.visibility = 'hidden';
