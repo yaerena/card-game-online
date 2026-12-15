@@ -572,6 +572,21 @@
   const sleepMs = (ms) => new Promise(r => setTimeout(r, ms));
   // 山札などの上から、カードが1枚ずつ飛び出して、画面の中央に並び、表向きになる。枚数が多いときは小さくして複数の段に並べる。
   // isTarget があるとき、対象でないカードは暗くなって選べない。戻り値: [{ card, fly, w, h, tx, ty, sc, cur }]
+  // 動かす1枚のカード(裏面と、手札と同じ見た目の表面)を作る。(tx, ty) は、置く場所の中心
+  function makeCenterCard(card, w, h, tx, ty, sr) {
+    const fly = document.createElement('div');
+    fly.className = 'bf-fly bf-center-card';
+    fly.style.width = w + 'px'; fly.style.height = h + 'px';
+    fly.style.left = (tx - sr.left - w / 2) + 'px'; fly.style.top = (ty - sr.top - h / 2) + 'px';
+    fly.innerHTML = '<div class="bf-fly-back"></div><div class="bf-fly-front"><span class="bf-cost"></span><span class="bf-hand-number"></span><span class="bf-hand-name"></span><span class="bf-stat"></span></div>';
+    const front = fly.querySelector('.bf-fly-front');
+    front.querySelector('.bf-cost').textContent = cardCost(card);
+    front.querySelector('.bf-hand-number').textContent = card.number;
+    front.querySelector('.bf-hand-name').textContent = card.name;
+    if (card.atk != null && card.hp != null) setStat(front, cardAtk(card), cardAtk(card), cardHp(card), cardHp(card)); else front.querySelector('.bf-stat').remove();
+    decorateCard(front, card);
+    return { card, fly, w, h, tx, ty, sc: 1, cur: null };
+  }
   async function centerDraw(cards, startRect, isTarget) {
     const stage = document.getElementById('battleStage');
     const sr = stage.getBoundingClientRect();
@@ -596,20 +611,11 @@
       const row = Math.floor(i / cols), col = i % cols;
       const inRow = row < rows - 1 ? cols : n - cols * (rows - 1);
       const tx = cx + (col - (inRow - 1) / 2) * stepX, ty = cy + (row - (rows - 1) / 2) * stepY;
-      const fly = document.createElement('div');
-      fly.className = 'bf-fly bf-center-card';
-      fly.style.width = w + 'px'; fly.style.height = h + 'px';
-      fly.style.left = (tx - sr.left - w / 2) + 'px'; fly.style.top = (ty - sr.top - h / 2) + 'px';
-      fly.innerHTML = '<div class="bf-fly-back"></div><div class="bf-fly-front"><span class="bf-cost"></span><span class="bf-hand-number"></span><span class="bf-hand-name"></span><span class="bf-stat"></span></div>';
-      const front = fly.querySelector('.bf-fly-front');
-      front.querySelector('.bf-cost').textContent = cardCost(card);
-      front.querySelector('.bf-hand-number').textContent = card.number;
-      front.querySelector('.bf-hand-name').textContent = card.name;
-      if (card.atk != null && card.hp != null) setStat(front, cardAtk(card), cardAtk(card), cardHp(card), cardHp(card)); else front.querySelector('.bf-stat').remove();
-      decorateCard(front, card);
-      if (isTarget && !isTarget(card)) fly.classList.add('dim');
-      stage.appendChild(fly);
-      return { card, fly, w, h, tx, ty, sc, cur: null };
+      const s = makeCenterCard(card, w, h, tx, ty, sr);
+      if (isTarget && !isTarget(card)) s.fly.classList.add('dim');
+      stage.appendChild(s.fly);
+      s.sc = sc;
+      return s;
     });
     const gapMs = Math.min(220, 1500 / n);
     const anims = shown.map((s, i) => {
@@ -675,17 +681,18 @@
     await centerMove(s, { x: rect.left + rect.width / 2 - s.tx, y: rect.top + rect.height / 2 - s.ty, sc: Math.min(1, rect.width / s.w), rx: -180 }, 650, 'cubic-bezier(0.3, 0.2, 0.2, 1)');
     s.fly.remove();
   }
-  // 残ったカードをぜんぶ中央に1つの山にまとめて(裏向き)、その山ごと目的の山(rect)へ戻す
+  // 残ったカードをぜんぶ中央に1つの山にまとめて(表向きのまま・光はひかえめ)、その山ごと目的の山(rect)へ戻す
   async function centerGatherTo(list, rect) {
     if (!list.length) return;
+    list.forEach(s => { s.fly.classList.remove('pickable'); s.fly.classList.add('calm'); });
     const stage = document.getElementById('battleStage'), sr = stage.getBoundingClientRect();
     const mx = sr.left + sr.width / 2, my = sr.top + sr.height * 0.5;
-    await Promise.all(list.map((s, i) => centerMove(s, { x: mx - s.tx + (i % 5 - 2) * 1.2, y: my - s.ty - i * 0.8, sc: 1.1, rot: ((i * 37) % 9 - 4) * 0.8, rx: 0 }, 600, 'cubic-bezier(0.4, 0, 0.2, 1)', Math.min(i * 25, 500))));
+    await Promise.all(list.map((s, i) => centerMove(s, { x: mx - s.tx + (i % 5 - 2) * 1.2, y: my - s.ty - i * 0.8, sc: 1.1, rot: ((i * 37) % 9 - 4) * 0.8, rx: -180 }, 600, 'cubic-bezier(0.4, 0, 0.2, 1)', Math.min(i * 25, 500))));
     await sleepMs(250);
     await Promise.all(list.map((s, i) => {
       const ratio = Math.min(1, (rect.height / rect.width) / (s.h / s.w));
       const tilt = Math.acos(ratio) * 180 / Math.PI;
-      return centerMove(s, { x: rect.left + rect.width / 2 - s.tx, y: rect.top + rect.height / 2 - s.ty, sc: rect.width / s.w, rx: tilt }, 700, 'cubic-bezier(0.5, 0, 0.7, 1)');
+      return centerMove(s, { x: rect.left + rect.width / 2 - s.tx, y: rect.top + rect.height / 2 - s.ty, sc: rect.width / s.w, rx: -180 + tilt }, 700, 'cubic-bezier(0.5, 0, 0.7, 1)');
     }));
     list.forEach(s => s.fly.remove());
   }
@@ -786,7 +793,7 @@
   const PILE_H = 7.84;     // カードの高さ(cqw)
   const PILE_STEP = 0.16;  // 1枚ぶんの厚み(cqw)
   const PILE_TILT = 42;    // 手前に傾ける角度
-  function renderPile(container, count) {
+  function renderPile(container, count, topCard) {
     container.textContent = '';
     const thickness = count * PILE_STEP;
     const rad = PILE_TILT * Math.PI / 180;
@@ -810,6 +817,12 @@
       const layer = document.createElement('div');
       layer.className = 'bf-face bf-face-top';
       layer.style.transform = 'translateZ(' + ((i - (count - 1) / 2) * PILE_STEP) + 'cqw)';
+      if (topCard && i === count - 1) {   // 墓地は、いちばん上のカードが表向きで見える
+        layer.classList.add('faceup');
+        layer.innerHTML = '<b></b><span></span>';
+        layer.querySelector('b').textContent = topCard.number;
+        layer.querySelector('span').textContent = topCard.name;
+      }
       box.appendChild(layer);
     }
     container.appendChild(box);
@@ -2048,11 +2061,11 @@
   function cardToGrave(side, card) {
     if (side === 'own') {
       ownGrave.push(card);
-      renderPile(document.getElementById('bfGravePile'), ownGrave.length);
+      renderPile(document.getElementById('bfGravePile'), ownGrave.length, card);
       document.getElementById('bfGrave').textContent = ownGrave.length;
     } else {
       oppGrave.push(card);
-      renderPile(document.getElementById('oppGravePile'), OPP_PILE_LOOK);   // 相手の墓地の枚数は見せない
+      renderPile(document.getElementById('oppGravePile'), OPP_PILE_LOOK, card);   // 相手の墓地の枚数は見せない
     }
   }
   // side のライフを hit 枚ぶん減らし、減ったカードを順に処理する
@@ -2137,7 +2150,7 @@
   function removeFromGrave(side, card) {
     if (side === 'own') {
       const i = ownGrave.indexOf(card); if (i >= 0) ownGrave.splice(i, 1);
-      renderPile(document.getElementById('bfGravePile'), ownGrave.length);
+      renderPile(document.getElementById('bfGravePile'), ownGrave.length, ownGrave[ownGrave.length - 1]);
       document.getElementById('bfGrave').textContent = ownGrave.length;
     } else {
       const i = oppGrave.indexOf(card); if (i >= 0) oppGrave.splice(i, 1);
@@ -2160,9 +2173,9 @@
     if (!list.length) { flashNote(card.name + ' の効果: 墓地にカードがありません'); return; }
     // ① 墓地のカードを、ぜんぶ画面の中央に表向きで出す(墓地の山は、そのぶん減って見える)
     const graveLeft = ownGrave.length - list.length;
-    const showGrave = (n) => { renderPile(document.getElementById('bfGravePile'), n); document.getElementById('bfGrave').textContent = n; };
+    const showGrave = (n, top) => { renderPile(document.getElementById('bfGravePile'), n, top); document.getElementById('bfGrave').textContent = n; };
     const startRect = graveTopRect();
-    showGrave(graveLeft);
+    showGrave(graveLeft, ownGrave.filter(c => !list.includes(c)).pop());
     const shown = await centerDraw(list, startRect);
     if (run !== runId) return;
     // ② 1枚を選ぶ(選ばないこともできる)
@@ -2179,7 +2192,8 @@
       if (el) el.style.visibility = '';
     } else flashNote('マナゾーンには置きませんでした');
     await centerGatherTo(rest, graveTopRect());
-    showGrave(ownGrave.length);
+    rest.forEach(x => { const i = ownGrave.indexOf(x.card); if (i >= 0) { ownGrave.splice(i, 1); ownGrave.push(x.card); } });   // 山に積んだ順に、墓地の並びも合わせる
+    showGrave(ownGrave.length, ownGrave[ownGrave.length - 1]);
   }
   // 破壊されたカードを、墓地ではなくマナゾーンへ、レスト状態で置く。次のスタンドフェイズでスタンドに戻る
   function sendToMana(side, card) {
@@ -2187,11 +2201,35 @@
     else { oppMana.push({ card, tapped: true, locked: false }); renderOppMana(); }
     flashNote((side === 'own' ? '' : '相手の') + card.name + ' は、マナゾーンに置かれました');
   }
+  // 場のユニット(el)が、表向きのまま、そのまま墓地の山へ飛んでいく
+  async function unitToGraveAnim(side, card, el) {
+    const stage = document.getElementById('battleStage');
+    const sr = stage.getBoundingClientRect();
+    const hand = document.getElementById('bfHand');
+    const probe = document.createElement('div'); probe.className = 'bf-hand-card'; probe.style.visibility = 'hidden'; hand.appendChild(probe);
+    const w = probe.offsetWidth, h = probe.offsetHeight; probe.remove();
+    const from = el.getBoundingClientRect();
+    const rect = pileTopRect(side === 'own' ? 'bfGravePile' : 'oppGravePile');
+    const s = makeCenterCard(card, w, h, from.left + from.width / 2, from.top + from.height / 2, sr);
+    s.fly.classList.add('calm');
+    stage.appendChild(s.fly);
+    s.sc = Math.min(1.2, from.width / w);
+    s.cur = flyT(0, 0, s.sc, side === 'opp' ? 180 : 0, -180);
+    s.fly.style.transform = s.cur;
+    el.style.visibility = 'hidden';
+    const ratio = Math.min(1, (rect.height / rect.width) / (h / w));
+    const tilt = Math.acos(ratio) * 180 / Math.PI;
+    await sleepMs(120);
+    await centerMove(s, { x: rect.left + rect.width / 2 - s.tx, y: rect.top + rect.height / 2 - s.ty, sc: rect.width / w, rot: side === 'opp' ? 180 : 0, rx: -180 + tilt }, 650, 'cubic-bezier(0.5, 0, 0.7, 1)');
+    s.fly.remove();
+  }
   async function destroyUnit(side, entry) {
     const loc = locate(side, entry);
     if (!loc) return;
     const el = fieldEl(side, entry);
-    if (el) {
+    const toGrave = !((side === 'own' && ['anima', 'ace'].includes(getCardType(entry.card))) || (side === 'opp' && cpuGame && ['anima', 'ace'].includes(getCardType(entry.card))) || (entry.card.onDestroy && entry.card.onDestroy.toMana));
+    if (el && toGrave) await unitToGraveAnim(side, entry.card, el);   // 破壊されたユニットは、その場から直接墓地へ飛んでいく
+    else if (el) {
       await el.animate([
         { opacity: 1, filter: 'brightness(1)', transform: getComputedStyle(el).transform },
         { opacity: 0, filter: 'brightness(3)', transform: 'scale(1.25)' }
@@ -2441,7 +2479,7 @@
   window.battleDev.hurtOwn = (z, i, n) => { field[z][i].damage = (field[z][i].damage || 0) + n; renderField(); };   // (テスト用。あとで消す)
   window.battleDev.setEther = (n) => { ether = n; renderEther(); updateDevButtons(); };   // (テスト用。あとで消す)
   window.battleDev.destroyOwn = (zone, index) => destroyUnit('own', field[zone][index]);   // (テスト用。あとで消す)
-  window.battleDev.own = () => ({ hand: handCards, deck: ownDeck, grave: ownGrave, mana: manaCards, renderAll: () => { renderHand(); renderMana(); deckCount = ownDeck.length; updateDeck(); renderPile(document.getElementById('bfGravePile'), ownGrave.length); document.getElementById('bfGrave').textContent = ownGrave.length; }, compassEffect, graveToMana, onEnter, openGrave });   // (テスト用。あとで消す)
+  window.battleDev.own = () => ({ hand: handCards, deck: ownDeck, grave: ownGrave, mana: manaCards, renderAll: () => { renderHand(); renderMana(); deckCount = ownDeck.length; updateDeck(); renderPile(document.getElementById('bfGravePile'), ownGrave.length, ownGrave[ownGrave.length - 1]); document.getElementById('bfGrave').textContent = ownGrave.length; }, compassEffect, graveToMana, onEnter, openGrave });   // (テスト用。あとで消す)
   window.battleDev.endGame = endGame;   // (テスト用。あとで消す)
   window.battleDev.oppState = () => ({ hand: oppHandCards, mana: oppMana, field: oppField, deck: oppDeck, grave: oppGrave, setEther: (n) => { oppEther = n; renderEther(undefined, n - 1); }, renderAll: () => { oppHandN = oppHandCards.length; renderOppHand(oppHandN); renderOppMana(); renderOppField(); } });   // (テスト用。あとで消す)
 

@@ -929,6 +929,9 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   border: 0.14cqw solid #c9b27a; border-radius: 0.5cqw;
   background: var(--card-back-bg);
 }
+.bf-face-top.faceup { background: var(--card-face); color: #f4d99a; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; overflow: hidden; }
+.bf-face-top.faceup b { font-size: 1.5cqw; font-weight: 900; line-height: 1.1; }
+.bf-face-top.faceup span { font-size: 0.55cqw; color: #e8f1ff; line-height: 1.1; padding: 0 0.2cqw; }
 .bf-mana-row { height: 11.4cqw; }
 .bf-mana-card { width: 3.8cqw; height: 5.3cqw; font-size: 1.3cqw; }
 
@@ -1441,5 +1444,6 @@ select.friend-search option{background:#0b1933;color:#fff}
 .bf-center-card > div { box-shadow: 0 0 1.2cqw rgba(255, 220, 130, 0.85); }
 .bf-center-card.pickable { cursor: pointer; }
 .bf-center-card.pickable:hover > div { box-shadow: 0 0 1.8cqw 0.3cqw #fff3b0; filter: brightness(1.18); }
+.bf-center-card.calm > div { box-shadow: 0 0 0.3cqw rgba(255, 220, 130, 0.3); }
 .bf-center-card.dim > div { box-shadow: none; filter: brightness(0.4); }
 .bf-center-card .bf-fly-front { overflow: visible; }
