@@ -460,15 +460,20 @@
         const cands = looked.filter(isTarget);
         const pre = (c) => oppHandCards.some(a => a.evolveFrom === c.id) && !oppAceBase(c) ? 1 : 0;
         chosen = cands.sort((a, b) => pre(b) - pre(a) || cardAtk(b) - cardAtk(a))[0] || null;
+        flashNote(who + '山札の上から ' + looked.length + ' 枚を見ています');
+        shown = await centerDraw(looked, pileTopRect('oppDeckPile'), null, { faceDown: true });   // こちらからは裏向きのカードが飛んで、選んでいるのが見える
+        pickedS = chosen ? shown.find(x => x.card === chosen) : null;
+        await oppPickAnim(pickedS);
       } else chosen = looked.find(isTarget) || null;
       if (run !== runId) return;
       // 召喚する枠: 自分は、空いている枠から自分で選ぶ(空きが1つだけなら、そこに出る)。相手は自動で、手前の空きに出る
       // 自分のときは、選ばなかったカードを先に山札へ戻し、選んだカードは脇にどけておく(盤面の枠が見えるように)
       let slot = null;
-      if (side === 'own' && shown) {
+      if (shown) {
         const others = shown.filter(x => x !== pickedS);
-        const back = Promise.all(others.map((x, i) => centerToRect(x, deckTopRect(), 650, i * 40)));
-        if (pickedS && empties.length > 1) {
+        const dRect = () => pileTopRect(side === 'own' ? 'bfDeckPile' : 'oppDeckPile');
+        const back = Promise.all(others.map((x, i) => centerToRect(x, dRect(), 650, i * 40)));
+        if (side === 'own' && pickedS && empties.length > 1) {
           const sr = document.getElementById('battleStage').getBoundingClientRect();
           await Promise.all([back, centerMove(pickedS, { x: sr.left + sr.width * 0.1 - pickedS.tx, y: sr.top + sr.height * 0.5 - pickedS.ty, sc: 1.4, rx: -180 }, 500)]);
         } else await back;
@@ -486,7 +491,11 @@
           renderField({ zone: slot.zone, index: slot.index });
           const el = document.getElementById(fieldBoxId('own', slot.zone)).children[slot.index];
           if (pickedS) { if (el) el.style.visibility = 'hidden'; await centerToSlot(pickedS, (el || document.getElementById('battleStage')).getBoundingClientRect()); if (el) el.style.visibility = ''; }
-        } else renderOppField({ zone: slot.zone, index: slot.index });
+        } else {
+          renderOppField({ zone: slot.zone, index: slot.index });
+          const el = document.getElementById(fieldBoxId('opp', slot.zone)).children[slot.index];
+          if (pickedS) { if (el) el.style.visibility = 'hidden'; await centerToSlot(pickedS, (el || document.getElementById('battleStage')).getBoundingClientRect()); if (el) el.style.visibility = ''; }
+        }
         await wait(700);
         if (run !== runId) return;
       }
@@ -530,14 +539,24 @@
   // 山札の上から2枚を見て、1枚を手札に加え、もう1枚を山札の一番下に置く(運命の羅針盤)。
   // 山札が1枚だけなら、その1枚を手札に加える。山札がないか、手札が上限なら発動しない。相手のCPUはサポートを発動しないので、いまは自分の側だけ
   async function compassEffect(side, card, e) {
-    if (side !== 'own') {   // CPU: 見た中で、いちばん価値の高い1枚を手札に加える
+    if (side !== 'own') {   // CPU: 見た中で、いちばん価値の高い1枚を手札に加える(こちらからは、裏向きのカードが飛んで選ぶのが見える)
       if (!oppDeck.length || oppHandCards.length >= MAX_HAND) return;
       const look = oppDeck.splice(0, e.look || 2);
       const chosen = look.slice().sort((a, b) => cpuValue(b) - cpuValue(a))[0];
+      flashNote('相手の' + card.name + ' の効果: 山札の上から' + look.length + '枚を見ています');
+      const shown = await centerDraw(look, pileTopRect('oppDeckPile'), null, { faceDown: true });
+      const pickedS = shown.find(x => x.card === chosen);
+      await oppPickAnim(pickedS);
       look.filter(c => c !== chosen).forEach(c => oppDeck.push(c));
       oppHandCards.push(chosen); oppHandN = oppHandCards.length; renderOppHand(oppHandN);
-      flashNote('相手の' + card.name + ' の効果: 山札の上から' + look.length + '枚を見て、1枚を手札に加えました');
-      await sleep(700);
+      const el = oppHandNewEl(); if (el) el.style.visibility = 'hidden';
+      const r = (el || document.getElementById('oppHand')).getBoundingClientRect();
+      await Promise.all([
+        centerMove(pickedS, { x: r.left + r.width / 2 - pickedS.tx, y: r.top + r.height / 2 - pickedS.ty, sc: Math.min(1, r.width / pickedS.w), rx: 0 }, 700, 'cubic-bezier(0.3, 0.2, 0.2, 1)').then(() => pickedS.fly.remove()),
+        ...shown.filter(x => x !== pickedS).map(x => centerToRect(x, pileTopRect('oppDeckPile'), 700))
+      ]);
+      if (el) el.style.visibility = '';
+      flashNote('相手の' + card.name + ' の効果: 1枚を手札に加えました');
       return;
     }
     const run = runId;
@@ -594,7 +613,8 @@
     decorateCard(front, card);
     return { card, fly, w, h, tx, ty, sc: 1, cur: null };
   }
-  async function centerDraw(cards, startRect, isTarget) {
+  async function centerDraw(cards, startRect, isTarget, opt) {
+    const faceDown = !!(opt && opt.faceDown);   // 相手が見るときは、こちらからは裏面のまま(めくらない)
     const stage = document.getElementById('battleStage');
     const sr = stage.getBoundingClientRect();
     const hand = document.getElementById('bfHand');
@@ -626,7 +646,7 @@
     });
     const gapMs = Math.min(220, 1500 / n);
     const anims = shown.map((s, i) => {
-      s.cur = flyT(0, 0, sc, 0, -180);
+      s.cur = flyT(0, 0, sc, 0, faceDown ? 0 : -180);
       return s.fly.animate([
         { transform: flyT(startRect.left + startRect.width / 2 - s.tx, startRect.top + startRect.height / 2 - s.ty, startRect.width / w, 0, tilt), offset: 0, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' },
         { transform: s.cur, offset: 1 }
@@ -673,6 +693,15 @@
     return centerMove(s, { x: rect.left + rect.width / 2 - s.tx, y: rect.top + rect.height / 2 - s.ty, sc: rect.width / s.w, rx: tilt }, ms, 'cubic-bezier(0.5, 0, 0.7, 1)', delay).then(() => s.fly.remove());
   }
   const centerToDeck = (s) => centerToRect(s, deckTopRect(), 700);
+  // 相手が見ているカードの中から1枚を選ぶ様子: 少し考えてから、選んだ1枚が持ち上がる
+  async function oppPickAnim(s) {
+    await sleepMs(700);
+    if (!s) return;
+    await centerMove(s, { x: 0, y: -14, sc: s.sc * 1.08, rx: 0 }, 350);
+    await sleepMs(250);
+  }
+  // 相手の手札の、いちばん新しい1枚(空きの場所)を隠しておいて、その場所の枠を返す
+  const oppHandNewEl = () => document.getElementById('oppHand').lastElementChild;
   // 選んだカードが、中央から手札の空きへ飛んでいく
   async function centerToHand(s) {
     handCards.push(s.card); renderHand(); updateDevButtons();
@@ -689,17 +718,17 @@
     s.fly.remove();
   }
   // 残ったカードをぜんぶ中央に1つの山にまとめて(表向きのまま・光はひかえめ)、その山ごと目的の山(rect)へ戻す
-  async function centerGatherTo(list, rect) {
+  async function centerGatherTo(list, rect, faceDown) {
     if (!list.length) return;
     list.forEach(s => { s.fly.classList.remove('pickable'); s.fly.classList.add('calm'); });
     const stage = document.getElementById('battleStage'), sr = stage.getBoundingClientRect();
     const mx = sr.left + sr.width / 2, my = sr.top + sr.height * 0.5;
-    await Promise.all(list.map((s, i) => centerMove(s, { x: mx - s.tx + (i % 5 - 2) * 1.2, y: my - s.ty - i * 0.8, sc: 1.1, rot: ((i * 37) % 9 - 4) * 0.8, rx: -180 }, 600, 'cubic-bezier(0.4, 0, 0.2, 1)', Math.min(i * 25, 500))));
+    await Promise.all(list.map((s, i) => centerMove(s, { x: mx - s.tx + (i % 5 - 2) * 1.2, y: my - s.ty - i * 0.8, sc: 1.1, rot: ((i * 37) % 9 - 4) * 0.8, rx: faceDown ? 0 : -180 }, 600, 'cubic-bezier(0.4, 0, 0.2, 1)', Math.min(i * 25, 500))));
     await sleepMs(250);
     await Promise.all(list.map((s, i) => {
       const ratio = Math.min(1, (rect.height / rect.width) / (s.h / s.w));
       const tilt = Math.acos(ratio) * 180 / Math.PI;
-      return centerMove(s, { x: rect.left + rect.width / 2 - s.tx, y: rect.top + rect.height / 2 - s.ty, sc: rect.width / s.w, rx: -180 + tilt }, 700, 'cubic-bezier(0.5, 0, 0.7, 1)');
+      return centerMove(s, { x: rect.left + rect.width / 2 - s.tx, y: rect.top + rect.height / 2 - s.ty, sc: rect.width / s.w, rx: (faceDown ? 0 : -180) + tilt }, 700, 'cubic-bezier(0.5, 0, 0.7, 1)');
     }));
     list.forEach(s => s.fly.remove());
   }
@@ -1554,6 +1583,7 @@
   }
 
   async function startGame(opts) {
+    clearShattered();
     const tut = !!(opts && opts.tutorial === true);
     cpuGame = (opts && opts.cpu) || null;
     if (busy) return;
@@ -2166,13 +2196,22 @@
   // 墓地から1枚を選んで、レスト状態でマナゾーンに置く(魔力回収の護符)。発動したカード自身は選べない。
   // 相手のCPUはサポートを発動しないので、いまは自分の側だけ
   async function graveToMana(side, card) {
-    if (side !== 'own') {   // CPU: 墓地でいちばん価値の高い1枚を、マナゾーンへ
+    if (side !== 'own') {   // CPU: 墓地でいちばん価値の高い1枚を、マナゾーンへ(こちらからは、裏向きのカードが飛んで選ぶのが見える)
       const l = oppGrave.filter(c => c !== card);
       if (!l.length) return;
       const best = l.slice().sort((a, b) => cpuValue(b) - cpuValue(a))[0];
+      flashNote('相手の' + card.name + ' の効果: 墓地を見ています');
+      const shown = await centerDraw(l, pileTopRect('oppGravePile'), null, { faceDown: true });
+      const pickedS = shown.find(x => x.card === best);
+      await oppPickAnim(pickedS);
       removeFromGrave('opp', best);
       sendToMana('opp', best);
-      await sleep(700);
+      const el = [...document.querySelectorAll('#oppMana .bf-mana-card')].pop();
+      if (el) el.style.visibility = 'hidden';
+      await centerToSlot(pickedS, (el || document.getElementById('oppMana')).getBoundingClientRect());
+      if (el) el.style.visibility = '';
+      await centerGatherTo(shown.filter(x => x !== pickedS), pileTopRect('oppGravePile'), true);
+      renderPile(document.getElementById('oppGravePile'), OPP_PILE_LOOK, oppGrave[oppGrave.length - 1]);
       return;
     }
     const run = runId;
@@ -2447,12 +2486,91 @@
     await damageLife('opp', entryHit(atkEntry), run);
   }
 
+  // ===== 敗北の演出: 負けた側のカードが、ぜんぶパリンと割れて砕け散る =====
+  // 手札・マナ・場・山札・墓地・ライフ・チェーンのカードに、ひびが入って、ガラスのように割れて飛び散る
+  const SHATTER_TARGETS = {
+    own: [['#bfHand > *', 'face'], ['#bfMana .bf-mana-card', 'face'], ['#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled', 'face'], ['#bfLife .bf-life-card', 'back'], ['#bfChainSlot.filled', 'back'], ['#bfDeckPile', 'back'], ['#bfGravePile', 'face']],
+    opp: [['#oppHand > *', 'back'], ['#oppMana .bf-mana-card', 'face'], ['#oppAttack .bf-slot.filled, #oppStandby .bf-slot.filled', 'face'], ['#oppLife .bf-life-card', 'back'], ['#oppChainSlot.filled', 'back'], ['#oppDeckPile', 'back'], ['#oppGravePile', 'face']]
+  };
+  const clearShattered = () => document.querySelectorAll('.shattered').forEach(e => e.classList.remove('shattered'));
+  async function shatterSide(side) {
+    const stage = document.getElementById('battleStage');
+    const sr = stage.getBoundingClientRect();
+    const items = [];
+    SHATTER_TARGETS[side].forEach(([sel, look]) => document.querySelectorAll(sel).forEach(el => {
+      if (el.classList.contains('bf-pile-empty')) return;
+      const r = el.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) return;
+      items.push({ el, r, look });
+    }));
+    if (!items.length) return;
+    const layer = document.createElement('div');
+    layer.style.cssText = 'position:absolute;inset:0;z-index:90;pointer-events:none;overflow:visible';
+    stage.appendChild(layer);
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    const cx = sr.left + sr.width / 2, cy = sr.top + sr.height / 2;
+    const parts = [];   // { wrap, shards:[{el, dx, dy, rot}], back }
+    items.forEach(({ el, r, look }) => {
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'position:absolute;left:' + (r.left - sr.left) + 'px;top:' + (r.top - sr.top) + 'px;width:' + r.width + 'px;height:' + r.height + 'px';
+      const glow = document.createElement('div');   // ひびの間から光がもれる
+      glow.style.cssText = 'position:absolute;inset:0;background:#fff;border-radius:4px;opacity:0.0';
+      wrap.appendChild(glow);
+      // 辺の上の点(角と、ばらつかせた途中の点)と、中心に近い点から、三角形に割る
+      const pts = [[0, 0], [rnd(30, 70), 0], [100, 0], [100, rnd(30, 70)], [100, 100], [rnd(30, 70), 100], [0, 100], [0, rnd(30, 70)]];
+      const c = [rnd(35, 65), rnd(35, 65)];
+      const shards = pts.map((pt, i) => {
+        const q = pts[(i + 1) % pts.length];
+        const el2 = document.createElement('div');
+        el2.style.cssText = 'position:absolute;inset:0;box-sizing:border-box;clip-path:polygon(' + c[0] + '% ' + c[1] + '%,' + pt[0] + '% ' + pt[1] + '%,' + q[0] + '% ' + q[1] + '%);' +
+          (look === 'back' ? 'background:var(--card-back-bg);' : 'background:linear-gradient(160deg,#5a45a8,#2c1d62);') + 'border:2px solid #e6d092;border-radius:4px;';
+        wrap.appendChild(el2);
+        const mx = (c[0] + pt[0] + q[0]) / 3 - 50, my = (c[1] + pt[1] + q[1]) / 3 - 50;   // 破片の向き(中心から外へ)
+        return { el: el2, mx, my };
+      });
+      layer.appendChild(wrap);
+      el.classList.add('shattered');   // 割れたあとは、次のゲームを始めるまで見えない
+      parts.push({ wrap, glow, shards, r });
+    });
+    // ① 衝撃: 画面が白くひかって揺れ、カードにひびが入る(ひびの間が白くひかる)
+    const flash = document.createElement('div');
+    flash.style.cssText = 'position:absolute;inset:0;background:#fff;opacity:0';
+    layer.appendChild(flash);
+    flash.animate([{ opacity: 0.75 }, { opacity: 0 }], { duration: 320, easing: 'ease-out' });
+    stage.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-8px,5px)' }, { transform: 'translate(7px,-6px)' }, { transform: 'translate(-5px,-3px)' }, { transform: 'translate(3px,4px)' }, { transform: 'translate(0,0)' }], { duration: 420 });
+    parts.forEach(({ glow, shards }) => {
+      glow.animate([{ opacity: 0 }, { opacity: 0.9 }], { duration: 380, fill: 'forwards' });
+      shards.forEach(sh => sh.el.animate([{ transform: 'translate(0,0) scale(1)' }, { transform: 'translate(' + sh.mx * 0.06 + 'px,' + sh.my * 0.06 + 'px) scale(0.985)' }], { duration: 380, fill: 'forwards', easing: 'ease-out' }));
+    });
+    await sleepMs(480);
+    // ② パリン: 破片が外へ飛び散って、落ちながら回って消える
+    const anims = [];
+    parts.forEach(({ wrap, glow, shards, r }) => {
+      glow.animate([{ opacity: 0.9 }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
+      const wcx = r.left + r.width / 2, wcy = r.top + r.height / 2;
+      const ox = (wcx - cx) * 0.25, oy = (wcy - cy) * 0.15;   // 画面の中心から外へも、少し広がる
+      const delay = rnd(0, 220);
+      shards.forEach(sh => {
+        const dist = rnd(0.7, 2.0), fall = rnd(90, 320);
+        const dx = sh.mx * dist * 1.6 + ox + rnd(-20, 20), dy = sh.my * dist * 1.6 + oy + fall;
+        const rot = rnd(-260, 260), dur = rnd(900, 1500);
+        anims.push(sh.el.animate([
+          { transform: 'translate(' + sh.mx * 0.06 + 'px,' + sh.my * 0.06 + 'px) rotate(0deg) scale(0.985)', opacity: 1, offset: 0 },
+          { opacity: 1, offset: 0.55 },
+          { transform: 'translate(' + dx + 'px,' + dy + 'px) rotate(' + rot + 'deg) scale(0.8)', opacity: 0, offset: 1 }
+        ], { duration: dur, delay, easing: 'cubic-bezier(0.2, 0.55, 0.4, 1)', fill: 'forwards' }).finished.catch(() => null));
+      });
+    });
+    await Promise.all(anims);
+    layer.remove();
+  }
   // 勝敗: 直接攻撃が通った側の勝ち
   async function endGame(win) {
     runId++;                                              // 動いている流れを止める
     blockPicker = null;
     turn.my = false; turn.phase = null; turn.oppPhase = null; nextResolve = null;
     updateDevButtons();
+    await shatterSide(win ? 'opp' : 'own');   // 負けた側のカードが、ぜんぶ割れる
     const o = overlayEl();
     o.textContent = '';
     const banner = document.createElement('div');
@@ -2488,7 +2606,7 @@
   window.battleDev.hurtOwn = (z, i, n) => { field[z][i].damage = (field[z][i].damage || 0) + n; renderField(); };   // (テスト用。あとで消す)
   window.battleDev.setEther = (n) => { ether = n; renderEther(); updateDevButtons(); };   // (テスト用。あとで消す)
   window.battleDev.destroyOwn = (zone, index) => destroyUnit('own', field[zone][index]);   // (テスト用。あとで消す)
-  window.battleDev.own = () => ({ hand: handCards, deck: ownDeck, grave: ownGrave, mana: manaCards, renderAll: () => { renderHand(); renderMana(); deckCount = ownDeck.length; updateDeck(); renderPile(document.getElementById('bfGravePile'), ownGrave.length, ownGrave[ownGrave.length - 1]); document.getElementById('bfGrave').textContent = ownGrave.length; }, compassEffect, graveToMana, onEnter, openGrave, summon: (card, z, i) => { draggedFrom.card = card; summon(z, i); }, castCard, setChain: (card) => { draggedFrom.card = card; return setChain(card); } });   // (テスト用。あとで消す)
+  window.battleDev.own = () => ({ hand: handCards, deck: ownDeck, grave: ownGrave, mana: manaCards, renderAll: () => { renderHand(); renderMana(); deckCount = ownDeck.length; updateDeck(); renderPile(document.getElementById('bfGravePile'), ownGrave.length, ownGrave[ownGrave.length - 1]); document.getElementById('bfGrave').textContent = ownGrave.length; }, compassEffect, graveToMana, onEnter, openGrave, shatterSide, summon: (card, z, i) => { draggedFrom.card = card; summon(z, i); }, castCard, setChain: (card) => { draggedFrom.card = card; return setChain(card); } });   // (テスト用。あとで消す)
   window.battleDev.endGame = endGame;   // (テスト用。あとで消す)
   window.battleDev.oppState = () => ({ hand: oppHandCards, mana: oppMana, field: oppField, deck: oppDeck, grave: oppGrave, setEther: (n) => { oppEther = n; renderEther(undefined, n - 1); }, renderAll: () => { oppHandN = oppHandCards.length; renderOppHand(oppHandN); renderOppMana(); renderOppField(); } });   // (テスト用。あとで消す)
 
@@ -2952,6 +3070,7 @@
     else stage.style.removeProperty('--card-back-bg');
   }
   function openBattle() {
+    clearShattered();
     applySleeve(null);
     tutStop(); TUT.on = false; screen.classList.remove('tutorial-mode');
     runId++;
@@ -2982,6 +3101,7 @@
   }
 
   function closeBattle() {
+    clearShattered();
     tutStop(); TUT.on = false; screen.classList.remove('tutorial-mode');
     runId++;               // 動いている開始の流れがあれば止める
     nextResolve = null;
@@ -2995,6 +3115,7 @@
   window.startTutorialBattle = () => { openBattle(); startGame({ tutorial: true }); };
   // CPU戦: cfg = { level, cpuDeck('random'か、CPU_DECKS の id), myIds(自分の編成のカードid) }
   window.startCpuBattle = (cfg) => {
+    clearShattered();
     const level = CPU_LEVELS.find(l => l.id === cfg.level) || CPU_LEVELS[1];
     const decks = cfg.cpuDeck === 'random' ? CPU_DECKS : CPU_DECKS.filter(d => d.id === cfg.cpuDeck);
     const deck = (decks.length ? decks : CPU_DECKS)[Math.floor(Math.random() * (decks.length || CPU_DECKS.length))];

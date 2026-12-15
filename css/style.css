@@ -1451,3 +1451,6 @@ select.friend-search option{background:#0b1933;color:#fff}
 .bf-center-card.calm > div { box-shadow: 0 0 0.3cqw rgba(255, 220, 130, 0.3); }
 .bf-center-card.dim > div { box-shadow: none; filter: brightness(0.4); }
 .bf-center-card .bf-fly-front { overflow: visible; }
+
+/* 敗北で割れたカード(次のゲームを始めるまで見えない) */
+.shattered { visibility: hidden !important; }
