@@ -218,3 +218,46 @@ const SMITH_SLOTS = [
   { id: 'wall1', slot: 'wall' }, { id: 'wall2', slot: 'wall' }, { id: 'barrel1', slot: 'floor' }
 ];
 
+// ===== カードの絵(CARDS の image)を画面に出す =====
+// image があるカードは、図鑑・バッグ・開封結果・デッキ編集(左右)・拡大表示で、番号の代わりに絵を貼る。
+// image がないカードは、これまでどおりの表示のまま。
+// (表示のコードは lobby.js にあるが、大きいファイルなので、ここから後付けで絵を差し込んでいる)
+function applyCardArt(el, card, show) {
+  if (!el) return;
+  const on = !!(show && card && card.image);
+  el.classList.toggle('has-art', on);
+  el.style.background = on ? 'url("' + encodeURI(card.image) + '") center / 100% 100% no-repeat' : '';
+}
+
+// 一覧(図鑑・バッグ・開封結果・デッキ編集の右)と、デッキ編集の左の枠にある、持っているカードの面に絵を貼る
+function decorateCardArt(root) {
+  const paint = (face, nameEl) => {
+    if (!face || !nameEl || face.classList.contains('has-art')) return;
+    const card = CARDS.find(c => c.name === nameEl.textContent);
+    if (!card || !card.image) return;
+    Array.from(face.childNodes).forEach(node => { if (node.nodeType === Node.TEXT_NODE) node.remove(); });   // 番号の文字を消す(「×4」などの枚数の表示は残す)
+    applyCardArt(face, card, true);
+  };
+  root.querySelectorAll('.zukan-item').forEach(item => paint(item.querySelector('.card-face.owned'), item.querySelector('.zukan-name')));
+  root.querySelectorAll('.deck-slot.filled').forEach(slot => paint(slot.querySelector('.deck-slot-frame'), slot.querySelector('.deck-slot-name')));
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  // 一覧が作り直されるたびに、絵を貼り直す
+  ['zukanList', 'ownedCardList', 'bagItems', 'openResultList', 'deckEditDeckArea'].forEach(id => {
+    const root = document.getElementById(id);
+    if (!root) return;
+    new MutationObserver(() => decorateCardArt(root)).observe(root, { childList: true, subtree: true });
+  });
+  // 拡大表示(カードをクリックしたとき)
+  if (typeof window.openCardZoom === 'function') {
+    const originalZoom = window.openCardZoom;
+    window.openCardZoom = function (card, opts) {
+      originalZoom.apply(this, arguments);
+      const owned = !!(opts && opts.reveal) || (typeof isCardOwned === 'function' && isCardOwned(card));
+      const front = document.getElementById('zoomFront');
+      applyCardArt(front, card, owned);
+      if (front && owned && card.image) front.textContent = '';
+    };
+  }
+});
