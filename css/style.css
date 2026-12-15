@@ -911,7 +911,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 }
 .bf-mana-card.tapped { transform: rotate(90deg); opacity: 0.8; }
 /* 墓地一覧 */
-.bf-modal { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(2, 8, 24, 0.7); }
+.bf-modal { position: absolute; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; background: rgba(2, 8, 24, 0.7); }
 .bf-modal.hidden { display: none; }
 .bf-modal-card { width: min(70%, 90cqw); max-height: 80%; display: flex; flex-direction: column; border: 2px solid #c9b27a; border-radius: 12px; background: linear-gradient(#0e1d3a, #08142b); }
 .bf-modal-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; font-size: 1.2rem; font-weight: 800; }
@@ -1437,7 +1437,9 @@ select.friend-search option{background:#0b1933;color:#fff}
 .smith-pick-empty{margin:10px 0;line-height:1.7;color:#cfd8f0}
 
 /* 運命の羅針盤: 山札から引いたカードを画面の中央に並べて、1枚を選ぶ */
-.bf-center-card { filter: drop-shadow(0 0 1.2cqw rgba(255, 220, 130, 0.85)); }
+/* 中央に並べるカード。光らせるのは filter ではなく、表と裏それぞれの box-shadow(filter を付けると3Dが平らになって、裏面しか見えなくなる) */
+.bf-center-card > div { box-shadow: 0 0 1.2cqw rgba(255, 220, 130, 0.85); }
 .bf-center-card.pickable { cursor: pointer; }
-.bf-center-card.pickable:hover { filter: drop-shadow(0 0 1.8cqw #fff3b0) brightness(1.18); }
-.bf-center-sub { position: absolute; left: 4%; right: 4%; bottom: 5%; font-size: 0.8cqw; line-height: 1.2; text-align: center; color: #f4d99a; }
+.bf-center-card.pickable:hover > div { box-shadow: 0 0 1.8cqw 0.3cqw #fff3b0; filter: brightness(1.18); }
+.bf-center-card.dim > div { box-shadow: none; filter: brightness(0.4); }
+.bf-center-card .bf-fly-front { overflow: visible; }
