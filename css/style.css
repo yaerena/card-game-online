@@ -1054,7 +1054,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-coin-face.tails { transform: rotateX(180deg); background: radial-gradient(circle at 35% 30%, #e8eefc, #a9b8d6 55%, #6f7f9f); border-color: #8392b2; color: #26324f; }
 .bf-coin-label { font-size: 2.6cqw; font-weight: 900; color: #f4d99a; text-shadow: 0 0.2cqw 0.4cqw #000; }
 .bf-slot.filled.facedown {
-  background: radial-gradient(circle at 50% 50%, rgba(200, 220, 255, 0.55) 0 8%, transparent 9%), linear-gradient(160deg, #26468a, #0f2150);
+  background: var(--card-back-bg);
   cursor: default;
 }
 
@@ -1166,7 +1166,11 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .bf-spell-frame.hidden { display: none; }
 .bf-spell-frame.drop-target { background: rgba(255, 245, 210, 0.28); border-style: solid; }
 .bf-cast { position: absolute; left: 50%; top: 46%; width: 18cqw; padding: 2cqw 1.6cqw; z-index: 70; text-align: center; border-radius: 1cqw; background: var(--card-face); border: 0.2cqw solid #f4d99a; box-shadow: 0 0 3cqw rgba(255, 220, 140, 0.8); color: #fff; pointer-events: none; }
-.bf-cast-kind { font-size: 1cqw; color: #f4d99a; letter-spacing: 0.2cqw; }
+.bf-cast { width: auto; padding: 0; background: none; border: none; box-shadow: none; }
+.bf-cast-frame { position: relative; width: 15.8cqw; height: 22.1cqw; margin: 0.8cqw auto 0; }
+.bf-cast-card { position: absolute; left: 0; top: 0; width: 7.2cqw; aspect-ratio: 5 / 7; box-sizing: border-box; transform: scale(2.2); transform-origin: 0 0; border: 0.2cqw solid #f4d99a; border-radius: 0.8cqw; background: var(--card-face); color: #f4d99a; text-align: center; box-shadow: 0 0 1.6cqw rgba(255, 220, 140, 0.8); }
+.bf-cast-card .bf-card-text { font-size: 0.6cqw; }
+.bf-cast-kind { text-align: center; text-shadow: 0 0.1cqw 0.4cqw #000; font-weight: 900; font-size: 1.4cqw; color: #f4d99a; letter-spacing: 0.2cqw; }
 .bf-cast-name { font-size: 2cqw; font-weight: 900; margin: 0.4cqw 0; }
 .bf-cast-text { font-size: 1cqw; line-height: 1.4; opacity: 0.9; }
 

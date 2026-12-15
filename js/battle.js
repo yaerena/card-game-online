@@ -226,10 +226,13 @@
     const stage = document.getElementById('battleStage');
     const cast = document.createElement('div');
     cast.className = 'bf-cast';
-    cast.innerHTML = '<div class="bf-cast-kind"></div><div class="bf-cast-name"></div><div class="bf-cast-text"></div>';
+    cast.innerHTML = '<div class="bf-cast-kind"></div><div class="bf-cast-frame"><div class="bf-cast-card"><span class="bf-cost"></span><span class="bf-hand-number"></span><span class="bf-hand-name"></span></div></div>';   // 名前だけでなく、カードそのものを大きく出す
     cast.querySelector('.bf-cast-kind').textContent = kind;
-    cast.querySelector('.bf-cast-name').textContent = card.name;
-    cast.querySelector('.bf-cast-text').textContent = card.text || '';
+    const cc = cast.querySelector('.bf-cast-card');
+    cc.querySelector('.bf-cost').textContent = cardCost(card);
+    cc.querySelector('.bf-hand-number').textContent = card.number;
+    cc.querySelector('.bf-hand-name').textContent = card.name;
+    decorateCard(cc, card);
     stage.appendChild(cast);
     await cast.animate([
       { transform: 'translate(-50%, -50%) scale(0.6)', opacity: 0 },
@@ -2485,7 +2488,7 @@
   window.battleDev.hurtOwn = (z, i, n) => { field[z][i].damage = (field[z][i].damage || 0) + n; renderField(); };   // (テスト用。あとで消す)
   window.battleDev.setEther = (n) => { ether = n; renderEther(); updateDevButtons(); };   // (テスト用。あとで消す)
   window.battleDev.destroyOwn = (zone, index) => destroyUnit('own', field[zone][index]);   // (テスト用。あとで消す)
-  window.battleDev.own = () => ({ hand: handCards, deck: ownDeck, grave: ownGrave, mana: manaCards, renderAll: () => { renderHand(); renderMana(); deckCount = ownDeck.length; updateDeck(); renderPile(document.getElementById('bfGravePile'), ownGrave.length, ownGrave[ownGrave.length - 1]); document.getElementById('bfGrave').textContent = ownGrave.length; }, compassEffect, graveToMana, onEnter, openGrave, summon: (card, z, i) => { draggedFrom.card = card; summon(z, i); }, castCard });   // (テスト用。あとで消す)
+  window.battleDev.own = () => ({ hand: handCards, deck: ownDeck, grave: ownGrave, mana: manaCards, renderAll: () => { renderHand(); renderMana(); deckCount = ownDeck.length; updateDeck(); renderPile(document.getElementById('bfGravePile'), ownGrave.length, ownGrave[ownGrave.length - 1]); document.getElementById('bfGrave').textContent = ownGrave.length; }, compassEffect, graveToMana, onEnter, openGrave, summon: (card, z, i) => { draggedFrom.card = card; summon(z, i); }, castCard, setChain: (card) => { draggedFrom.card = card; return setChain(card); } });   // (テスト用。あとで消す)
   window.battleDev.endGame = endGame;   // (テスト用。あとで消す)
   window.battleDev.oppState = () => ({ hand: oppHandCards, mana: oppMana, field: oppField, deck: oppDeck, grave: oppGrave, setEther: (n) => { oppEther = n; renderEther(undefined, n - 1); }, renderAll: () => { oppHandN = oppHandCards.length; renderOppHand(oppHandN); renderOppMana(); renderOppField(); } });   // (テスト用。あとで消す)
 
