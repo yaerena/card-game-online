@@ -250,7 +250,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!root) return;
     new MutationObserver(() => decorateCardArt(root)).observe(root, { childList: true, subtree: true });
   });
-  // 拡大表示(カードをクリックしたとき)
+  // 拡大表示(カードをクリックしたとき)。絵があるカードは、絵に名前・効果が描いてあるので、下の名前と効果の文字も消す
   if (typeof window.openCardZoom === 'function') {
     const originalZoom = window.openCardZoom;
     window.openCardZoom = function (card, opts) {
@@ -259,6 +259,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const front = document.getElementById('zoomFront');
       applyCardArt(front, card, owned);
       if (front && owned && card.image) front.textContent = '';
+      const hideCaption = !!(owned && card.image && !card.back);   // 裏面があるカード(アニマ)は、裏の名前を見られるように残す
+      ['zoomName', 'zoomText'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = hideCaption ? 'none' : '';
+      });
     };
   }
 });
@@ -267,16 +272,20 @@ document.addEventListener('DOMContentLoaded', () => {
 // (本来は css/style.css に書く内容。大きいファイルなので、ここから後付けで上書きしている。
 //  style.css 側の該当の行を直したときは、ここの同じ行を消すこと)
 //   .bf-hit  : 場のカードのヒット数(⚔1など)は、カードの右下に出す
-//   .has-image .bf-cost : 絵のあるカード(battle.js が has-image を付ける)は、左上の黄色いコストの丸を出さない(絵にコストが描いてあるため)。絵のないカードは、そのまま出す
+//   絵のあるカード(battle.js が has-image を付ける): 絵にコスト・番号・名前・効果が描いてあるので、
+//     左上のコストの丸・番号・名前・能力の文字(.bf-card-text)・効果の小さなラベル(.bf-kw)は出さない。絵のないカードは、そのまま出す
 //   絵のあるカードの枠線: 絵に枠が描いてあるので、画面側の枠線・背景色・光は消す。角の丸みは、絵の角(幅の約6%)に合わせる
 //   .usable : ゲーム中に使えるカード(下の updateUsableCards が付ける)だけ、絵の形に沿った金色の枠線を出す
 {
   const style = document.createElement('style');
   style.textContent = `
 .bf-hit { left: auto; right: 0.2cqw; }
-.has-image .bf-cost { display: none; }
+.has-image .bf-cost,
+.has-image .bf-hand-number, .has-image .bf-hand-name,
+.has-image .bf-anima-number, .has-image .bf-anima-name,
+.has-image .bf-card-text, .has-image .bf-kw { display: none; }
 
-.bf-hand-card.has-image, .bf-slot.filled.has-image, .bf-cast-card.has-image, .bf-fly > div.has-image { border: 0; background-color: transparent; border-radius: 6.2% / 4.4%; }
+.bf-hand-card.has-image, .bf-slot.filled.has-image, .bf-cast-card.has-image, .bf-fly > div.has-image, .drag-ghost.has-image, .bf-mana-card.has-image { border: 0; background-color: transparent; border-radius: 6.2% / 4.4%; }
 .bf-slot.filled.has-image:not(.has-weapon):not(.drop-target):not(.block-candidate) { box-shadow: none; }
 .card-face.has-art, .deck-slot.filled .deck-slot-frame.has-art, .zoom-face.has-art { border: 0; border-radius: 6.2% / 4.4%; }
 
@@ -287,6 +296,41 @@ document.addEventListener('DOMContentLoaded', () => {
 `;
   document.head.appendChild(style);
 }
+
+// ===== 戦闘画面で、battle.js が絵を付けないカードにも絵を付ける =====
+//   ・山札から手札へ飛んでくるカード(.bf-fly-front)
+//   ・手札からドラッグ中についてくるカード(.drag-ghost)
+//   ・マナゾーンのカード(.bf-mana-card): 番号の文字の代わりに絵を貼る(番号は data-card-number に控えておく)
+function paintBattleArt() {
+  const stage = document.getElementById('battleStage');
+  if (!stage) return;
+  const byName = (el) => {
+    const nameEl = el.querySelector('.bf-hand-name, .bf-anima-name');
+    return nameEl ? CARDS.find(c => c.name === nameEl.textContent) : null;
+  };
+  stage.querySelectorAll('.bf-fly-front:not(.has-image), .drag-ghost[data-from~="has-image"]:not(.has-image)').forEach(el => {
+    const card = byName(el);
+    if (!card || !card.image) return;
+    el.style.backgroundImage = 'url("' + encodeURI(card.image) + '")';
+    el.style.backgroundSize = 'cover';
+    el.classList.add('has-image');
+  });
+  stage.querySelectorAll('.bf-mana-card:not(.has-image)').forEach(el => {
+    const number = el.dataset.cardNumber || el.textContent;
+    const card = CARDS.find(c => String(c.number) === number);
+    if (!card || !card.image) return;
+    el.dataset.cardNumber = number;
+    el.textContent = '';
+    el.style.backgroundImage = 'url("' + encodeURI(card.image) + '")';
+    el.style.backgroundSize = 'cover';
+    el.classList.add('has-image');
+  });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const stage = document.getElementById('battleStage');
+  if (stage) new MutationObserver(paintBattleArt).observe(stage, { childList: true, subtree: true });
+});
 
 // ===== ゲーム中に「使えるカード」を調べて、絵のあるカードに usable を付ける =====
 // (戦闘のルールは battle.js の中にあって外から呼べないので、画面に出ている状態から調べている。だいたいの判定)
@@ -302,9 +346,9 @@ function updateUsableCards() {
   const setUsable = (el, on) => { if (el.classList.contains('usable') !== on) el.classList.toggle('usable', on); };
   const colorsOf = (card) => (card.tags || []).filter(t => t.indexOf('color_') === 0 && t !== 'color_none');
 
-  // レスト中で、まだコストに使っていないマナ
+  // レスト中で、まだコストに使っていないマナ(絵のあるマナは、番号を data-card-number に控えてある)
   const rested = Array.from(document.querySelectorAll('#bfMana .bf-mana-card.tapped:not(.locked)'))
-    .map(el => CARDS.find(c => String(c.number) === el.textContent))
+    .map(el => CARDS.find(c => String(c.number) === (el.dataset.cardNumber || el.textContent)))
     .filter(Boolean);
 
   document.querySelectorAll('#bfHand .bf-hand-card.has-image').forEach(el => {
