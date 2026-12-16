@@ -1043,6 +1043,9 @@ function updateCardZoomView(flipped) {
   const zoomCard = $('zoomCard');
   zoomCard.classList.toggle('flipped', flipped);
   const face = flipped ? zoomedCard.back : zoomedCard;
+  const zf = $('zoomFront');
+  if (zoomImage && !flipped && zoomedCard.image) { zf.style.background = 'url("' + zoomedCard.image + '") center/100% 100% no-repeat'; zf.textContent = ''; }
+  else { zf.style.background = ''; if (zoomImage) zf.textContent = (zoomReveal || isCardOwned(zoomedCard)) ? zoomedCard.number : ''; }
   $('zoomName').textContent = (zoomReveal || isCardOwned(zoomedCard)) ? face.name : UNKNOWN_NAME;
   $('zoomText').textContent = (zoomReveal || isCardOwned(zoomedCard)) ? (face.text || '') : '';
   if (zoomCard.classList.contains('flippable')) {
@@ -1051,7 +1054,7 @@ function updateCardZoomView(flipped) {
 }
 
 // opts.reveal: 持っていなくても表を見せる(バトル用) / opts.noFlip: 押しても裏返さない(アニマは解放まで裏を見せない)
-let zoomReveal = false;
+let zoomReveal = false, zoomImage = false;   // zoomImage: 絵があるカードは、絵を出す(墓地から開いたとき)
 // opts.tabs: [{ label, card }] を渡すと、拡大表示の下に切り替えボタンが並ぶ(バトルで、装備しているカードの詳細を見る用)。opts.active: いま選んでいる番号
 function openCardZoom(card, opts = {}) {
   zoomReveal = !!opts.reveal;
@@ -1072,7 +1075,8 @@ function openCardZoom(card, opts = {}) {
   zoomCard.className = 'zoom-card ' + (owned ? 'owned' : 'unowned') + (flippable ? ' flippable' : '');
   zoomCard.setAttribute('role', flippable ? 'button' : 'img');
   zoomCard.tabIndex = flippable ? 0 : -1;
-  $('zoomFront').textContent = owned ? card.number : '';
+  zoomImage = !!opts.image;
+  $('zoomFront').textContent = owned && !(zoomImage && card.image) ? card.number : '';
   $('zoomBack').textContent = flippable ? 'オリジン' : '';
   $('zoomHint').textContent = '';
   updateCardZoomView(false);

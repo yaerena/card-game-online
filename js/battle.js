@@ -855,9 +855,12 @@
       layer.style.transform = 'translateZ(' + ((i - (count - 1) / 2) * PILE_STEP) + 'cqw)';
       if (topCard && i === count - 1) {   // 墓地は、いちばん上のカードが表向きで見える
         layer.classList.add('faceup');
-        layer.innerHTML = '<b></b><span></span>';
-        layer.querySelector('b').textContent = topCard.number;
-        layer.querySelector('span').textContent = topCard.name;
+        if (topCard.image) layer.style.background = 'url("' + topCard.image + '") center/100% 100% no-repeat';   // 絵があるカードは、絵を出す
+        else {
+          layer.innerHTML = '<b></b><span></span>';
+          layer.querySelector('b').textContent = topCard.number;
+          layer.querySelector('span').textContent = topCard.name;
+        }
       }
       box.appendChild(layer);
     }
@@ -940,12 +943,13 @@
       item.className = 'zukan-item';
       const face = document.createElement('div');
       face.className = 'card-face owned';
-      face.textContent = card.number;
+      if (card.image) { face.style.background = 'url("' + card.image + '") center/100% 100% no-repeat'; face.classList.add('has-image'); }   // 絵があるカードは、絵を出す
+      else face.textContent = card.number;
       const name = document.createElement('div');
       name.className = 'zukan-name';
       name.textContent = card.name;
       item.append(face, name);
-      item.addEventListener('click', () => openCardZoom(card, { reveal: true }));
+      item.addEventListener('click', () => openCardZoom(card, { reveal: true, image: true }));
       list.appendChild(item);
     });
     document.getElementById('graveModal').classList.remove('hidden');
