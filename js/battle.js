@@ -490,11 +490,11 @@
         if (side === 'own') {
           renderField({ zone: slot.zone, index: slot.index });
           const el = document.getElementById(fieldBoxId('own', slot.zone)).children[slot.index];
-          if (pickedS) { if (el) el.style.visibility = 'hidden'; await centerToSlot(pickedS, (el || document.getElementById('battleStage')).getBoundingClientRect()); if (el) el.style.visibility = ''; }
+          if (pickedS) { if (el) el.style.visibility = 'hidden'; await centerToSlot(pickedS, (el || document.getElementById('battleStage')).getBoundingClientRect(), !!e.rested); if (el) el.style.visibility = ''; }
         } else {
           renderOppField({ zone: slot.zone, index: slot.index });
           const el = document.getElementById(fieldBoxId('opp', slot.zone)).children[slot.index];
-          if (pickedS) { if (el) el.style.visibility = 'hidden'; await centerToSlot(pickedS, (el || document.getElementById('battleStage')).getBoundingClientRect()); if (el) el.style.visibility = ''; }
+          if (pickedS) { if (el) el.style.visibility = 'hidden'; await centerToSlot(pickedS, (el || document.getElementById('battleStage')).getBoundingClientRect(), !!e.rested); if (el) el.style.visibility = ''; }
         }
         await wait(700);
         if (run !== runId) return;
@@ -713,8 +713,8 @@
     s.fly.remove(); newEl.style.visibility = '';
   }
   // 選んだカードが、中央から場やマナゾーンの枠(rect)へ、表向きのまま飛んでいく。着いたら消える(下の本物のカードが見える)
-  async function centerToSlot(s, rect) {
-    await centerMove(s, { x: rect.left + rect.width / 2 - s.tx, y: rect.top + rect.height / 2 - s.ty, sc: Math.min(1, rect.width / s.w), rx: -180 }, 650, 'cubic-bezier(0.3, 0.2, 0.2, 1)');
+  async function centerToSlot(s, rect, rested) {   // rested: レスト状態で出るカードは、横向きになりながら飛んでいく
+    await centerMove(s, { x: rect.left + rect.width / 2 - s.tx, y: rect.top + rect.height / 2 - s.ty, sc: Math.min(1, (rested ? rect.height : rect.width) / s.w), rot: rested ? 90 : 0, rx: -180 }, 650, 'cubic-bezier(0.3, 0.2, 0.2, 1)');
     s.fly.remove();
   }
   // 残ったカードをぜんぶ中央に1つの山にまとめて(表向きのまま・光はひかえめ)、その山ごと目的の山(rect)へ戻す
