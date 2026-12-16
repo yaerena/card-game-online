@@ -1808,11 +1808,28 @@ function renderTagFilterBody() {
   });
 }
 
+let tagFilterBackup = null;   // 開いたときの選び方(右上の✕で閉じたら、ここへ戻す)
 function openTagFilter(target) {
   tagFilterTarget = target;
+  tagFilterBackup = new Set(tagFilters[target]);
   renderTagFilterBody();
   $('cardFilterModal').classList.remove('hidden');
 }
+// 「探す」: 選んだ内容を保存して、画面を戻す(一覧は、選んだ内容でしぼりこまれたまま)
+$('applyCardFilter').addEventListener('click', () => {
+  tagFilterBackup = null;
+  $('cardFilterModal').classList.add('hidden');
+});
+// 右上の✕: 変更を保存せずに、開く前の状態へ戻して閉じる
+$('closeCardFilter').addEventListener('click', () => {
+  if (tagFilterBackup) {
+    tagFilters[tagFilterTarget] = tagFilterBackup;
+    tagFilterBackup = null;
+    tagFilterRenderers[tagFilterTarget]();
+    $(tagFilterButtons[tagFilterTarget]).classList.toggle('active', tagFilters[tagFilterTarget].size > 0);
+  }
+  $('cardFilterModal').classList.add('hidden');
+});
 
 $('resetCardFilter').addEventListener('click', () => {
   tagFilters[tagFilterTarget].clear();
