@@ -267,8 +267,77 @@ document.addEventListener('DOMContentLoaded', () => {
 //  style.css 側の該当の行を直したときは、ここの同じ行を消すこと)
 //   .bf-hit  : 場のカードのヒット数(⚔1など)は、カードの右下に出す
 //   .has-image .bf-cost : 絵のあるカード(battle.js が has-image を付ける)は、左上の黄色いコストの丸を出さない(絵にコストが描いてあるため)。絵のないカードは、そのまま出す
+//   絵のあるカードの枠線: 絵に枠が描いてあるので、画面側の枠線・背景色・光は消す。角の丸みは、絵の角(幅の約6%)に合わせる
+//   .usable : ゲーム中に使えるカード(下の updateUsableCards が付ける)だけ、絵の形に沿った金色の枠線を出す
 {
   const style = document.createElement('style');
-  style.textContent = '.bf-hit { left: auto; right: 0.2cqw; } .has-image .bf-cost { display: none; }';
+  style.textContent = `
+.bf-hit { left: auto; right: 0.2cqw; }
+.has-image .bf-cost { display: none; }
+
+.bf-hand-card.has-image, .bf-slot.filled.has-image, .bf-cast-card.has-image, .bf-fly > div.has-image { border: 0; background-color: transparent; border-radius: 6.2% / 4.4%; }
+.bf-slot.filled.has-image:not(.has-weapon):not(.drop-target):not(.block-candidate) { box-shadow: none; }
+.card-face.has-art, .deck-slot.filled .deck-slot-frame.has-art, .zoom-face.has-art { border: 0; border-radius: 6.2% / 4.4%; }
+
+.bf-hand-card.has-image.usable, .bf-slot.filled.has-image.usable {
+  outline: 0.25cqw solid #f4d99a; outline-offset: 0;
+  filter: drop-shadow(0 0 0.5cqw rgba(244, 217, 154, 0.85));
+}
+`;
   document.head.appendChild(style);
 }
+
+// ===== ゲーム中に「使えるカード」を調べて、絵のあるカードに usable を付ける =====
+// (戦闘のルールは battle.js の中にあって外から呼べないので、画面に出ている状態から調べている。だいたいの判定)
+//   手札   : 自分のターンのメインフェイズで、封印されておらず、レストのマナでコストが払える(色の条件も見る)
+//   場     : 自分のターンのアタックフェイズで、アタックラインにいて、レストでも召喚酔いでもない
+function updateUsableCards() {
+  const bar = document.getElementById('bfPhase');
+  const note = document.getElementById('bfPhaseNote');
+  const current = document.querySelector('#bfPhaseList span.current');
+  const gameOn = !!bar && !bar.classList.contains('hidden');
+  const myTurn = gameOn && !!note && note.textContent.indexOf('相手のターン') !== 0;
+  const phase = myTurn && current ? current.dataset.phase : '';
+  const setUsable = (el, on) => { if (el.classList.contains('usable') !== on) el.classList.toggle('usable', on); };
+  const colorsOf = (card) => (card.tags || []).filter(t => t.indexOf('color_') === 0 && t !== 'color_none');
+
+  // レスト中で、まだコストに使っていないマナ
+  const rested = Array.from(document.querySelectorAll('#bfMana .bf-mana-card.tapped:not(.locked)'))
+    .map(el => CARDS.find(c => String(c.number) === el.textContent))
+    .filter(Boolean);
+
+  document.querySelectorAll('#bfHand .bf-hand-card.has-image').forEach(el => {
+    let ok = false;
+    if (phase === 'main' && !el.classList.contains('sealed')) {
+      const nameEl = el.querySelector('.bf-hand-name');
+      const costEl = el.querySelector('.bf-cost');
+      const card = nameEl ? CARDS.find(c => c.name === nameEl.textContent) : null;
+      const cost = costEl ? Number(costEl.textContent) : NaN;
+      if (card && !isNaN(cost)) {
+        const colors = colorsOf(card);
+        ok = rested.length >= cost && (!colors.length || rested.some(m => colorsOf(m).some(c => colors.includes(c))));
+      }
+    }
+    setUsable(el, ok);
+  });
+
+  document.querySelectorAll('#bfAttack .bf-slot.filled.has-image').forEach(el => {
+    setUsable(el, phase === 'attack' && !el.classList.contains('rested') && !el.classList.contains('sick'));
+  });
+  // アタックライン以外(スタンバイライン)には付けない
+  document.querySelectorAll('#bfStandby .bf-slot.filled.usable').forEach(el => setUsable(el, false));
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  let queued = false;
+  const schedule = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; updateUsableCards(); });
+  };
+  ['bfHand', 'bfMana', 'bfAttack', 'bfStandby', 'bfPhase'].forEach(id => {
+    const root = document.getElementById(id);
+    if (!root) return;
+    new MutationObserver(schedule).observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+  });
+});
