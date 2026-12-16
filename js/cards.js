@@ -63,7 +63,8 @@ const CARDS = [
     image: 'images/水鏡の精霊術師.png' },
   { id: 'card_006', number: 6, name: '未完の英雄アルス',
     tags: ['type_unit', 'color_none', 'race_human', 'race_knight', 'cost_5'],
-    cost: 5, atk: 1800, hp: 2000 },   // エーススペック「暁光の英雄アルス」の進化前ユニット
+    cost: 5, atk: 1800, hp: 2000,
+    image: 'images/未完の英雄アルス.png' },   // エーススペック「暁光の英雄アルス」の進化前ユニット
   { id: 'card_007', number: 7, name: '戦陣の華エステリア',
     tags: ['type_unit', 'color_none', 'race_human', 'race_knight', 'cost_6plus'],
     cost: 7, atk: 2800, hp: 4800,
