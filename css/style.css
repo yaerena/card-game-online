@@ -1394,6 +1394,9 @@ select.friend-search option{background:#0b1933;color:#fff}
 
 /* スリーブ: 自分のカードの背面だけ、編成のスリーブに差し替わる(相手側は、いつもの背面のまま) */
 .battle-opp{--card-back-bg:var(--back-default)}
+.bf-center-card.opp-view{--card-back-bg:var(--back-default)}   /* 相手が山札・墓地を見るとき、動くカードの背面は相手のスリーブ(いまは通常の背面) */
+.bf-face-top.bf-flat{position:relative;left:0;top:0;width:var(--w);height:var(--h);transform:none;margin:0 auto}
+.battle-opp .bf-face-top.bf-flat{rotate:180deg}   /* 相手の墓地は、相手から見てまっすぐ */
 .shop-item-image.sleeve-image{height:200px}
 .sleeve-choices{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 12px}
 .sleeve-choice{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 10px;border:2px solid #a9c9ed;border-radius:10px;background:rgba(169,201,237,.14);color:#fff;font:inherit;font-size:.8rem;cursor:pointer}

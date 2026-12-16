@@ -494,7 +494,7 @@
         } else {
           renderOppField({ zone: slot.zone, index: slot.index });
           const el = document.getElementById(fieldBoxId('opp', slot.zone)).children[slot.index];
-          if (pickedS) { if (el) el.style.visibility = 'hidden'; await centerToSlot(pickedS, (el || document.getElementById('battleStage')).getBoundingClientRect(), !!e.rested); if (el) el.style.visibility = ''; }
+          if (pickedS) { if (el) el.style.visibility = 'hidden'; await centerToSlot(pickedS, (el || document.getElementById('battleStage')).getBoundingClientRect(), !!e.rested, true); if (el) el.style.visibility = ''; }
         }
         await wait(700);
         if (run !== runId) return;
@@ -611,7 +611,7 @@
     front.querySelector('.bf-hand-name').textContent = card.name;
     if (card.atk != null && card.hp != null) setStat(front, cardAtk(card), cardAtk(card), cardHp(card), cardHp(card)); else front.querySelector('.bf-stat').remove();
     decorateCard(front, card);
-    return { card, fly, w, h, tx, ty, sc: 1, cur: null };
+    return { card, fly, w, h, tx, ty, sc: 1, cur: null, rot: 0 };
   }
   async function centerDraw(cards, startRect, isTarget, opt) {
     const faceDown = !!(opt && opt.faceDown);   // 相手が見るときは、こちらからは裏面のまま(めくらない)
@@ -621,19 +621,20 @@
     const probe = document.createElement('div'); probe.className = 'bf-hand-card'; probe.style.visibility = 'hidden'; hand.appendChild(probe);
     const w = probe.offsetWidth, h = probe.offsetHeight; probe.remove();
     const n = cards.length;
-    const areaW = sr.width * 0.82, areaH = n <= 2 ? h * CENTER_MAX_SCALE * 1.1 : sr.height * 0.58;
-    const cx = sr.left + sr.width / 2, cy = sr.top + sr.height * (n <= 2 ? 0.45 : 0.58);
+    const maxSc = faceDown ? 1.25 : CENTER_MAX_SCALE;   // 相手が見ているときは、相手の手札のそばで、少し小さめに(相手の向きで)
+    const areaW = sr.width * 0.82, areaH = faceDown ? (n <= 2 ? h * maxSc * 1.1 : sr.height * 0.32) : (n <= 2 ? h * CENTER_MAX_SCALE * 1.1 : sr.height * 0.58);
+    const cx = sr.left + sr.width / 2, cy = sr.top + sr.height * (faceDown ? (n <= 2 ? 0.2 : 0.25) : (n <= 2 ? 0.45 : 0.58));
     let best = null;                                  // 段の数を変えながら、いちばん大きく並べられる並べ方を探す
     for (let r = 1; r <= 4; r++) {
       const cols = Math.ceil(n / r), rows = Math.ceil(n / cols);
-      const sc = Math.min(CENTER_MAX_SCALE, areaW / (cols * w * 1.3), areaH / (rows * h * 1.2));
+      const sc = Math.min(maxSc, areaW / (cols * w * 1.3), areaH / (rows * h * 1.2));
       if (!best || sc > best.sc + 1e-6) best = { cols, rows, sc };
     }
     const sc = Math.max(best.sc, 0.9), cols = best.cols, rows = best.rows;   // 入りきらないときは、少し重ねる
     const stepX = cols > 1 ? Math.min(w * sc * 1.3, (areaW - w * sc) / (cols - 1)) : 0;
     const stepY = rows > 1 ? Math.min(h * sc * 1.2, (areaH - h * sc) / (rows - 1)) : 0;
     const ratio = Math.min(1, (startRect.height / startRect.width) / (h / w));
-    const tilt = Math.acos(ratio) * 180 / Math.PI;
+    const tilt = Math.acos(ratio) * 180 / Math.PI * (faceDown ? -1 : 1);
     const shown = cards.map((card, i) => {
       const row = Math.floor(i / cols), col = i % cols;
       const inRow = row < rows - 1 ? cols : n - cols * (rows - 1);
@@ -642,13 +643,14 @@
       if (isTarget && !isTarget(card)) s.fly.classList.add('dim');
       stage.appendChild(s.fly);
       s.sc = sc;
+      if (faceDown) { s.rot = 180; s.fly.classList.add('opp-view'); }   // 相手の向き(上下逆)・相手のスリーブ
       return s;
     });
     const gapMs = Math.min(220, 1500 / n);
     const anims = shown.map((s, i) => {
-      s.cur = flyT(0, 0, sc, 0, faceDown ? 0 : -180);
+      s.cur = flyT(0, 0, sc, s.rot, faceDown ? 0 : -180);
       return s.fly.animate([
-        { transform: flyT(startRect.left + startRect.width / 2 - s.tx, startRect.top + startRect.height / 2 - s.ty, startRect.width / w, 0, tilt), offset: 0, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' },
+        { transform: flyT(startRect.left + startRect.width / 2 - s.tx, startRect.top + startRect.height / 2 - s.ty, startRect.width / w, s.rot, tilt), offset: 0, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' },
         { transform: s.cur, offset: 1 }
       ], { duration: 800, delay: i * gapMs, fill: 'both' });   // 1枚ずつ、少しずらして出す
     });
@@ -681,7 +683,7 @@
   }
   // カードを、いまの位置から別の場所・大きさ・向きへ動かす(x,y は中央に置いた位置からのずれ)
   async function centerMove(s, to, ms, easing, delay) {
-    const end = flyT(to.x, to.y, to.sc, to.rot || 0, to.rx);
+    const end = flyT(to.x, to.y, to.sc, to.rot == null ? (s.rot || 0) : to.rot, to.rx);
     const a = s.fly.animate([{ transform: s.cur, offset: 0, easing: easing || 'cubic-bezier(0.4, 0, 0.2, 1)' }, { transform: end, offset: 1 }], { duration: ms, delay: delay || 0, fill: 'forwards' });
     s.cur = end;
     await a.finished.catch(() => null);
@@ -689,7 +691,7 @@
   // 別の場所(山のてっぺん)へ、裏返りながら戻る。山と同じ角度に傾く
   function centerToRect(s, rect, ms, delay) {
     const ratio = Math.min(1, (rect.height / rect.width) / (s.h / s.w));
-    const tilt = Math.acos(ratio) * 180 / Math.PI;
+    const tilt = Math.acos(ratio) * 180 / Math.PI * (s.rot === 180 ? -1 : 1);
     return centerMove(s, { x: rect.left + rect.width / 2 - s.tx, y: rect.top + rect.height / 2 - s.ty, sc: rect.width / s.w, rx: tilt }, ms, 'cubic-bezier(0.5, 0, 0.7, 1)', delay).then(() => s.fly.remove());
   }
   const centerToDeck = (s) => centerToRect(s, deckTopRect(), 700);
@@ -713,8 +715,8 @@
     s.fly.remove(); newEl.style.visibility = '';
   }
   // 選んだカードが、中央から場やマナゾーンの枠(rect)へ、表向きのまま飛んでいく。着いたら消える(下の本物のカードが見える)
-  async function centerToSlot(s, rect, rested) {   // rested: レスト状態で出るカードは、横向きになりながら飛んでいく
-    await centerMove(s, { x: rect.left + rect.width / 2 - s.tx, y: rect.top + rect.height / 2 - s.ty, sc: Math.min(1, (rested ? rect.height : rect.width) / s.w), rot: rested ? 90 : 0, rx: -180 }, 650, 'cubic-bezier(0.3, 0.2, 0.2, 1)');
+  async function centerToSlot(s, rect, rested, opp) {   // rested: レスト状態で出るカードは、横向きになりながら飛んでいく。opp: 相手の場は、はじめから相手の向き(180度)で、レストはそこから90度
+    await centerMove(s, { x: rect.left + rect.width / 2 - s.tx, y: rect.top + rect.height / 2 - s.ty, sc: Math.min(1, (rested ? rect.height : rect.width) / s.w), rot: (opp ? 180 : 0) + (rested ? 90 : 0), rx: -180 }, 650, 'cubic-bezier(0.3, 0.2, 0.2, 1)');
     s.fly.remove();
   }
   // 残ったカードをぜんぶ中央に1つの山にまとめて(表向きのまま・光はひかえめ)、その山ごと目的の山(rect)へ戻す
@@ -723,12 +725,12 @@
     list.forEach(s => { s.fly.classList.remove('pickable'); s.fly.classList.add('calm'); });
     const stage = document.getElementById('battleStage'), sr = stage.getBoundingClientRect();
     const mx = sr.left + sr.width / 2, my = sr.top + sr.height * 0.5;
-    await Promise.all(list.map((s, i) => centerMove(s, { x: mx - s.tx + (i % 5 - 2) * 1.2, y: my - s.ty - i * 0.8, sc: 1.1, rot: ((i * 37) % 9 - 4) * 0.8, rx: faceDown ? 0 : -180 }, 600, 'cubic-bezier(0.4, 0, 0.2, 1)', Math.min(i * 25, 500))));
+    await Promise.all(list.map((s, i) => centerMove(s, { x: mx - s.tx + (i % 5 - 2) * 1.2, y: my - s.ty - i * 0.8, sc: 1.1, rot: (s.rot || 0) + ((i * 37) % 9 - 4) * 0.8, rx: faceDown ? 0 : -180 }, 600, 'cubic-bezier(0.4, 0, 0.2, 1)', Math.min(i * 25, 500))));
     await sleepMs(250);
     await Promise.all(list.map((s, i) => {
       const ratio = Math.min(1, (rect.height / rect.width) / (s.h / s.w));
-      const tilt = Math.acos(ratio) * 180 / Math.PI;
-      return centerMove(s, { x: rect.left + rect.width / 2 - s.tx, y: rect.top + rect.height / 2 - s.ty, sc: rect.width / s.w, rx: (faceDown ? 0 : -180) + tilt }, 700, 'cubic-bezier(0.5, 0, 0.7, 1)');
+      const tilt = Math.acos(ratio) * 180 / Math.PI * (s.rot === 180 ? -1 : 1);
+      return centerMove(s, { x: rect.left + rect.width / 2 - s.tx, y: rect.top + rect.height / 2 - s.ty, sc: rect.width / s.w, rot: s.rot || 0, rx: (faceDown ? 0 : -180) + tilt }, 700, 'cubic-bezier(0.5, 0, 0.7, 1)');
     }));
     list.forEach(s => s.fly.remove());
   }
@@ -831,6 +833,20 @@
   const PILE_TILT = 42;    // 手前に傾ける角度
   function renderPile(container, count, topCard) {
     container.textContent = '';
+    if (/GravePile$/.test(container.id)) {   // 墓地: スペルゾーンやアニマゾーンと同じ、平らに置いたカード(いちばん上だけが表向きで見える)
+      container.style.height = PILE_H + 'cqw';
+      container.style.setProperty('--w', PILE_W + 'cqw');
+      container.style.setProperty('--h', PILE_H + 'cqw');
+      const flat = document.createElement('div');
+      if (count <= 0) { flat.className = 'bf-pile-empty'; container.appendChild(flat); return; }
+      flat.className = 'bf-face-top bf-flat' + (topCard ? ' faceup' : '');
+      if (topCard) {
+        if (topCard.image) flat.style.background = 'url("' + topCard.image + '") center/100% 100% no-repeat';
+        else { flat.innerHTML = '<b></b><span></span>'; flat.querySelector('b').textContent = topCard.number; flat.querySelector('span').textContent = topCard.name; }
+      }
+      container.appendChild(flat);
+      return;
+    }
     const thickness = count * PILE_STEP;
     const rad = PILE_TILT * Math.PI / 180;
     const total = PILE_H * Math.cos(rad) + thickness * Math.sin(rad);
@@ -2214,7 +2230,7 @@
       sendToMana('opp', best);
       const el = [...document.querySelectorAll('#oppMana .bf-mana-card')].pop();
       if (el) el.style.visibility = 'hidden';
-      await centerToSlot(pickedS, (el || document.getElementById('oppMana')).getBoundingClientRect());
+      await centerToSlot(pickedS, (el || document.getElementById('oppMana')).getBoundingClientRect(), false, true);
       if (el) el.style.visibility = '';
       await centerGatherTo(shown.filter(x => x !== pickedS), pileTopRect('oppGravePile'), true);
       renderPile(document.getElementById('oppGravePile'), OPP_PILE_LOOK, oppGrave[oppGrave.length - 1]);
