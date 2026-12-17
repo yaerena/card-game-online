@@ -229,7 +229,6 @@
     cast.className = 'bf-cast';
     cast.innerHTML = '<div class="bf-cast-kind"></div><div class="bf-cast-frame"><div class="bf-cast-card"><span class="bf-cost"></span><span class="bf-hand-number"></span><span class="bf-hand-name"></span></div></div>';   // 名前だけでなく、カードそのものを大きく出す
     cast.querySelector('.bf-cast-kind').textContent = kind;
-    if (side === 'opp') cast.querySelector('.bf-cast-frame').style.rotate = '180deg';   // 相手のカードは、相手から見える向き(上下逆)
     const cc = cast.querySelector('.bf-cast-card');
     cc.querySelector('.bf-cost').textContent = cardCost(card);
     cc.querySelector('.bf-hand-number').textContent = card.number;
