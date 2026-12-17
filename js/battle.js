@@ -81,6 +81,7 @@
   const lineHas = (side, id) => fieldOf(side).attack.some(e => e && hasKw(e.card, id));
   const tauntsOf = (side) => fieldOf(side).attack.filter(e => e && hasKw(e.card, 'effect_taunt'));
   function decorateCard(el, card) {
+    paintCard(el, card);
     const kws = KEYWORDS.filter(([id]) => hasKw(card, id)).map(([, label]) => label);
     if (kws.length) { const k = document.createElement('span'); k.className = 'bf-kw'; k.textContent = kws.join(' '); el.appendChild(k); }
     if (card.image) { el.style.backgroundImage = 'url("' + card.image + '")'; el.style.backgroundSize = 'cover'; el.classList.add('has-image'); }
@@ -840,6 +841,7 @@
       const flat = document.createElement('div');
       if (count <= 0) { flat.className = 'bf-pile-empty'; container.appendChild(flat); return; }
       flat.className = 'bf-face-top bf-flat' + (topCard ? ' faceup' : '');
+      if (topCard) paintCard(flat, topCard);
       if (topCard) {
         if (topCard.image) flat.style.background = 'url("' + topCard.image + '") center/100% 100% no-repeat';
         else { flat.innerHTML = '<b></b><span></span>'; flat.querySelector('b').textContent = topCard.number; flat.querySelector('span').textContent = topCard.name; }
@@ -871,6 +873,7 @@
       layer.style.transform = 'translateZ(' + ((i - (count - 1) / 2) * PILE_STEP) + 'cqw)';
       if (topCard && i === count - 1) {   // 墓地は、いちばん上のカードが表向きで見える
         layer.classList.add('faceup');
+        paintCard(layer, topCard);
         if (topCard.image) layer.style.background = 'url("' + topCard.image + '") center/100% 100% no-repeat';   // 絵があるカードは、絵を出す
         else {
           layer.innerHTML = '<b></b><span></span>';
@@ -913,6 +916,7 @@
       el.style.left = (1.6 + (i % MANA_PER_ROW) * 2.6) + 'cqw';
       el.style.top = (0.3 + Math.floor(i / MANA_PER_ROW) * 5.6) + 'cqw';
       el.textContent = mana.card.number;
+      paintCard(el, mana.card);
       el.title = mana.card.name + (mana.locked ? '(コストに使用済み)' : mana.tapped ? '(レスト)' : '(スタンド)');
       el.addEventListener('click', onTap ? () => onTap(mana) : toggle
         ? () => { mana.tapped = !mana.tapped; renderMana(); }
@@ -960,7 +964,7 @@
       const face = document.createElement('div');
       face.className = 'card-face owned';
       if (card.image) { face.style.background = 'url("' + card.image + '") center/100% 100% no-repeat'; face.classList.add('has-image'); }   // 絵があるカードは、絵を出す
-      else face.textContent = card.number;
+      else { face.textContent = card.number; paintCard(face, card); }
       const name = document.createElement('div');
       name.className = 'zukan-name';
       name.textContent = card.name;
@@ -980,6 +984,7 @@
   const animaOf = (n) => { const c = n === 0 ? myAnimaCard : oppAnimaCard; if (c) return c; const l = CARDS.filter(c => getCardType(c) === 'anima'); return l[Math.min(n, l.length - 1)]; };
   function fillAnimaSlot(zone, card, faceDown) {
     zone.textContent = '';
+    paintCard(zone, null);
     zone.onclick = null;
     zone.classList.toggle('filled', !!card);
     zone.classList.toggle('facedown', !!card && faceDown);
@@ -995,6 +1000,7 @@
     name.className = 'bf-anima-name';
     name.textContent = card.name;
     zone.append(number, name);
+    paintCard(zone, card);
     zone.title = card.name;
     zone.onclick = () => openCardZoom(card, { reveal: true, noFlip: true }); // アニマは解放まで裏を見せない
   }
@@ -2393,6 +2399,7 @@
         b.type = 'button';
         const ok = isTarget(c);
         b.className = 'bf-look-card' + (ok ? ' ok' : '');
+        paintCard(b, c);
         b.disabled = !ok;
         b.innerHTML = '<b></b><span></span>';
         b.querySelector('b').textContent = c.name;

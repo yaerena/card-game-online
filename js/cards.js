@@ -391,3 +391,12 @@ document.addEventListener('DOMContentLoaded', () => {
     new MutationObserver(schedule).observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
   });
 });
+
+// 画像がまだないカードの面は、カードの色(tags の color_*)で塗り分ける。css の .cc-none / .cc-white / .cc-black / .cc-red / .cc-blue / .cc-yellow / .cc-green
+// 画像があるカードは絵が面になるので、色のクラスは付けない
+function paintCard(el, card) {
+  [...el.classList].filter(c => c.indexOf('cc-') === 0).forEach(c => el.classList.remove(c));
+  if (!el || !card || card.image) return;
+  const t = (card.tags || []).find(x => x.indexOf('color_') === 0) || 'color_none';
+  el.classList.add('cc-' + t.slice(6));
+}

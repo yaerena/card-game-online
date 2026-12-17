@@ -1468,3 +1468,19 @@ select.friend-search option{background:#0b1933;color:#fff}
 
 /* 敗北で割れたカード(次のゲームを始めるまで見えない) */
 .shattered { visibility: hidden !important; }
+
+/* カードの色: 画像がまだないカードの面を、色ごとに塗り分ける(paintCard が .cc-色 を付ける)。
+   白と黄は明るい面なので、文字は濃い色にして、面と同化しないようにしている */
+.cc-none  { --card-face: #4b5668; }
+.cc-white { --card-face: #e3e8f2; }
+.cc-black { --card-face: #1b1b26; }
+.cc-red   { --card-face: #8b2b36; }
+.cc-blue  { --card-face: #265a9f; }
+.cc-yellow{ --card-face: #d1a62a; }
+.cc-green { --card-face: #2c7a4b; }
+.cc-white, .cc-white b, .cc-white span, .cc-white div,
+.cc-yellow, .cc-yellow b, .cc-yellow span, .cc-yellow div { color: #2a2340; text-shadow: none; }
+.cc-white .bf-cost, .cc-yellow .bf-cost { color: #2a2340; }
+.cc-none, .cc-black, .cc-red, .cc-blue, .cc-green { border-color: #f4d99a; }
+.cc-white .bf-stat, .cc-yellow .bf-stat, .cc-white .bf-stat *, .cc-yellow .bf-stat * { color: #fff; text-shadow: 0 0 0.3cqw #000, 0 0.1cqw 0.3cqw #000; }
+.cc-white .bf-kw, .cc-yellow .bf-kw { color: #ffe08a; }

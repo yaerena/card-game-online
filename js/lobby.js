@@ -772,6 +772,7 @@ function renderCardList() {
       const face = document.createElement('div');
       face.className = 'card-face owned';
       face.textContent = card.number;
+      paintCard(face, card);
       const name = document.createElement('div');
       name.className = 'zukan-name';
       name.textContent = card.name;
@@ -813,6 +814,7 @@ function createDeckSlot(card, label, special) {
   const frame = document.createElement('div');
   frame.className = 'deck-slot-frame';
   frame.textContent = card ? card.number : label;
+  if (card) paintCard(frame, card);
   const name = document.createElement('div');
   name.className = 'deck-slot-name';
   name.textContent = card ? card.name : '';
@@ -1016,7 +1018,7 @@ function renderZukan() {
       item.className = 'zukan-item';
       const face = document.createElement('div');
       face.className = 'card-face ' + (owned ? 'owned' : 'unowned');
-      if (owned) face.textContent = card.number;
+      if (owned) { face.textContent = card.number; paintCard(face, card); }
       const name = document.createElement('div');
       name.className = 'zukan-name';
       name.textContent = getDisplayName(card);
@@ -1073,6 +1075,7 @@ function openCardZoom(card, opts = {}) {
   const zoomCard = $('zoomCard');
   zoomedCard = card;
   zoomCard.className = 'zoom-card ' + (owned ? 'owned' : 'unowned') + (flippable ? ' flippable' : '');
+  if (owned) paintCard(zoomCard, card);
   zoomCard.setAttribute('role', flippable ? 'button' : 'img');
   zoomCard.tabIndex = flippable ? 0 : -1;
   zoomImage = !!opts.image;
@@ -1416,6 +1419,7 @@ function renderBagCards(box) {
     const face = document.createElement('div');
     face.className = 'card-face owned';
     face.textContent = card.number;
+    paintCard(face, card);
     const name = document.createElement('div');
     name.className = 'zukan-name';
     name.textContent = card.name;
@@ -1562,6 +1566,7 @@ function playOpenAnimation(item) {
       el.textContent = '';
       const front = document.createElement('div'); front.className = 'oa-face oa-front';
       front.innerHTML = '<div class="oa-num"></div><div class="oa-name"></div><div class="oa-type"></div>';
+      paintCard(front, c);
       front.querySelector('.oa-num').textContent = c.number;
       front.querySelector('.oa-name').textContent = c.name;
       front.querySelector('.oa-type').textContent = { ace: 'エーススペック', anima: 'アニマ', normal: '' }[getCardType(c)];
@@ -1599,6 +1604,7 @@ function showOpenResult(item) {
       const face = document.createElement('div');
       face.className = 'card-face owned';
       face.textContent = card.number;
+      paintCard(face, card);
       const name = document.createElement('div');
       name.className = 'zukan-name';
       name.textContent = card.name;
