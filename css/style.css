@@ -1496,3 +1496,6 @@ select.friend-search option{background:#0b1933;color:#fff}
 /* 相手のライフと山札は、ロゴなども相手から見てまっすぐ(上下逆)にする */
 .battle-opp .bf-life-card { rotate: 180deg; }
 .battle-opp .bf-pile .bf-face-top:not(.bf-flat) { rotate: 180deg; }
+
+/* 禁則の足枷: 移動不可のユニットの目印 */
+.bf-slot.filled.move-locked::after { content: '🔒'; position: absolute; top: -0.6cqw; right: -0.4cqw; font-size: 1.6cqw; filter: drop-shadow(0 0 0.3cqw #000); z-index: 5; }

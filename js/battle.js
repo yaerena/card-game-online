@@ -74,7 +74,7 @@
     return n * r.per;
   }
   const originsOf = (entry) => (entry.under || []).filter(u => u.isOrigin);   // 下に装備されたオリジン(裏向きのアニマ)も、ATKなどを上げる
-  const entryAtk = (entry) => cardAtk(entry.card) + perOtherAtk(entry) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponAtk(w), 0) + (entry.atkBoost || 0);   // atkBoost: スペルによる一時的な上昇(次の自分のターンのスタンドフェイズで消える)
+  const entryAtk = (entry) => cardAtk(entry.card) + perOtherAtk(entry) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponAtk(w), 0) + (entry.atkBoost || 0) + (entry.atkTurnBoost || 0);   // atkTurnBoost: 闘志の角笛(自分のターン終了時に消える)。atkBoost: スペルによる一時的な上昇(次の自分のターンのスタンドフェイズで消える)
   const entryHit = (entry) => cardHit(entry.card) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponHit(w), 0);
   // カードの絵・能力の文字: 絵(card.image)があれば絵を、なければ名前とコストを表示し、名前の下に能力(card.text)を文字で書く
   // 効果: 速効(召喚酔いを受けない) / 守護(アタックラインにいる間、相手はライフにアタックできない) / 挑発(アタックラインにいる間、相手はこのカード以外を攻撃対象にできない)
@@ -199,6 +199,159 @@
     stage.appendChild(t);
     t.animate([{ transform: 'translate(-50%, 0) scale(0.6)', opacity: 0 }, { transform: 'translate(-50%, -1cqw) scale(1.2)', opacity: 1, offset: 0.25 }, { transform: 'translate(-50%, -3cqw) scale(1)', opacity: 0 }], { duration: 900 }).finished.catch(() => null).then(() => t.remove());
   }
+
+  // ===== サポート13枚(闘志の角笛・英雄たちの道標・再編の号令・生命還元・知識の選別・生命の呼応/知識の追想/武器錬成・魔力の還流・生命の泉・禁則の足枷・生命転換・クイックチャージ) =====
+  // 対象や、手札・マナの選択は、コストを払う前に済ませる(やめたら、カードは手札に残る)。選んだものは ctx に入れて、効果のときに使う。相手のCPUのデッキには入っていないので、いまは自分の側だけ
+  const centerRectOf = (el) => { const r = el.getBoundingClientRect(); return { left: r.left + r.width / 2 - 30, top: r.top + r.height / 2 - 42, width: 60, height: 84 }; };
+  // カードを画面の中央に並べて、1枚を選ぶ。選んだあと、全部元の場所へ戻る。選んだカード(やめたら null)を返す
+  async function pickByCenter(cards, zoneEl, title, note) {
+    zoneEl.style.visibility = 'hidden';
+    const rect = centerRectOf(zoneEl);
+    try {
+      const shown = await centerDraw(cards, rect);
+      const picked = await centerPick(shown, { title, note, cancelLabel: '使わない' });
+      await Promise.all(shown.map((x, i) => centerToRect(x, rect, 550, i * 25)));
+      return picked ? picked.card : null;
+    } finally { zoneEl.style.visibility = ''; }
+  }
+  async function preChoose(card, ctx) {
+    const c = card.onCast || {};
+    if (!(c.turnAtk || c.bounce || c.shift || c.sacDraw || c.trashDraw || c.manaSwap || c.lifeSwap || c.lockOpp)) return true;
+    busy = true; updateDevButtons();
+    const t = '「' + card.name + '」: ';
+    try {
+      const ownUnits = () => ['attack', 'standby'].flatMap(z => field[z]).filter(Boolean);
+      const unit = (title, note, list, side) => pickBlocker('使わない', { title: t + title, note, list, side });
+      if (c.turnAtk) { ctx.unit = await unit('ATKを上げるユニットを選んでください', 'ATK+' + c.turnAtk.amount + '(自分のターン終了時まで)。', ownUnits()); if (!ctx.unit) return false; }
+      if (c.bounce) { ctx.unit = await unit('手札に戻すユニットを選んでください', '光っているユニットをタップします。', ownUnits()); if (!ctx.unit) return false; }
+      if (c.sacDraw) { ctx.unit = await unit('破壊するユニットを選んでください', '破壊して、' + c.sacDraw.draw + '枚ドローします。', ownUnits()); if (!ctx.unit) return false; }
+      if (c.lockOpp) { ctx.unit = await unit('移動不可にする相手のユニットを選んでください', '次の相手のターン終了まで、自主的な移動ができなくなります。', ['attack', 'standby'].flatMap(z => oppField[z]).filter(Boolean), 'opp'); if (!ctx.unit) return false; }
+      if (c.shift) {
+        ctx.unit = await unit('移動させるユニットを選んでください', 'アタックラインとスタンバイラインの間を移動します。', ownUnits());
+        if (!ctx.unit) return false;
+        const tz = zoneOf(ctx.unit) === 'attack' ? 'standby' : 'attack';
+        ctx.dest = await pickEmptySlot(t + '移動先の枠を選んでください(ユニットがいれば入れ替わります)', field[tz].map((_, i) => ({ zone: tz, index: i })));
+      }
+      const hand = document.getElementById('bfHand');
+      const handList = () => handCards.filter(x => x !== card);
+      if (c.trashDraw) { ctx.handCard = await pickByCenter(handList(), hand, t + '墓地に置く手札を選んでください', '選んだ1枚を墓地に置いて、' + c.trashDraw.draw + '枚ドローします。'); if (!ctx.handCard) return false; }
+      if (c.lifeSwap) { ctx.handCard = await pickByCenter(handList(), hand, t + 'ライフと入れ替える手札を選んでください', '選んだ1枚がライフに置かれ、ライフのカード1枚が手札に入ります。'); if (!ctx.handCard) return false; }
+      if (c.manaSwap) {
+        ctx.handCard = await pickByCenter(handList(), hand, t + 'マナと交換する手札を選んでください', 'このあと、交換するマナゾーンのカードを選びます。');
+        if (!ctx.handCard) return false;
+        const mc = await pickByCenter(manaCards.map(m => m.card), document.getElementById('bfMana'), t + '交換するマナゾーンのカードを選んでください', '手札の「' + ctx.handCard.name + '」と交換します。');
+        if (!mc) return false;
+        ctx.mana = manaCards.find(m => m.card === mc);
+      }
+      return true;
+    } finally { busy = false; updateDevButtons(); }
+  }
+  async function searchDeck(card, e, wait) {
+    const run = runId;
+    const typeName = { type_unit: 'ユニット', type_spell: 'スペル', type_weapon: 'ウェポン' }[e.type] || 'カード';
+    const cands = ownDeck.filter(c => (c.tags || []).includes(e.type) && cardCost(c) <= e.maxCost);
+    if (!cands.length) { flashNote(card.name + ' の効果: 山札に、コスト' + e.maxCost + '以下の' + typeName + 'がありません'); }
+    else {
+      deckCount = Math.max(0, ownDeck.length - cands.length); updateDeck();   // 候補は山札から出して、画面の中央に並べる
+      const shown = await centerDraw(cands, deckTopRect());
+      if (run !== runId) return;
+      const picked = await centerPick(shown, { title: '「' + card.name + '」: 山札のコスト' + e.maxCost + '以下の' + typeName, note: '手札に加える1枚を選んでください(相手に公開されます)。', cancelLabel: false });
+      if (run !== runId) return;
+      flashNote('相手に「' + picked.card.name + '」を公開しました');
+      const i = ownDeck.indexOf(picked.card); if (i >= 0) ownDeck.splice(i, 1);
+      await Promise.all([centerToHand(picked), ...shown.filter(x => x !== picked).map((x, k) => centerToRect(x, deckTopRect(), 650, k * 40))]);
+      if (run !== runId) return;
+    }
+    deckCount = ownDeck.length; updateDeck();
+    if (ownDeck.length > 1) { ownDeck = shuffled(ownDeck); await shuffleAnim('bfDeckPile', 1); }   // 山札はシャッフルする
+  }
+  async function newSupportEffects(card, c, wait, ctx) {
+    const unit = ctx.unit;
+    const alive = (u) => u && ['attack', 'standby'].some(z => field[z].includes(u));
+    if (c.turnAtk) {
+      if (!alive(unit)) { flashNote(card.name + ' の効果: 対象のユニットがいなくなりました'); return; }
+      unit.atkTurnBoost = (unit.atkTurnBoost || 0) + c.turnAtk.amount;
+      renderField();
+      flashNote(unit.card.name + ' のATKが +' + c.turnAtk.amount + ' されました(ターン終了時まで)');
+      await wait(600);
+    }
+    if (c.bounce) {
+      if (!alive(unit)) { flashNote(card.name + ' の効果: 対象のユニットがいなくなりました'); return; }
+      const loc = locate('own', unit);
+      field[loc.zone][loc.index] = null;
+      const type = getCardType(unit.card);
+      if (type === 'anima') { animaHome = true; refreshOwnAnima(); }                       // アニマは、アニマゾーンへ戻る
+      else if (handCards.length < MAX_HAND) cardToHand('own', unit.card);
+      else { cardToGrave('own', unit.card); flashNote('手札がいっぱいなので、' + unit.card.name + ' は墓地へ置かれました'); }
+      (unit.weapons || []).concat(unit.under || []).forEach(w => {                            // 下に入っていたカードは墓地へ
+        if (w.isOrigin) { animaHome = true; refreshOwnAnima(); } else cardToGrave('own', w);
+      });
+      renderField(); updateDevButtons();
+      flashNote(unit.card.name + ' を手札に戻しました');
+      await wait(600);
+    }
+    if (c.shift) {
+      if (!alive(unit) || !ctx.dest) return;
+      const loc = locate('own', unit);
+      await moveField(loc.zone, loc.index, ctx.dest.zone, ctx.dest.index, true);
+    }
+    if (c.sacDraw) {
+      if (!alive(unit)) { flashNote(card.name + ' の効果: 対象のユニットがいなくなりました'); return; }
+      await destroyUnit('own', unit);
+      await drawCards('own', card, c.sacDraw.draw, wait);
+    }
+    if (c.trashDraw) {
+      const h = ctx.handCard;
+      if (h && handCards.includes(h)) {
+        handCards = handCards.filter(x => x !== h);
+        cardToGrave('own', h); renderHand(); updateDevButtons();
+        flashNote(h.name + ' を墓地に置きました');
+        await wait(500);
+      }
+      await drawCards('own', card, c.trashDraw.draw, wait);
+    }
+    if (c.search) await searchDeck(card, c.search, wait);
+    if (c.manaSwap) {
+      const h = ctx.handCard, m = ctx.mana;
+      if (h && m && handCards.includes(h) && manaCards.includes(m)) {
+        const old = m.card;
+        m.card = h;                                         // マナのレスト/スタンドの状態は、そのまま
+        handCards = handCards.filter(x => x !== h);
+        handCards.push(old);
+        renderHand(); renderMana(); updateDevButtons();
+        flashNote('手札の ' + h.name + ' とマナの ' + old.name + ' を交換しました');
+        await wait(600);
+      }
+    }
+    if (c.lockOpp) {
+      if (unit && ['attack', 'standby'].some(z => oppField[z].includes(unit))) {
+        unit.moveLock = true;
+        renderOppField();
+        flashNote('相手の ' + unit.card.name + ' は、次の相手のターン終了まで移動できません');
+        await wait(600);
+      }
+    }
+    if (c.lifeSwap) {
+      const h = ctx.handCard;
+      if (h && handCards.includes(h) && ownLife.length) {
+        const i = ownLife.length - 1, taken = ownLife[i];  // いちばん上のライフ
+        ownLife[i] = h;
+        handCards = handCards.filter(x => x !== h);
+        handCards.push(taken);
+        renderHand(); updateDevButtons();
+        flashNote('手札の ' + h.name + ' をライフに置いて、ライフの ' + taken.name + ' を手札に加えました');
+        await wait(600);
+      }
+    }
+    if (c.quickCharge) {
+      manaCards.push({ card, tapped: false, locked: false, quick: true });   // スタンド状態で置かれる。そのターンの終了時に墓地へ
+      renderMana();
+      const last = document.querySelector('#bfMana .bf-mana-card:last-child');
+      if (last) last.classList.add('pop');
+      flashNote(card.name + ' が、マナゾーンに置かれました(このターンだけ使えます)');
+      await wait(500);
+    }
+  }
   async function castCard(card) {
     if (!canSummon() || !handCards.includes(card)) return;
     if (!tutOk('cast')) { flashNote('いまは、案内のとおりに操作してください'); return; }
@@ -215,6 +368,8 @@
       finally { busy = false; updateDevButtons(); }
       if (!target) return;
     }
+    const ctx = { target };
+    if (await preChoose(card, ctx) === false) return;   // 対象や、手札・マナの選択。やめたら、コストは払わず、カードは手札に残る
     if (!payCost(card)) return;
     if (isSupport && gameActive) turn.supportUsed = true;
     handCards = handCards.filter(c => c !== card);
@@ -222,7 +377,7 @@
     screen.classList.remove('bf-dropping');
     renderHand();
     updateDevButtons();
-    await playCast(card, card.tags.includes('type_support') ? 'サポート' : 'スペル', sleep, { target });
+    await playCast(card, card.tags.includes('type_support') ? 'サポート' : 'スペル', sleep, ctx);
   }
   // 発動の演出と効果(手札からの発動も、チェーンの発動も同じ)。発動したカードは墓地へ行く
   async function playCast(card, kind, wait, ctx, side) {
@@ -246,7 +401,7 @@
     ], { duration: 1100 }).finished.catch(() => null);
     cast.remove();
     const graveLater = !!(card.onCast && card.onCast.graveToMana);   // 魔力回収の護符は、マナにカードを置いたあとで墓地へ送る
-    if (!graveLater) cardToGrave(side, card);
+    if (!graveLater && !(card.onCast && card.onCast.quickCharge)) cardToGrave(side, card);   // クイックチャージは、墓地ではなくマナゾーンへ
     flashNote((side === 'own' ? '' : '相手が ') + card.name + ' を発動しました');
     if (card.heal && side === 'own') await healFlow(card.heal);
     if (card.onCast && side !== 'own') await castEffect(side, card, wait, ctx);
@@ -775,6 +930,15 @@
     if (rq.ace && !['attack', 'standby'].some(z => field[z].some(e => e && getCardType(e.card) === 'ace'))) return 'エーススペックが場にいないため、使えません';
     const buff = card.onCast && card.onCast.atkBuff;
     if (buff && !buffTargets(buff).length) return '対象になるユニットがいないため、使えません';
+    const c = card.onCast || {};
+    const units = ['attack', 'standby'].flatMap(z => field[z]).filter(Boolean);
+    const others = handCards.filter(x => x !== card);
+    if ((c.turnAtk || c.bounce || c.shift || c.sacDraw) && !units.length) return '自分の場にユニットがいないため、使えません';
+    if ((c.trashDraw || c.manaSwap || c.lifeSwap) && !others.length) return '手札にほかのカードがないため、使えません';
+    if (c.manaSwap && !manaCards.length) return 'マナゾーンにカードがないため、使えません';
+    if (c.lifeSwap && !ownLife.length) return 'ライフがないため、使えません';
+    if (c.lockOpp && !['attack', 'standby'].some(z => oppField[z].some(Boolean))) return '相手の場にユニットがいないため、使えません';
+    if (card.heal && !units.some(e => (e.damage || 0) > 0)) return '回復できるユニットがいないため、使えません';
     return null;
   }
   async function atkBuffEffect(card, buff, target, side) {
@@ -794,6 +958,7 @@
     if (c.graveToMana) await graveToMana(side, card);
     if (c.reshuffleDraw) await reshuffleDraw(side, card, c.reshuffleDraw, wait);
     if (c.compass) await compassEffect(side, card, c.compass);
+    if (side === 'own') await newSupportEffects(card, c, wait, ctx || {});
   }
 
   function renderField(justSummoned) {
@@ -1973,9 +2138,9 @@
   const zoneOf = (entry) => field.attack.includes(entry) ? 'attack' : 'standby';
   // スタンドフェイズに、場のカード1枚だけ、アタックライン⇔スタンバイラインを移動できる。移動先にカードがあれば入れ替える。
   // 動くカードは少し浮いて、元の場所から移動先へ動き、召喚と同じように降りて着く(入れ替えは同時に動く)
-  function moveField(fz, fi, tz, ti) {
-    if (!canMove() || !field[fz][fi]) return;
-    moving = true; turn.moved = true;
+  function moveField(fz, fi, tz, ti, force) {   // force: カードの効果による移動(フェイズや1ターン1回の制限を受けない)
+    if ((!force && !canMove()) || !field[fz][fi]) return Promise.resolve();
+    moving = true; if (!force) turn.moved = true;
     const boxOf = (z) => document.getElementById(z === 'attack' ? 'bfAttack' : 'bfStandby');
     const centerOf = (z, i) => { const r = boxOf(z).children[i].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
     const a0 = centerOf(fz, fi), b0 = centerOf(tz, ti);
@@ -1999,7 +2164,7 @@
     };
     const jobs = [fly(tz, ti, a0)];
     if (hadOther) jobs.push(fly(fz, fi, b0));
-    Promise.all(jobs).then(() => { moving = false; updatePhaseUI(); });
+    return Promise.all(jobs).then(() => { moving = false; updatePhaseUI(); });
   }
   // アタックの演出: カードがその場で浮かび上がって光をため → 相手へレーザーのような光線を撃つ → 当たった所で光がはじける
   async function lunge(el, target) {
@@ -2470,7 +2635,8 @@
       box.querySelector('.bf-ask-buttons').appendChild(cancel);
       o.appendChild(box);
       o.classList.remove('hidden');
-      const marked = candidates().map(e => fieldEl('own', e)).filter(Boolean);
+      const pside = opts.side || 'own';   // 'opp': 相手のユニットを選ぶ
+      const marked = candidates().map(e => fieldEl(pside, e)).filter(Boolean);
       marked.forEach(el => el.classList.add('block-candidate'));
       const finish = (entry) => {
         window.removeEventListener('pointerdown', onDown, true);
@@ -2480,13 +2646,14 @@
         resolve(entry);
       };
       blockPicker = (el) => {
-        const entry = candidates().find(e => fieldEl('own', e) === el);
+        const entry = candidates().find(e => fieldEl(pside, e) === el);
         if (entry) finish(entry);
       };
       // 押した瞬間に選ぶ。押された場所にあるカードを elementFromPoint で調べる(3D傾きの盤面で、イベントの対象がずれることがあるため)
       const onDown = (event) => {
         const hit = document.elementFromPoint(event.clientX, event.clientY);
-        const el = hit && hit.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled');
+        let el = hit && hit.closest(pside === 'opp' ? '#oppAttack .bf-slot.filled, #oppStandby .bf-slot.filled' : '#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled');
+        if (!el) el = marked.find(m => { const r = m.getBoundingClientRect(); return event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom; });   // 相手の盤面は上にかぶさる層があるので、押した場所が候補の枠の中かどうかでも調べる
         if (!el || !blockPicker) return;
         event.stopPropagation();
         event.preventDefault();
@@ -2640,7 +2807,7 @@
   window.battleDev.hurtOwn = (z, i, n) => { field[z][i].damage = (field[z][i].damage || 0) + n; renderField(); };   // (テスト用。あとで消す)
   window.battleDev.setEther = (n) => { ether = n; renderEther(); updateDevButtons(); };   // (テスト用。あとで消す)
   window.battleDev.destroyOwn = (zone, index) => destroyUnit('own', field[zone][index]);   // (テスト用。あとで消す)
-  window.battleDev.own = () => ({ hand: handCards, deck: ownDeck, grave: ownGrave, mana: manaCards, renderAll: () => { renderHand(); renderMana(); deckCount = ownDeck.length; updateDeck(); renderPile(document.getElementById('bfGravePile'), ownGrave.length, ownGrave[ownGrave.length - 1]); document.getElementById('bfGrave').textContent = ownGrave.length; }, compassEffect, graveToMana, onEnter, openGrave, shatterSide, field, oppField: () => oppField, cpuPickAttack, attackAllowed, hasKw, summon: (card, z, i) => { draggedFrom.card = card; summon(z, i); }, castCard, playCast, aceCutin, setOppChain: (c) => { oppChainSet = c; renderChain('oppChainSlot'); }, setChain: (card) => { draggedFrom.card = card; return setChain(card); } });   // (テスト用。あとで消す)
+  window.battleDev.own = () => ({ hand: handCards, deck: ownDeck, grave: ownGrave, mana: manaCards, renderAll: () => { renderHand(); renderMana(); deckCount = ownDeck.length; updateDeck(); renderPile(document.getElementById('bfGravePile'), ownGrave.length, ownGrave[ownGrave.length - 1]); document.getElementById('bfGrave').textContent = ownGrave.length; }, compassEffect, graveToMana, onEnter, openGrave, shatterSide, field, oppField: () => oppField, cpuPickAttack, attackAllowed, hasKw, summon: (card, z, i) => { draggedFrom.card = card; summon(z, i); }, castCard, playCast, aceCutin, renderField, renderOppField, turn, life: ownLife, setPhase: (p) => { turn.my = true; turn.phase = p; }, setOppChain: (c) => { oppChainSet = c; renderChain('oppChainSlot'); }, setChain: (card) => { draggedFrom.card = card; return setChain(card); } });   // (テスト用。あとで消す)
   window.battleDev.endGame = endGame;   // (テスト用。あとで消す)
   window.battleDev.oppState = () => ({ hand: oppHandCards, mana: oppMana, field: oppField, deck: oppDeck, grave: oppGrave, setEther: (n) => { oppEther = n; renderEther(undefined, n - 1); }, renderAll: () => { oppHandN = oppHandCards.length; renderOppHand(oppHandN); renderOppMana(); renderOppField(); } });   // (テスト用。あとで消す)
 
@@ -2751,6 +2918,10 @@
       tutEvent('phase:' + phase);
       await S(waitNext());
     }
+    // ターン終了時: 闘志の角笛のATK上昇が消える。クイックチャージのマナは墓地へ
+    ['attack', 'standby'].forEach(z => field[z].forEach(e => { if (e) e.atkTurnBoost = 0; }));
+    for (let i = manaCards.length - 1; i >= 0; i--) if (manaCards[i].quick) cardToGrave('own', manaCards.splice(i, 1)[0].card);
+    renderField(); renderMana();
     tickSeals();   // エンドフェイズを宣言するたび、封印が1ターン進む
     turn.my = false; turn.phase = null;
     updateDevButtons();
@@ -2769,6 +2940,7 @@
         if (entry) {
           const el = makeFieldCard(entry.card, entry);
           el.classList.toggle('rested', entry.rested);
+          el.classList.toggle('move-locked', !!entry.moveLock);
           if (justSummoned && justSummoned.zone === zone && justSummoned.index === index) {
             el.classList.add('summoning');
             el.addEventListener('animationend', () => el.classList.remove('summoning'), { once: true });
@@ -3105,6 +3277,8 @@
     await S(phaseCutIn('end', true));
     await pause(700);
     turn.oppPhase = null;
+    ['attack', 'standby'].forEach(z => oppField[z].forEach(e => { if (e) e.moveLock = false; }));   // 禁則の足枷は、相手のターン終了で解ける
+    renderOppField();
     updatePhaseUI();
     tutEvent('oppend');
   }
