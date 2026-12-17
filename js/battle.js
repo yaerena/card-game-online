@@ -32,9 +32,11 @@
     return costTable.get(card.id);
   }
   // ATK: ユニット同士の戦闘で比べる値。いまのカードにはまだ値がないので、ためしに1000〜5000をランダムに振る(読み込むたびに決まる)
+  const noStat = (card) => /type_(spell|support|weapon)/.test((card.tags || []).join(','));   // スペル・サポート・ウェポンには、ATK/HPの値そのものがない
   const atkTable = new Map();
   function cardAtk(card) {
     if (card.atk != null) return card.atk;
+    if (noStat(card)) return 0;
     if (!atkTable.has(card.id)) atkTable.set(card.id, (1 + Math.floor(Math.random() * 5)) * 1000);
     return atkTable.get(card.id);
   }
@@ -48,6 +50,7 @@
   const hpTable = new Map();
   function cardHp(card) {
     if (card.hp != null) return card.hp;
+    if (noStat(card)) return 0;
     if (!hpTable.has(card.id)) hpTable.set(card.id, (1 + Math.floor(Math.random() * 5)) * 1000);
     return hpTable.get(card.id);
   }

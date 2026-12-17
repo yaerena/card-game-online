@@ -119,7 +119,7 @@ const CARDS = [
   // ---- ウェポン ----
   { id: 'card_015', number: 15, name: 'ロングソード',
     tags: ['type_weapon', 'color_none', 'cost_2'],
-    cost: 2, atk: 0, hp: 0, atkBonus: 800, equipRace: 'race_knight',
+    cost: 2, atkBonus: 800, equipRace: 'race_knight',
     text: '装備可能:騎士。装備時、ATK+800。' }
 ];
 
