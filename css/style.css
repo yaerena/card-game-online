@@ -1487,3 +1487,8 @@ select.friend-search option{background:#0b1933;color:#fff}
 
 .shard-back{background:var(--card-back-bg)}
 .shard-back-opp{background:var(--back-default)}
+
+/* エース・アニマ登場の大きなカード: 絵があるときは絵を面にして、番号・名前・文章は絵に描いてあるので出さない */
+.bf-ace-card.has-image { background-size: 100% 100%; background-position: center; background-repeat: no-repeat; justify-content: flex-start; }
+.bf-ace-card.has-image .bf-ace-num, .bf-ace-card.has-image .bf-ace-name, .bf-ace-card.has-image .bf-ace-text { display: none; }
+.bf-ace-card.has-image .bf-ace-label { position: absolute; top: -2.6cqw; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 0.2cqw 1.2cqw; border-radius: 99px; background: rgba(20, 8, 30, 0.8); text-shadow: 0 0 1cqw rgba(255, 150, 60, 0.9); }
