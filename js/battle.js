@@ -2518,8 +2518,8 @@
   // ===== 敗北の演出: 負けた側のカードが、ぜんぶパリンと割れて砕け散る =====
   // 手札・マナ・場・山札・墓地・ライフ・チェーンのカードに、ひびが入って、ガラスのように割れて飛び散る
   const SHATTER_TARGETS = {
-    own: [['#bfHand > *', 'face'], ['#bfMana .bf-mana-card', 'face'], ['#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled', 'face'], ['#bfLife .bf-life-card', 'back'], ['#bfChainSlot.filled', 'back'], ['#bfDeckPile', 'back'], ['#bfGravePile', 'face']],
-    opp: [['#oppHand > *', 'back'], ['#oppMana .bf-mana-card', 'face'], ['#oppAttack .bf-slot.filled, #oppStandby .bf-slot.filled', 'face'], ['#oppLife .bf-life-card', 'back'], ['#oppChainSlot.filled', 'back'], ['#oppDeckPile', 'back'], ['#oppGravePile', 'face']]
+    own: [['#bfHand > *', 'face'], ['#bfMana .bf-mana-card', 'face'], ['#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled', 'face'], ['#bfLife .bf-life-card', 'back'], ['#bfChainSlot.filled', 'back'], ['#bfAnima.filled', 'auto'], ['#bfDeckPile', 'back'], ['#bfGravePile', 'face']],
+    opp: [['#oppHand > *', 'back'], ['#oppMana .bf-mana-card', 'face'], ['#oppAttack .bf-slot.filled, #oppStandby .bf-slot.filled', 'face'], ['#oppLife .bf-life-card', 'back'], ['#oppChainSlot.filled', 'back'], ['#oppAnima.filled', 'auto'], ['#oppDeckPile', 'back'], ['#oppGravePile', 'face']]
   };
   const clearShattered = () => document.querySelectorAll('.shattered').forEach(e => e.classList.remove('shattered'));
   async function shatterSide(side) {
@@ -2530,7 +2530,7 @@
       if (el.classList.contains('bf-pile-empty')) return;
       const r = el.getBoundingClientRect();
       if (r.width < 4 || r.height < 4) return;
-      items.push({ el, r, look });
+      items.push({ el, r, look: look === 'auto' ? (el.classList.contains('facedown') ? 'back' : 'face') : look });
     }));
     if (!items.length) return;
     const layer = document.createElement('div');
@@ -2552,7 +2552,8 @@
         const q = pts[(i + 1) % pts.length];
         const el2 = document.createElement('div');
         el2.style.cssText = 'position:absolute;inset:0;box-sizing:border-box;clip-path:polygon(' + c[0] + '% ' + c[1] + '%,' + pt[0] + '% ' + pt[1] + '%,' + q[0] + '% ' + q[1] + '%);' +
-          (look === 'back' ? 'background:var(--card-back-bg);' : 'background:linear-gradient(160deg,#5a45a8,#2c1d62);') + 'border:2px solid #e6d092;border-radius:4px;';
+          (look === 'back' ? '' : 'background:linear-gradient(160deg,#5a45a8,#2c1d62);') + 'border:2px solid #e6d092;border-radius:4px;';
+        if (look === 'back') el2.className = side === 'opp' ? 'shard-back shard-back-opp' : 'shard-back';   // 背面は、持ち主のスリーブ(相手はいつもの背面)
         wrap.appendChild(el2);
         const mx = (c[0] + pt[0] + q[0]) / 3 - 50, my = (c[1] + pt[1] + q[1]) / 3 - 50;   // 破片の向き(中心から外へ)
         return { el: el2, mx, my };
@@ -2635,7 +2636,7 @@
   window.battleDev.hurtOwn = (z, i, n) => { field[z][i].damage = (field[z][i].damage || 0) + n; renderField(); };   // (テスト用。あとで消す)
   window.battleDev.setEther = (n) => { ether = n; renderEther(); updateDevButtons(); };   // (テスト用。あとで消す)
   window.battleDev.destroyOwn = (zone, index) => destroyUnit('own', field[zone][index]);   // (テスト用。あとで消す)
-  window.battleDev.own = () => ({ hand: handCards, deck: ownDeck, grave: ownGrave, mana: manaCards, renderAll: () => { renderHand(); renderMana(); deckCount = ownDeck.length; updateDeck(); renderPile(document.getElementById('bfGravePile'), ownGrave.length, ownGrave[ownGrave.length - 1]); document.getElementById('bfGrave').textContent = ownGrave.length; }, compassEffect, graveToMana, onEnter, openGrave, shatterSide, field, oppField: () => oppField, cpuPickAttack, attackAllowed, hasKw, summon: (card, z, i) => { draggedFrom.card = card; summon(z, i); }, castCard, setChain: (card) => { draggedFrom.card = card; return setChain(card); } });   // (テスト用。あとで消す)
+  window.battleDev.own = () => ({ hand: handCards, deck: ownDeck, grave: ownGrave, mana: manaCards, renderAll: () => { renderHand(); renderMana(); deckCount = ownDeck.length; updateDeck(); renderPile(document.getElementById('bfGravePile'), ownGrave.length, ownGrave[ownGrave.length - 1]); document.getElementById('bfGrave').textContent = ownGrave.length; }, compassEffect, graveToMana, onEnter, openGrave, shatterSide, field, oppField: () => oppField, cpuPickAttack, attackAllowed, hasKw, summon: (card, z, i) => { draggedFrom.card = card; summon(z, i); }, castCard, setOppChain: (c) => { oppChainSet = c; renderChain('oppChainSlot'); }, setChain: (card) => { draggedFrom.card = card; return setChain(card); } });   // (テスト用。あとで消す)
   window.battleDev.endGame = endGame;   // (テスト用。あとで消す)
   window.battleDev.oppState = () => ({ hand: oppHandCards, mana: oppMana, field: oppField, deck: oppDeck, grave: oppGrave, setEther: (n) => { oppEther = n; renderEther(undefined, n - 1); }, renderAll: () => { oppHandN = oppHandCards.length; renderOppHand(oppHandN); renderOppMana(); renderOppField(); } });   // (テスト用。あとで消す)
 

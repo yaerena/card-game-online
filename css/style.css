@@ -1484,3 +1484,6 @@ select.friend-search option{background:#0b1933;color:#fff}
 .cc-none, .cc-black, .cc-red, .cc-blue, .cc-green { border-color: #f4d99a; }
 .cc-white .bf-stat, .cc-yellow .bf-stat, .cc-white .bf-stat *, .cc-yellow .bf-stat * { color: #fff; text-shadow: 0 0 0.3cqw #000, 0 0.1cqw 0.3cqw #000; }
 .cc-white .bf-kw, .cc-yellow .bf-kw { color: #ffe08a; }
+
+.shard-back{background:var(--card-back-bg)}
+.shard-back-opp{background:var(--back-default)}
