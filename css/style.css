@@ -1462,6 +1462,7 @@ select.friend-search option{background:#0b1933;color:#fff}
 .bf-center-card.pickable { cursor: pointer; }
 .bf-center-card.pickable:hover > div { box-shadow: 0 0 1.8cqw 0.3cqw #fff3b0; filter: brightness(1.18); }
 .bf-center-card.calm > div { box-shadow: 0 0 0.3cqw rgba(255, 220, 130, 0.3); }
+.bf-center-card.calm .bf-fly-front .bf-stat { display: none; }   /* 1つの山にまとめている間は、カードの下のATK/HPの文字を消す(重なって二重に見えるため) */
 .bf-center-card.dim > div { box-shadow: none; filter: brightness(0.4); }
 .bf-center-card .bf-fly-front { overflow: visible; }
 
