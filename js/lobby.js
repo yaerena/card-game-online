@@ -1771,9 +1771,12 @@ function playBoxAnimation(pack, rolls) {
     const minis = [];
     for (let k = 0; k < 10; k++) {
       const im = document.createElement('img');
-      im.className = 'ba-mini ' + (k < 5 ? 'front' : 'back');
+      im.className = 'ba-mini';
       im.src = pack.packImage; im.draggable = false; im.alt = '';
-      im.style.left = ((k < 5 ? 4 : 12.5) + (k % 5) * 17.5) + '%';   // 奥の列は少しずらして、両方の列が見えるようにする
+      const layer = k % 5;   // 5パックが重なった山が2つ。上から見えるのは、それぞれ一番上の1パック
+      im.style.left = ((k < 5 ? 18 : 60) + layer * 0.6) + '%';
+      im.style.top = (14 - layer * 1.6) + '%';
+      im.style.zIndex = layer;
       inside.appendChild(im);
       minis.push(im);
     }
