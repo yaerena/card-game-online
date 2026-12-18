@@ -1696,58 +1696,125 @@ async function openBoxFor(pack) {
   }
   renderBag();
 }
-// ボックスの開封演出: 箱が揺れて、パックが飛び出して並び、全部のパックが次々と切られて、まぶしく光って一覧へ
+// ボックスの開封演出: 箱が開いて、右半分の5パックを取り出し(箱は左下へ)、中央に1直線に並べて一気に5つ切り、40枚を連続でめくる。
+//   そのあと、左半分の5パックでも同じことをして、全部開け終わったら結果へ
+function oaFillFront(el, c) {
+  el.textContent = '';
+  const front = document.createElement('div'); front.className = 'oa-face oa-front';
+  front.innerHTML = '<div class="oa-num"></div><div class="oa-name"></div><div class="oa-type"></div>';
+  paintCard(front, c);
+  front.querySelector('.oa-num').textContent = c.number;
+  front.querySelector('.oa-name').textContent = c.name;
+  front.querySelector('.oa-type').textContent = { ace: 'エーススペック', anima: 'アニマ', normal: '' }[getCardType(c)];
+  el.append(front);
+}
 function playBoxAnimation(pack, rolls) {
   return new Promise(async resolve => {
     const ov = document.createElement('div');
     ov.className = 'box-anim';
-    ov.innerHTML = '<img class="ba-box" alt=""><div class="ba-god hidden">GOD PACK!!</div><div class="ba-flash"></div><button type="button" class="deck-edit-save ba-skip">スキップ</button>';
-    ov.querySelector('.ba-box').src = pack.boxImage;
+    ov.innerHTML = '<div class="ba-light"></div><div class="ba-boxwrap"><img class="ba-box" alt=""><img class="ba-lid" alt=""></div><div class="ba-god hidden">GOD PACK!!</div>' +
+      '<div class="oa-card oa-next"></div><div class="oa-card"></div><div class="oa-hint ba-hint"></div><div class="oa-count ba-count"></div><div class="ba-flash"></div><button type="button" class="deck-edit-save ba-skip">すべてめくる</button>';
+    ov.querySelector('.ba-box').src = ov.querySelector('.ba-lid').src = pack.boxImage;
     document.body.appendChild(ov);
-    let skipped = false;
-    ov.querySelector('.ba-skip').onclick = () => { skipped = true; };
     const anim = (el, frames, opts) => el.animate(frames, Object.assign({ fill: 'forwards' }, opts)).finished.catch(() => null);
     const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-    const run = async (fn) => { if (!skipped) await fn(); };
-    const box = ov.querySelector('.ba-box'), flash = ov.querySelector('.ba-flash'), godText = ov.querySelector('.ba-god');
-    const hasGod = rolls.some(r => r.god);
-    // 箱が落ちてきて、ガタガタ揺れる
-    await run(() => anim(box, [{ transform: 'translateY(-320px) scale(0.7)', opacity: 0 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], { duration: 500, easing: 'cubic-bezier(.3,1.4,.5,1)' }));
-    await run(() => anim(box, [{ transform: 'translateX(0) scale(1)' }, { transform: 'translateX(-12px) rotate(-2deg) scale(1.03)' }, { transform: 'translateX(12px) rotate(2deg) scale(1.06)' }, { transform: 'translateX(-14px) rotate(-3deg) scale(1.1)' }, { transform: 'translateX(14px) rotate(3deg) scale(1.14)' }, { transform: 'translateX(0) scale(1.2)' }], { duration: 800 }));
-    // パックが飛び出して、2列に並ぶ
-    const packs = rolls.map((r, i) => {
-      const w = document.createElement('div');
-      w.className = 'ba-pack' + (r.god ? ' god' : '');
-      w.innerHTML = '<div class="ba-card"></div><img class="bottom" alt=""><img class="top" alt=""><div class="ba-slash"></div>';
-      w.querySelectorAll('img').forEach(im => { im.src = pack.packImage; im.draggable = false; });
-      ov.appendChild(w);
-      return w;
-    });
-    const spot = (i) => ({ x: ((i % 5) - 2) * 150, y: (Math.floor(i / 5) - 0.5) * 210 + 10 });
-    flash.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 500 });
-    anim(box, [{ opacity: 1, transform: 'scale(1.2)' }, { opacity: 0, transform: 'translateY(90px) scale(0.9)' }], { duration: 600 });
-    await run(() => Promise.all(packs.map((w, i) => {
-      const { x, y } = spot(i);
-      return anim(w, [{ transform: 'translate(0,20px) scale(0.2) rotate(' + (i % 2 ? 140 : -140) + 'deg)', opacity: 0 }, { transform: 'translate(' + x + 'px,' + y + 'px) scale(1) rotate(0deg)', opacity: 1 }], { duration: 650, delay: i * 70, easing: 'cubic-bezier(.2,.9,.3,1.15)' });
-    })));
-    packs.forEach((w, i) => { const { x, y } = spot(i); w.style.transform = 'translate(' + x + 'px,' + y + 'px)'; w.style.opacity = 1; w.getAnimations().forEach(a => a.cancel()); });
-    await run(() => sleep(450));
-    // 全部のパックを、左から順に次々と横に切る
-    if (hasGod) { godText.classList.remove('hidden'); }
-    await run(() => Promise.all(packs.map(async (w, i) => {
-      if (skipped) return;
-      await sleep(i * 130);
-      if (skipped) return;
-      const { x, y } = spot(i);
-      const slash = w.querySelector('.ba-slash'), top = w.querySelector('.top'), card = w.querySelector('.ba-card');
-      await anim(slash, [{ transform: 'scaleX(0)', opacity: 1, transformOrigin: '0 50%' }, { transform: 'scaleX(1)', opacity: 1, transformOrigin: '0 50%' }], { duration: 170 });
-      anim(slash, [{ opacity: 1 }, { opacity: 0 }], { duration: 250 });
-      anim(card, [{ transform: 'translateY(0)', opacity: 0 }, { transform: 'translateY(-34px)', opacity: 1 }], { duration: 300 });
-      await anim(top, [{ transform: 'translate(0,0) rotate(0deg)', opacity: 1 }, { transform: 'translate(70px,-60px) rotate(25deg)', opacity: 0 }], { duration: 420, easing: 'ease-in' });
-    })));
-    await run(() => sleep(350));
-    // まぶしく光って、おわり
-    await run(() => anim(flash, [{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-in' }));
+    const boxWrap = ov.querySelector('.ba-boxwrap'), lid = ov.querySelector('.ba-lid'), light = ov.querySelector('.ba-light');
+    const flash = ov.querySelector('.ba-flash'), godText = ov.querySelector('.ba-god'), hint = ov.querySelector('.ba-hint'), count = ov.querySelector('.ba-count');
+    const cardEl = ov.querySelectorAll('.oa-card')[1], nextEl = ov.querySelectorAll('.oa-card')[0];
+    const skipBtn = ov.querySelector('.ba-skip');
+    const rankOf = (id) => RARITIES.indexOf(cardRarity(CARDS.find(c => c.id === id)));
+    const total = rolls.length * PACK_RULES.size;
+    let skipStage = false, waiter = null, exitDir = 1;
+    const advance = () => { if (waiter) { const w = waiter; waiter = null; w(); } };
+    skipBtn.onclick = (e) => { e.stopPropagation(); skipStage = true; advance(); };
+    // 1枚ずつめくる操作: クリックでも、ずらす(スライド)でも、次へ進む
+    let startX = null, dragDx = 0, swiped = false;
+    ov.onclick = () => { if (swiped) { swiped = false; return; } exitDir = 1; advance(); };
+    ov.onpointerdown = (e) => { if (e.target.closest('.ba-skip')) return; startX = e.clientX; dragDx = 0; };
+    ov.onpointermove = (e) => { if (startX === null || !waiter) return; dragDx = e.clientX - startX; if (Math.abs(dragDx) > 8) cardEl.style.translate = dragDx + 'px 0'; };
+    ov.onpointerup = ov.onpointercancel = () => {
+      if (startX === null) return;
+      const dx = dragDx; startX = null; dragDx = 0;
+      if (Math.abs(dx) > 60 && waiter) { swiped = true; exitDir = dx > 0 ? 1 : -1; advance(); } else cardEl.style.translate = '';
+    };
+    const run = async (fn) => { if (!skipStage) await fn(); };
+    const park = 'translate(-540px, 320px) scale(0.42)';   // 箱を置いておく左下
+    const spot = (i) => ({ x: (i - 2) * 175, y: 0 });      // 中央に1直線
+
+    for (let half = 0; half < 2; half++) {
+      skipStage = false;
+      const group = rolls.slice(half * 5, half * 5 + 5);
+      if (!group.length) break;
+      // 箱を出して(2回目は、左下から真ん中へ戻して)、ふたを開ける
+      if (half === 0) {
+        await anim(boxWrap, [{ transform: 'translateY(-320px) scale(0.7)', opacity: 0 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], { duration: 500, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+        await run(() => anim(boxWrap, [{ transform: 'translateX(0) scale(1)' }, { transform: 'translateX(-10px) rotate(-2deg) scale(1.04)' }, { transform: 'translateX(10px) rotate(2deg) scale(1.08)' }, { transform: 'translateX(-10px) rotate(-2deg) scale(1.06)' }, { transform: 'translateX(0) scale(1.05)' }], { duration: 650 }));
+        await run(() => Promise.all([
+          anim(lid, [{ transform: 'rotateX(0deg)', opacity: 1 }, { transform: 'rotateX(-75deg) translateY(-10px)', opacity: 1, offset: 0.7 }, { transform: 'rotateX(-100deg) translateY(-14px)', opacity: 0 }], { duration: 800, easing: 'ease-in-out' }),
+          anim(light, [{ opacity: 0, transform: 'scale(0.3)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 800 })
+        ]));
+      } else {
+        await anim(boxWrap, [{ transform: park }, { transform: 'translate(0,0) scale(1.05)' }], { duration: 650, easing: 'ease-in-out' });
+        anim(light, [{ opacity: 0.2 }, { opacity: 1 }], { duration: 300 });
+      }
+      // 右半分(2回目は左半分)の5パックを取り出す → 箱は左下へ
+      const sideSign = half === 0 ? 1 : -1;
+      const packs = group.map((r) => {
+        const w = document.createElement('div');
+        w.className = 'ba-pack' + (r.god ? ' god' : '');
+        w.innerHTML = '<div class="ba-card"></div><img class="bottom" alt=""><img class="top" alt=""><div class="ba-slash"></div>';
+        w.querySelectorAll('img').forEach(im => { im.src = pack.packImage; im.draggable = false; });
+        ov.insertBefore(w, ov.querySelector('.ba-god'));
+        return w;
+      });
+      await run(() => Promise.all([
+        ...packs.map((w, i) => {
+          const { x, y } = spot(i), sx = sideSign * (40 + i * 28);
+          return anim(w, [
+            { transform: 'translate(' + sx + 'px, 10px) scale(0.3)', opacity: 0 },
+            { transform: 'translate(' + sx + 'px, -190px) scale(0.9) rotate(' + sideSign * 6 + 'deg)', opacity: 1, offset: 0.45 },
+            { transform: 'translate(' + x + 'px,' + y + 'px) scale(1.15)', opacity: 1 }
+          ], { duration: 900, delay: i * 110, easing: 'ease-out' });
+        }),
+        anim(boxWrap, [{ transform: 'translate(0,0) scale(1.05)' }, { transform: park }], { duration: 900, delay: 350, easing: 'ease-in-out' })
+      ]));
+      packs.forEach((w, i) => { const { x, y } = spot(i); w.getAnimations().forEach(a => a.cancel()); w.style.opacity = 1; w.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(1.15)'; });
+      boxWrap.getAnimations().forEach(a => a.cancel()); boxWrap.style.transform = park;
+      anim(light, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 });
+      await run(() => sleep(400));
+      // 5つ一気に切る
+      await run(() => Promise.all(packs.map(async (w) => {
+        const slash = w.querySelector('.ba-slash'), top = w.querySelector('.top'), card = w.querySelector('.ba-card');
+        await anim(slash, [{ transform: 'scaleX(0)', opacity: 1, transformOrigin: '0 50%' }, { transform: 'scaleX(1)', opacity: 1, transformOrigin: '0 50%' }], { duration: 200 });
+        anim(slash, [{ opacity: 1 }, { opacity: 0 }], { duration: 250 });
+        anim(card, [{ transform: 'translateY(0)', opacity: 0 }, { transform: 'translateY(-34px)', opacity: 1 }], { duration: 300 });
+        await anim(top, [{ transform: 'translate(0,0) rotate(0deg)', opacity: 1 }, { transform: 'translate(80px,-70px) rotate(25deg)', opacity: 0 }], { duration: 450, easing: 'ease-in' });
+      })));
+      await run(() => sleep(250));
+      // パックは上へ寄せて、40枚を連続でめくる
+      await run(() => Promise.all(packs.map((w, i) => anim(w, [{ transform: 'translate(' + spot(i).x + 'px, 0) scale(1.15)' }, { transform: 'translate(' + (i - 2) * 100 + 'px, -370px) scale(0.55)' }], { duration: 500, easing: 'ease-in-out' }))));
+      const list = [];   // { id, god, pack }
+      group.forEach((r, pi) => r.ids.slice().sort((x, y) => rankOf(x) - rankOf(y)).forEach(id => list.push({ id, god: r.god, pi })));
+      for (let k = 0; k < list.length && !skipStage; k++) {
+        const it = list[k];
+        oaFillFront(cardEl, CARDS.find(c => c.id === it.id));
+        cardEl.getAnimations().forEach(a => a.cancel()); cardEl.style.translate = ''; cardEl.classList.add('show');
+        if (k < list.length - 1) { oaFillFront(nextEl, CARDS.find(c => c.id === list[k + 1].id)); nextEl.classList.add('show'); } else nextEl.classList.remove('show');
+        godText.classList.toggle('hidden', !it.god);
+        packs.forEach((w, i) => { w.style.opacity = i === it.pi ? 1 : 0.35; });
+        count.textContent = (half * 40 + k + 1) + ' / ' + total + '  (パック ' + (half * 5 + it.pi + 1) + ' / ' + rolls.length + ')';
+        hint.textContent = k === list.length - 1 ? (half === 0 ? 'クリックで、次の5パックへ' : 'クリックで、結果を見る') : 'クリックで右へ(スライドはずらした向きへ)めくる';
+        exitDir = 1;
+        await new Promise(r => { waiter = r; });
+        if (skipStage) break;
+        if (k < list.length - 1) await anim(cardEl, [{ transform: 'translateX(0) rotateZ(0deg)', opacity: 1 }, { transform: 'translateX(' + (exitDir * 520) + 'px) rotateZ(' + (exitDir * 12) + 'deg)', opacity: 0 }], { duration: 300, easing: 'ease-in' });
+      }
+      cardEl.classList.remove('show'); nextEl.classList.remove('show'); cardEl.style.translate = '';
+      godText.classList.add('hidden'); hint.textContent = ''; count.textContent = '';
+      await Promise.all(packs.map(w => anim(w, [{ opacity: 1 }, { opacity: 0 }], { duration: 250 })));
+      packs.forEach(w => w.remove());
+    }
+    await anim(flash, [{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-in' });
     ov.remove();
     resolve();
   });
