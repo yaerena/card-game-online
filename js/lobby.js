@@ -313,7 +313,7 @@ $('closeMail').addEventListener('click', () => $('mailScreen').classList.add('hi
 // ===== メール =====
 let mailAttach = { items: {}, gems: 0 };   // 作成中のメールの添付
 let openedMail = null;
-function itemName(id) { const it = SHOP_ITEMS.find(i => i.id === id) || SLEEVES.find(i => i.id === id); const pk = /^pack_(\d+)$/.exec(id); return it ? it.name : pk ? '第' + pk[1] + '弾 パック' : id; }
+function itemName(id) { const it = SHOP_ITEMS.find(i => i.id === id) || SLEEVES.find(i => i.id === id); const pk = /^(pack|box)_(\d+)$/.exec(id); return it ? it.name : pk ? '第' + pk[2] + '弾 ' + (pk[1] === 'box' ? 'ボックス' : 'パック') : id; }
 function mailGemIcon() {
   const g = document.createElement('img');
   g.className = 'mail-gem-icon';
@@ -1492,12 +1492,11 @@ async function renderBagPacks(box) {
     any = true;
     grid.appendChild(makeItemTile(item, '所持 ' + n + ' 個', '開ける', () => openBagItemFor(item)));
   });
-  PACKS.filter(pk => pk.selling).forEach(pk => {
+  PACKS.filter(pk => pk.selling).forEach(pk => {   // パックとボックスは、別々に並べる
     const n = items ? (items['pack_' + pk.number] || 0) : 0;
-    if (n < 1) return;
-    any = true;
-    const tile = makeItemTile({ name: '第' + pk.number + '弾 パック', image: pk.packImage }, '所持 ' + n + ' 個', '開ける', () => openPackFor(pk));
-    grid.appendChild(tile);
+    const nb = items ? (items['box_' + pk.number] || 0) : 0;
+    if (n > 0) { any = true; grid.appendChild(makeItemTile({ name: '第' + pk.number + '弾 パック', image: pk.packImage }, '所持 ' + n + ' 個', '開ける', () => openPackFor(pk))); }
+    if (nb > 0) { any = true; grid.appendChild(makeItemTile({ name: '第' + pk.number + '弾 ボックス', image: pk.boxImage }, '所持 ' + nb + ' 個(パック' + PACK_RULES.boxPacks + '個入り)', '開ける', () => openBoxFor(pk))); }
   });
   if (!any) return bagMessage(box, items ? 'パックはありません。' : 'バッグを読み込めませんでした。');
   box.appendChild(grid);
@@ -1548,7 +1547,7 @@ function playOpenAnimation(item) {
     const sleepMs = (ms) => new Promise(r => setTimeout(r, ms));
 
     // 初期状態
-    [boxMain, flap, deck, card, next, $('oaSlit')].forEach(el => el.getAnimations().forEach(a => a.cancel()));
+    [boxMain, flap, deck, card, next, $('oaSlit'), $('oaSlash')].forEach(el => el.getAnimations().forEach(a => a.cancel()));
     card.classList.remove('show');
     next.classList.remove('show');
     deck.style.display = '';
@@ -1563,6 +1562,14 @@ function playOpenAnimation(item) {
     await anim(boxMain, [{ transform: 'scale(0.8)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 400 });
     await anim(flap, [{ transform: 'scale(0.8)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 1 });
     await sleepMs(300);
+    if (item.ids) {   // カードパック: 上を横から切って、切れた上の部分を飛ばす
+      const slash = $('oaSlash');
+      slash.style.display = '';
+      await anim(slash, [{ transform: 'scaleX(0)', opacity: 1, transformOrigin: '0 50%' }, { transform: 'scaleX(1)', opacity: 1, transformOrigin: '0 50%' }], { duration: 260, easing: 'ease-in' });
+      anim(slash, [{ opacity: 1 }, { opacity: 0 }], { duration: 350 });
+      await anim(flap, [{ transform: 'translate(0,0) rotate(0deg)', opacity: 1 }, { transform: 'translate(40px,-14px) rotate(3deg)', opacity: 1, offset: 0.25 }, { transform: 'translate(240px,-170px) rotate(28deg)', opacity: 0 }], { duration: 650, easing: 'ease-in' });
+      slash.style.display = 'none';
+    } else
     await anim(flap, [{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(125deg)' }], { duration: 700, easing: 'ease-in-out' });   // つまみが奥へ折れる
     // つまみが折れたら、デッキを箱の中から上へ引き抜いて、そのまま手前の真ん中へ。箱は下がって消える
     $('oaSlit').style.display = 'none';
@@ -1651,6 +1658,16 @@ async function openPackFor(pack) {
   }
   renderBag();
 }
+// ボックスを開ける: 中のパック(10個)がバッグに入る(パックは、そのあと1つずつ開ける)
+async function openBoxFor(pack) {
+  if (shopBusy) return;
+  if (!await askDialog('第' + pack.number + '弾 ボックス を開けますか?\n(パック' + PACK_RULES.boxPacks + '個がバッグに入ります)', '開ける')) return;
+  shopBusy = true;
+  const result = await window.openBox('box_' + pack.number, 'pack_' + pack.number, PACK_RULES.boxPacks);
+  shopBusy = false;
+  await noticeDialog(result.ok ? 'ボックスを開けて、パック' + PACK_RULES.boxPacks + '個をバッグに入れました!' : result.reason === 'empty' ? 'バッグに入っていません。' : '開けるのに失敗しました。もう一度お試しください。');
+  renderBag();
+}
 async function openBagItemFor(item) {
   if (shopBusy) return;
   if (!await askDialog(item.name + ' を開けますか?', '開ける')) return;
@@ -1719,9 +1736,10 @@ async function buyPack(pack, count, price) {
     if (!n) return;
   } else if (!await askDialog('第' + pack.number + '弾 ボックス(パック' + count + '個)を ' + price + ' 夢晶石で買いますか?', '購入する', 'やめる')) return;
   shopBusy = true;
-  const result = await window.purchaseShopItem('pack_' + pack.number, PACK_RULES.price, false, n, false);
+  const isBox = count > 1;
+  const result = await window.purchaseShopItem((isBox ? 'box_' : 'pack_') + pack.number, isBox ? price : PACK_RULES.price, false, n === count && isBox ? 1 : n, false);
   shopBusy = false;
-  if (result.ok) await noticeDialog('第' + pack.number + '弾 パックを' + n + '個購入しました!バッグに入れました。バッグの「パック」から開けられます。');
+  if (result.ok) await noticeDialog('第' + pack.number + '弾 ' + (isBox ? 'ボックス' : 'パック' + n + '個') + 'を購入しました!バッグに入れました。バッグの「パック」から開けられます。');
   else await noticeDialog({ gems: '夢晶石が足りません。', login: 'ログインが終わっていないため、まだ買えません。' }[result.reason] || '購入に失敗しました。もう一度お試しください。');
 }
 function renderPackDetail(pack) {

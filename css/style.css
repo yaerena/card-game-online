@@ -1553,3 +1553,8 @@ select.friend-search option{background:#0b1933;color:#fff}
 .open-result-rarity.r-SR { background: #2a6fd6; }
 .open-result-rarity.r-SSR { background: #b8860b; }
 .open-result-rarity.r-UR { background: linear-gradient(90deg, #ff5fa2, #ffb300, #4fc3f7); }
+
+/* パックを横から切る光 */
+.oa-slash { position: absolute; z-index: 6; left: 10px; top: 96px; width: 320px; height: 5px; border-radius: 3px; opacity: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(255,255,255,0), #fff 18%, #fff 82%, rgba(255,255,255,0));
+  box-shadow: 0 0 10px 3px #fff, 0 0 26px 8px #a9c9ed; transform: scaleX(0); }
