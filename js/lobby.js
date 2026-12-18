@@ -1836,12 +1836,12 @@ function playBoxAnimation(pack, rolls) {
         inside.style.opacity = 1;
         await Promise.all([
           anim(lid, [{ transform: cur, opacity: 1 }, { transform: 'rotateX(-100deg) translateY(-14px)', opacity: 0 }], { duration: 350, easing: 'ease-out' }),
-          anim(light, [{ opacity: 0, transform: 'scale(0.3)' }, { opacity: 0.8, transform: 'scale(1)' }], { duration: 600 })
+          anim(light, [{ opacity: 0, transform: 'scale(0.3)' }, { opacity: 0.45, transform: 'scale(1)' }], { duration: 600 })
         ]);
-        await sleep(900);   // 中のパックを見せる
+        await sleep(700);   // 光だけ見せる(中身は見せない)
       } else {
         await anim(boxWrap, [{ transform: park }, { transform: 'translate(0,0) scale(1.05)' }], { duration: 650, easing: 'ease-in-out' });
-        anim(light, [{ opacity: 0.2 }, { opacity: 1 }], { duration: 300 });
+        anim(light, [{ opacity: 0.1 }, { opacity: 0.45 }], { duration: 300 });
       }
       // 右半分(2回目は左半分)の5パックを取り出す → 箱は左下へ
       const sideSign = half === 0 ? 1 : -1;
@@ -1862,7 +1862,8 @@ function playBoxAnimation(pack, rolls) {
         ...packs.map((w, i) => {
           const { x, y } = spot(i), st = starts[i];
           return anim(w, [
-            { transform: 'translate(' + st.x + 'px,' + st.y + 'px) scale(' + st.k + ')', opacity: 1 },
+            { transform: 'translate(' + st.x + 'px,' + st.y + 'px) scale(' + st.k * 0.6 + ')', opacity: 0 },
+            { transform: 'translate(' + st.x + 'px,' + (st.y - 40) + 'px) scale(' + st.k + ')', opacity: 1, offset: 0.18 },
             { transform: 'translate(' + (st.x + (x - st.x) * 0.3) + 'px,' + (st.y - 190) + 'px) scale(0.95) rotate(' + (i - 2) * 3 + 'deg)', opacity: 1, offset: 0.45 },
             { transform: 'translate(' + x + 'px,' + y + 'px) scale(1.7)', opacity: 1 }
           ], { duration: 900, delay: i * 110, easing: 'ease-out' });
@@ -1871,7 +1872,7 @@ function playBoxAnimation(pack, rolls) {
       ]));
       packs.forEach((w, i) => { const { x, y } = spot(i); w.getAnimations().forEach(a => a.cancel()); w.style.opacity = 1; w.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(1.7)'; });
       boxWrap.getAnimations().forEach(a => a.cancel()); boxWrap.style.transform = park;
-      anim(light, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 });
+      anim(light, [{ opacity: 0.45 }, { opacity: 0 }], { duration: 400 });
       await run(() => sleep(400));
       // 山の上を横になぞると、5パックが一緒に切れる。切れたパックは、画面からなくなる
       hint.textContent = 'パックの上を、横になぞって切る';
