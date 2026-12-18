@@ -77,7 +77,7 @@ const CARDS = [
     evolveFrom: 'card_006',
     atkPerOther: { race: 'race_human', per: 200 },
     weaponType: '剣',
-    text: '「希望」場にいる自分以外の人間ユニット1体につきATK+200。 ヒット2:このカードがライフに攻撃したときライフを2減らす。',
+    text: '「希望」自分の場にいる、このカード以外の人間ユニット1体につきATK+200。 ヒット2:このカードがライフに攻撃したときライフを2減らす。',
     image: 'images/暁光の英雄アルス.png' },
   { id: 'card_009', number: 9, name: '創世の女神ルミナ',
     tags: ['type_anima', 'color_none'],
