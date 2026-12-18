@@ -604,6 +604,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .pack-promo-series { font-size: 0.85rem; letter-spacing: 0.3em; color: #f6e8ff; }
 .pack-promo-title { font-size: 2.6rem; font-weight: 900; letter-spacing: 0.15em; line-height: 1.2; }
 .pack-promo-copy { font-size: 0.95rem; font-weight: 700; color: #fff4fb; }
+.pack-promo-count { margin-top: 4px; font-size: 0.85rem; font-weight: 800; color: #fff; }
 .pack-promo-stage { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; gap: 4%; padding: 8px 0; }
 .pack-promo-box { flex: 0 1 56%; min-width: 0; max-height: 100%; object-fit: contain; filter: drop-shadow(0 14px 18px rgba(40, 20, 90, 0.55)); }
 .pack-promo-pack { flex: 0 1 26%; min-width: 0; max-height: 100%; object-fit: contain; filter: drop-shadow(0 14px 18px rgba(40, 20, 90, 0.55)); animation: pack-float 4s ease-in-out infinite; }

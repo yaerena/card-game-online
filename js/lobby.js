@@ -1678,7 +1678,7 @@ function renderPackDetail(pack) {
   promo.className = 'pack-promo';
   const mk = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
   const head = mk('div', 'pack-promo-head');
-  head.append(mk('div', 'pack-promo-series', 'BOOSTER PACK'), mk('div', 'pack-promo-title', pack.name), mk('div', 'pack-promo-copy', pack.catchcopy || ''));
+  head.append(mk('div', 'pack-promo-series', 'BOOSTER PACK'), mk('div', 'pack-promo-title', pack.name), mk('div', 'pack-promo-copy', pack.catchcopy || ''), mk('div', 'pack-promo-count', '収録カード ' + packCards(pack.number).length + '種'));
   const stage = mk('div', 'pack-promo-stage');
   const boxImg = document.createElement('img'); boxImg.className = 'pack-promo-box'; boxImg.src = pack.boxImage; boxImg.alt = pack.name + ' ボックス'; boxImg.draggable = false;
   const packImg = document.createElement('img'); packImg.className = 'pack-promo-pack'; packImg.src = pack.packImage; packImg.alt = pack.name + ' パック'; packImg.draggable = false;

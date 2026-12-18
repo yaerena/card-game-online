@@ -244,6 +244,11 @@ Object.assign(PACKS[0], {
   selling: false
 });
 
+// 収録カード: カードに pack(弾の番号)が書いてあればその弾、書いていなければ第1弾に収録する
+//   (第1弾の終了の指示が出るまでは、新しいカードは pack を書かずに、第1弾に入れる。第2弾に入れるカードだけ pack: 2 と書く)
+CARDS.forEach(card => { if (!card.pack) card.pack = 1; });
+const packCards = (number) => CARDS.filter(card => card.pack === number);
+
 // ===== デッキの決まり =====
 // 通常のカード50枚 + エーススペック1枚 + アニマ1枚 = 52枚。同名カードは4枚まで。
 // デッキは、途中(52枚未満)でも保存できる。ただし、52枚そろったデッキだけが、
