@@ -1522,17 +1522,7 @@ function playOpenAnimation(item) {
       const rank = (id) => RARITIES.indexOf(cardRarity(CARDS.find(c => c.id === id)));
       ids.sort((x, y) => rank(x) - rank(y));
     } else ids.sort((x, y) => revealOrderKey(CARDS.find(c => c.id === x)) - revealOrderKey(CARDS.find(c => c.id === y)));   // 順番は固定
-    $('oaGod').classList.toggle('hidden', !item.god);
-    const fillFront = (el, c) => {
-      el.textContent = '';
-      const front = document.createElement('div'); front.className = 'oa-face oa-front';
-      front.innerHTML = '<div class="oa-num"></div><div class="oa-name"></div><div class="oa-type"></div>';
-      paintCard(front, c);
-      front.querySelector('.oa-num').textContent = c.number;
-      front.querySelector('.oa-name').textContent = c.name;
-      front.querySelector('.oa-type').textContent = { ace: 'エーススペック', anima: 'アニマ', normal: '' }[getCardType(c)];
-      el.append(front);
-    };
+    const fillFront = oaFillFront;
     // カードパック: 引き出されるときから、いちばん上のカード(1枚目)の表が見えている
     deck.textContent = '';
     deck.style.background = item.ids ? 'none' : '';
@@ -1544,6 +1534,7 @@ function playOpenAnimation(item) {
       fillFront(wrap, CARDS.find(c => c.id === ids[0]));
       deck.appendChild(wrap);
     }
+    deck.style.visibility = 'hidden';   // 切るまでは、パックの中のカードが透けて見えないように隠す
     let skipped = false, waiter = null, exitDir = 1;   // exitDir: めくる向き(1=右、-1=左)
     const click = () => new Promise(r => { waiter = r; });
     const advance = () => { if (waiter) { const w = waiter; waiter = null; w(); } };
@@ -1580,8 +1571,10 @@ function playOpenAnimation(item) {
 
     // 箱が出てくる → 上のつまみが奥へ折れる → 上が開く → デッキが引き出されて真ん中に来る
     $('oaSlit').getAnimations().forEach(a => a.cancel());
-    await anim(boxMain, [{ transform: 'scale(0.8)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 400 });
-    await anim(flap, [{ transform: 'scale(0.8)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 1 });
+    // パックは縦横の比(2:3)のまま出す。本体と上の部分は、同時に出す(別々に出すと、一瞬上が欠けて見える)
+    [boxMain, flap].forEach(el => { el.style.height = item.ids ? '390px' : ''; el.style.top = item.ids ? '57px' : ''; });
+    $('oaSlash').style.top = '102px';
+    await Promise.all([boxMain, flap].map(el => anim(el, [{ transform: 'scale(0.8)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 400 })));
     await sleepMs(300);
     if (item.ids) {   // カードパック: 上を横から切って、切れた上の部分を飛ばす
       const slash = $('oaSlash');
@@ -1594,6 +1587,7 @@ function playOpenAnimation(item) {
     await anim(flap, [{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(125deg)' }], { duration: 700, easing: 'ease-in-out' });   // つまみが奥へ折れる
     // つまみが折れたら、デッキを箱の中から上へ引き抜いて、そのまま手前の真ん中へ。箱は下がって消える
     $('oaSlit').style.display = 'none';
+    deck.style.visibility = '';
     await anim(deck, [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-230px) scale(1)' }], { duration: 800, easing: 'ease-out' });   // 引き抜く
     await sleepMs(120);
     deck.style.zIndex = 4;
@@ -1607,6 +1601,14 @@ function playOpenAnimation(item) {
       fillFront(card, CARDS.find(x => x.id === ids[i]));
       card.getAnimations().forEach(a => a.cancel());
       card.style.translate = '';
+      const rk = item.ids ? RARITIES[RARITIES.indexOf(cardRarity(CARDS.find(x => x.id === ids[i])))] : 'C';
+      card.classList.remove('rare-SSR', 'rare-UR');
+      if ((rk === 'SSR' || rk === 'UR') && !skipped) {   // SSR以上は、特殊演出のあとに、カードが飛び出す
+        card.classList.remove('show'); next.classList.remove('show'); hint.textContent = ''; count.textContent = '';
+        await rareIntro(overlay, rk);
+        card.classList.add('rare-' + rk);
+        anim(card, [{ transform: 'scale(0.4) rotate(-8deg)', opacity: 0 }, { transform: 'scale(1.18) rotate(2deg)', opacity: 1, offset: 0.6 }, { transform: 'scale(1) rotate(0deg)', opacity: 1 }], { duration: 480, easing: 'ease-out' });
+      }
       card.classList.add('show');
       if (i < ids.length - 1) { fillFront(next, CARDS.find(x => x.id === ids[i + 1])); next.classList.add('show'); }
       else next.classList.remove('show');
@@ -1620,7 +1622,6 @@ function playOpenAnimation(item) {
     card.style.translate = '';
     next.classList.remove('show');
     overlay.classList.add('hidden');
-    $('oaGod').classList.add('hidden');
     resolve();
   });
 }
@@ -1706,20 +1707,33 @@ function oaFillFront(el, c) {
   front.querySelector('.oa-num').textContent = c.number;
   front.querySelector('.oa-name').textContent = c.name;
   front.querySelector('.oa-type').textContent = { ace: 'エーススペック', anima: 'アニマ', normal: '' }[getCardType(c)];
+  if (c.image) { front.textContent = ''; applyCardArt(front, c, true); }   // 絵があるカードは、絵を表示する
   el.append(front);
+}
+// SSR・UR を引いたときの特殊演出(光が広がって、火花が散る)。UR のほうが豪華で長い
+async function rareIntro(host, rarity) {
+  const ur = rarity === 'UR';
+  const b = document.createElement('div');
+  b.className = 'rare-burst r-' + rarity;
+  let html = '<div class="rb-glow"></div><div class="rb-rays"></div><div class="rb-ring"></div>' + (ur ? '<div class="rb-ring rb-ring2"></div>' : '');
+  for (let k = 0; k < (ur ? 34 : 20); k++) html += '<i style="--a:' + Math.round(k * 360 / (ur ? 34 : 20) + Math.random() * 10) + 'deg;--d:' + Math.round(180 + Math.random() * (ur ? 420 : 300)) + 'px;--t:' + Math.round(700 + Math.random() * 500) + 'ms"></i>';
+  b.innerHTML = html;
+  host.appendChild(b);
+  await new Promise(r => setTimeout(r, ur ? 1400 : 950));
+  b.remove();
 }
 function playBoxAnimation(pack, rolls) {
   return new Promise(async resolve => {
     const ov = document.createElement('div');
     ov.className = 'box-anim';
-    ov.innerHTML = '<div class="ba-light"></div><div class="ba-boxwrap"><img class="ba-box" alt=""><img class="ba-lid" alt=""></div><div class="ba-god hidden">GOD PACK!!</div>' +
+    ov.innerHTML = '<div class="ba-light"></div><div class="ba-boxwrap"><img class="ba-box" alt=""><img class="ba-lid" alt=""></div>' +
       '<div class="oa-card oa-next"></div><div class="oa-card"></div><div class="oa-hint ba-hint"></div><div class="oa-count ba-count"></div><div class="ba-flash"></div><button type="button" class="deck-edit-save ba-skip">すべてめくる</button>';
     ov.querySelector('.ba-box').src = ov.querySelector('.ba-lid').src = pack.boxImage;
     document.body.appendChild(ov);
     const anim = (el, frames, opts) => el.animate(frames, Object.assign({ fill: 'forwards' }, opts)).finished.catch(() => null);
     const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     const boxWrap = ov.querySelector('.ba-boxwrap'), lid = ov.querySelector('.ba-lid'), light = ov.querySelector('.ba-light');
-    const flash = ov.querySelector('.ba-flash'), godText = ov.querySelector('.ba-god'), hint = ov.querySelector('.ba-hint'), count = ov.querySelector('.ba-count');
+    const flash = ov.querySelector('.ba-flash'), hint = ov.querySelector('.ba-hint'), count = ov.querySelector('.ba-count');
     const cardEl = ov.querySelectorAll('.oa-card')[1], nextEl = ov.querySelectorAll('.oa-card')[0];
     const skipBtn = ov.querySelector('.ba-skip');
     const rankOf = (id) => RARITIES.indexOf(cardRarity(CARDS.find(c => c.id === id)));
@@ -1764,7 +1778,7 @@ function playBoxAnimation(pack, rolls) {
         w.className = 'ba-pack' + (r.god ? ' god' : '');
         w.innerHTML = '<div class="ba-card"></div><img class="bottom" alt=""><img class="top" alt=""><div class="ba-slash"></div>';
         w.querySelectorAll('img').forEach(im => { im.src = pack.packImage; im.draggable = false; });
-        ov.insertBefore(w, ov.querySelector('.ba-god'));
+        ov.insertBefore(w, ov.querySelector('.oa-next'));
         return w;
       });
       await run(() => Promise.all([
@@ -1798,9 +1812,17 @@ function playBoxAnimation(pack, rolls) {
       for (let k = 0; k < list.length && !skipStage; k++) {
         const it = list[k];
         oaFillFront(cardEl, CARDS.find(c => c.id === it.id));
-        cardEl.getAnimations().forEach(a => a.cancel()); cardEl.style.translate = ''; cardEl.classList.add('show');
+        cardEl.getAnimations().forEach(a => a.cancel()); cardEl.style.translate = '';
+        const rk = cardRarity(CARDS.find(c => c.id === it.id));
+        cardEl.classList.remove('rare-SSR', 'rare-UR');
+        if ((rk === 'SSR' || rk === 'UR') && !skipStage) {   // SSR以上は、特殊演出のあとに、カードが飛び出す
+          cardEl.classList.remove('show'); nextEl.classList.remove('show'); hint.textContent = ''; count.textContent = '';
+          await rareIntro(ov, rk);
+          cardEl.classList.add('rare-' + rk);
+          anim(cardEl, [{ transform: 'scale(0.4) rotate(-8deg)', opacity: 0 }, { transform: 'scale(1.18) rotate(2deg)', opacity: 1, offset: 0.6 }, { transform: 'scale(1) rotate(0deg)', opacity: 1 }], { duration: 480, easing: 'ease-out' });
+        }
+        cardEl.classList.add('show');
         if (k < list.length - 1) { oaFillFront(nextEl, CARDS.find(c => c.id === list[k + 1].id)); nextEl.classList.add('show'); } else nextEl.classList.remove('show');
-        godText.classList.toggle('hidden', !it.god);
         packs.forEach((w, i) => { w.style.opacity = i === it.pi ? 1 : 0.35; });
         count.textContent = (half * 40 + k + 1) + ' / ' + total + '  (パック ' + (half * 5 + it.pi + 1) + ' / ' + rolls.length + ')';
         hint.textContent = k === list.length - 1 ? (half === 0 ? 'クリックで、次の5パックへ' : 'クリックで、結果を見る') : 'クリックで右へ(スライドはずらした向きへ)めくる';
@@ -1810,7 +1832,7 @@ function playBoxAnimation(pack, rolls) {
         if (k < list.length - 1) await anim(cardEl, [{ transform: 'translateX(0) rotateZ(0deg)', opacity: 1 }, { transform: 'translateX(' + (exitDir * 520) + 'px) rotateZ(' + (exitDir * 12) + 'deg)', opacity: 0 }], { duration: 300, easing: 'ease-in' });
       }
       cardEl.classList.remove('show'); nextEl.classList.remove('show'); cardEl.style.translate = '';
-      godText.classList.add('hidden'); hint.textContent = ''; count.textContent = '';
+      hint.textContent = ''; count.textContent = '';
       await Promise.all(packs.map(w => anim(w, [{ opacity: 1 }, { opacity: 0 }], { duration: 250 })));
       packs.forEach(w => w.remove());
     }

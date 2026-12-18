@@ -1584,3 +1584,27 @@ select.friend-search option{background:#0b1933;color:#fff}
 .ba-god { position: absolute; top: 17%; left: 0; right: 0; text-align: center; z-index: 10; font-size: 3rem; font-weight: 900; letter-spacing: 0.12em; color: #ffe9a0; text-shadow: 0 0 12px #ffb300, 0 0 28px #ff7a00, 0 2px 0 #7a4a00; animation: god-pulse 1.2s ease-in-out infinite; pointer-events: none; }
 .ba-god.hidden { display: none; }
 .ba-skip { position: absolute; right: 28px; bottom: 24px; z-index: 30; }
+
+/* SSR・UR を引いたときの特殊演出 */
+.rare-burst { position: absolute; inset: 0; z-index: 15; pointer-events: none; overflow: hidden; }
+.rare-burst > * { position: absolute; left: 50%; top: 50%; }
+.rb-glow { width: 760px; height: 760px; margin: -380px 0 0 -380px; border-radius: 50%; animation: rb-glow 1s ease-out forwards;
+  background: radial-gradient(circle, rgba(255, 252, 220, 1), rgba(255, 205, 90, 0.7) 35%, rgba(255, 160, 40, 0) 70%); }
+.r-UR .rb-glow { width: 1000px; height: 1000px; margin: -500px 0 0 -500px; animation-duration: 1.4s;
+  background: radial-gradient(circle, #fff, rgba(255, 255, 255, 0.4) 25%, rgba(255, 255, 255, 0) 60%), conic-gradient(#ff5fa2, #ffb300, #7dff8a, #4fc3f7, #b388ff, #ff5fa2); mask: radial-gradient(circle, #000 35%, transparent 70%); -webkit-mask: radial-gradient(circle, #000 35%, transparent 70%); }
+.rb-rays { width: 1400px; height: 1400px; margin: -700px 0 0 -700px; opacity: 0; animation: rb-rays 1s ease-out forwards;
+  background: repeating-conic-gradient(rgba(255, 236, 160, 0.55) 0deg 4deg, rgba(255, 236, 160, 0) 4deg 15deg); mask: radial-gradient(circle, #000 5%, transparent 60%); -webkit-mask: radial-gradient(circle, #000 5%, transparent 60%); }
+.r-UR .rb-rays { animation-duration: 1.4s; background: repeating-conic-gradient(rgba(255, 150, 220, 0.6) 0deg 3deg, rgba(120, 220, 255, 0.5) 3deg 6deg, rgba(255, 255, 255, 0) 6deg 12deg); }
+.rb-ring { width: 160px; height: 160px; margin: -80px 0 0 -80px; border-radius: 50%; border: 6px solid #ffe08a; box-shadow: 0 0 24px 6px #ffb300; opacity: 0; animation: rb-ring 0.9s ease-out forwards; }
+.r-UR .rb-ring { border-color: #fff; box-shadow: 0 0 30px 8px #ff8fd0, inset 0 0 20px #7dd8ff; }
+.rb-ring2 { animation-delay: 0.25s; }
+.rare-burst i { width: 9px; height: 9px; margin: -4px 0 0 -4px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px 3px #ffd54a;
+  animation: rb-spark var(--t, 1s) ease-out forwards; }
+.r-UR i { box-shadow: 0 0 10px 3px #ff8fd0, 0 0 18px 4px #7dd8ff; }
+@keyframes rb-glow { 0% { transform: scale(0.1); opacity: 0; } 25% { opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes rb-rays { 0% { transform: rotate(0deg) scale(0.4); opacity: 0; } 30% { opacity: 1; } 100% { transform: rotate(40deg) scale(1.2); opacity: 0; } }
+@keyframes rb-ring { 0% { transform: scale(0.2); opacity: 1; } 100% { transform: scale(5); opacity: 0; } }
+@keyframes rb-spark { 0% { transform: rotate(var(--a)) translateX(0) scale(1.2); opacity: 1; } 100% { transform: rotate(var(--a)) translateX(var(--d)) scale(0); opacity: 0; } }
+.oa-card.rare-SSR .oa-front { border-color: #ffe08a; box-shadow: 0 0 26px 8px rgba(255, 200, 70, 0.85), 0 16px 36px #000b; animation: rare-pulse 1.4s ease-in-out infinite; }
+.oa-card.rare-UR .oa-front { border-color: #fff; box-shadow: 0 0 30px 10px rgba(255, 140, 220, 0.85), 0 0 50px 16px rgba(110, 210, 255, 0.6), 0 16px 36px #000b; animation: rare-pulse 1.1s ease-in-out infinite; }
+@keyframes rare-pulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.25); } }
