@@ -1774,8 +1774,8 @@ function playBoxAnimation(pack, rolls) {
       im.className = 'ba-mini';
       im.src = pack.packImage; im.draggable = false; im.alt = '';
       const layer = k % 5;   // 5パックが重なった山が2つ。上から見えるのは、それぞれ一番上の1パック
-      im.style.left = ((k < 5 ? 18 : 60) + layer * 0.6) + '%';
-      im.style.top = (14 - layer * 1.6) + '%';
+      im.style.left = ((k < 5 ? 1.5 : 54.5) + layer * 4.8) + '%';   // 箱の中に、ぎりぎりまでぴったり入るように、山を横にずらして広げる
+      im.style.top = '1.5%';
       im.style.zIndex = layer;
       inside.appendChild(im);
       minis.push(im);
