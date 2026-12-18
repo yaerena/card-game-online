@@ -1577,6 +1577,8 @@ select.friend-search option{background:#0b1933;color:#fff}
 /* 箱: ふた(上の面)だけを手前に重ねて、開くときに奥へ倒す */
 .ba-boxwrap { position: absolute; left: 50%; top: 50%; width: 440px; height: 293px; margin: -147px 0 0 -220px; opacity: 0; perspective: 900px; pointer-events: none; }
 .ba-box, .ba-lid { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.55)); }
+.ba-box { clip-path: inset(55% 0 0 0); z-index: 3; }   /* 手前の面だけ(上の面は、ふたとして別に動かす) */
+.ba-lid { z-index: 4; }
 .ba-lid { clip-path: inset(0 0 42% 0); transform-origin: 50% 58%; }
 .ba-light { position: absolute; left: 50%; top: 50%; width: 520px; height: 520px; margin: -300px 0 0 -260px; border-radius: 50%; opacity: 0; pointer-events: none;
   background: radial-gradient(circle, rgba(255, 244, 200, 0.95), rgba(255, 190, 240, 0.35) 45%, rgba(255, 255, 255, 0) 70%); }
@@ -1622,9 +1624,9 @@ select.friend-search option{background:#0b1933;color:#fff}
 @keyframes rare-pulse { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.25); } }
 
 /* ボックスの中(パックが2列に並ぶ)と、スワイプの案内 */
-.ba-inside { position: absolute; left: 11%; top: 12%; width: 78%; height: 45%; border-radius: 8px; opacity: 0; overflow: hidden;
-  background: radial-gradient(ellipse at 50% 60%, rgba(255, 246, 214, 0.95), rgba(255, 205, 240, 0.55) 45%, rgba(190, 170, 255, 0.35) 100%); box-shadow: inset 0 0 22px rgba(255, 255, 255, 0.7); }
-.ba-mini { opacity: 0; position: absolute; width: 24.8%; height: auto; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.6)); }
+/* 箱に立てて入ったパック: 下の部分は手前の面に隠れ、上の部分が箱から出て見える(ポケカのボックスのように) */
+.ba-inside { position: absolute; inset: 0; z-index: 2; opacity: 0; pointer-events: none; }
+.ba-mini { position: absolute; width: 36%; height: auto; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.6)); }
 .ba-swipe { position: absolute; left: 0; right: 0; top: calc(50% + 190px); z-index: 9; display: flex; flex-direction: column; align-items: center; gap: 2px; color: #fff; font-weight: 850; letter-spacing: 0.08em; text-shadow: 0 2px 8px #000; pointer-events: none; }
 .ba-swipe.hidden { display: none; }
 .ba-swipe-arrow { font-size: 2rem; line-height: 1; animation: ba-swipe-up 1.2s ease-in-out infinite; }
