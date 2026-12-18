@@ -1908,11 +1908,14 @@ function renderPackList() {
     button.type = 'button';
     button.className = 'pack-button';
     button.setAttribute('aria-label', '第' + pack.number + '弾');
-    if (pack.icon) {
-      const icon = document.createElement('img');
-      icon.src = pack.icon; icon.alt = '第' + pack.number + '弾'; icon.draggable = false;
+    if (pack.icon) {   // 弾のボタン: 名前、テーマ、小さなパックの絵、「発売中」の札
       button.classList.add('has-icon');
-      button.appendChild(icon);
+      const mkd = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
+      const info = mkd('div', 'pb-info');
+      info.append(mkd('div', 'pb-eyebrow', pack.eyebrow || 'BOOSTER'), mkd('div', 'pb-title', '第 ' + pack.number + ' 弾'), mkd('div', 'pb-theme', pack.theme || ''));
+      const icon = document.createElement('img');
+      icon.className = 'pb-pack'; icon.src = pack.icon; icon.alt = ''; icon.draggable = false;
+      button.append(info, icon, mkd('span', 'pb-badge', pack.selling ? '発売中' : '準備中'), mkd('span', 'pb-star', '✦'));
     }
     button.addEventListener('click', () => {
       list.querySelectorAll('.pack-button').forEach(b => b.classList.toggle('active', b === button));
