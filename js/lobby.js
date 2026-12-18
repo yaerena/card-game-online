@@ -1780,11 +1780,12 @@ function playBoxAnimation(pack, rolls) {
         await new Promise(done => {
           let y0 = null;
           const lidAt = (dy) => { const t = Math.max(0, Math.min(1, dy / 150)); lid.style.transform = 'rotateX(' + (-95 * t) + 'deg)'; lid.style.opacity = 1 - Math.max(0, t - 0.85) * 6; };
-          const down = (e) => { if (e.target.closest('.ba-skip')) return; y0 = e.clientY; };
-          const move = (e) => { if (y0 === null) return; lidAt(y0 - e.clientY); };
+          let lastY = 0;   // 指を離す/中断されたときは、離した場所の値がないことがあるので、最後に動いた場所を使う
+          const down = (e) => { if (e.target.closest('.ba-skip')) return; y0 = lastY = e.clientY; try { ov.setPointerCapture(e.pointerId); } catch (err) { /* なくてもよい */ } };
+          const move = (e) => { if (y0 === null) return; lastY = e.clientY; lidAt(y0 - lastY); };
           const up = (e) => {
             if (y0 === null) return;
-            const dy = y0 - e.clientY; y0 = null;
+            const dy = y0 - lastY; y0 = null;
             if (dy >= 90) { ov.removeEventListener('pointerdown', down); ov.removeEventListener('pointermove', move); ov.removeEventListener('pointerup', up); ov.removeEventListener('pointercancel', up); done(); }
             else anim(lid, [{ transform: lid.style.transform || 'rotateX(0deg)', opacity: 1 }, { transform: 'rotateX(0deg)', opacity: 1 }], { duration: 200 }).then(() => { lid.getAnimations().forEach(a => a.cancel()); lid.style.transform = ''; lid.style.opacity = ''; });
           };

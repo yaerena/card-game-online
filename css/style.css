@@ -1560,7 +1560,7 @@ select.friend-search option{background:#0b1933;color:#fff}
   box-shadow: 0 0 10px 3px #fff, 0 0 26px 8px #a9c9ed; transform: scaleX(0); }
 
 /* ボックスの開封演出 */
-.box-anim { position: fixed; inset: 0; z-index: 310; overflow: hidden; user-select: none;
+.box-anim { position: fixed; inset: 0; z-index: 310; overflow: hidden; user-select: none; touch-action: none; -webkit-user-select: none;
   background: radial-gradient(circle at 50% 45%, rgba(86, 60, 150, 0.95), rgba(4, 8, 22, 0.98)); }
 /* 箱: ふた(上の面)だけを手前に重ねて、開くときに奥へ倒す */
 .ba-boxwrap { position: absolute; left: 50%; top: 50%; width: 440px; height: 293px; margin: -147px 0 0 -220px; opacity: 0; perspective: 900px; pointer-events: none; }
