@@ -1726,9 +1726,21 @@ function playBoxAnimation(pack, rolls) {
   return new Promise(async resolve => {
     const ov = document.createElement('div');
     ov.className = 'box-anim';
-    ov.innerHTML = '<div class="ba-light"></div><div class="ba-boxwrap"><img class="ba-box" alt=""><img class="ba-lid" alt=""></div>' +
+    ov.innerHTML = '<div class="ba-light"></div><div class="ba-boxwrap"><img class="ba-box" alt=""><div class="ba-inside"></div><img class="ba-lid" alt=""></div><div class="ba-swipe hidden"><span class="ba-swipe-arrow">︿</span><span>上にスワイプして開ける</span></div>' +
       '<div class="oa-card oa-next"></div><div class="oa-card"></div><div class="oa-hint ba-hint"></div><div class="oa-count ba-count"></div><div class="ba-flash"></div><button type="button" class="deck-edit-save ba-skip">すべてめくる</button>';
     ov.querySelector('.ba-box').src = ov.querySelector('.ba-lid').src = pack.boxImage;
+    ov.querySelector('.ba-skip').style.display = 'none';   // めくる段階になるまで出さない
+    // 箱の中: パックが2列(手前と奥)に5つずつ並んでいる
+    const inside = ov.querySelector('.ba-inside');
+    const minis = [];
+    for (let k = 0; k < 10; k++) {
+      const im = document.createElement('img');
+      im.className = 'ba-mini ' + (k < 5 ? 'front' : 'back');
+      im.src = pack.packImage; im.draggable = false; im.alt = '';
+      im.style.left = ((k < 5 ? 4 : 12.5) + (k % 5) * 17.5) + '%';   // 奥の列は少しずらして、両方の列が見えるようにする
+      inside.appendChild(im);
+      minis.push(im);
+    }
     document.body.appendChild(ov);
     const anim = (el, frames, opts) => el.animate(frames, Object.assign({ fill: 'forwards' }, opts)).finished.catch(() => null);
     const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -1761,12 +1773,32 @@ function playBoxAnimation(pack, rolls) {
       if (!group.length) break;
       // 箱を出して(2回目は、左下から真ん中へ戻して)、ふたを開ける
       if (half === 0) {
-        await anim(boxWrap, [{ transform: 'translateY(-320px) scale(0.7)', opacity: 0 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], { duration: 500, easing: 'cubic-bezier(.3,1.4,.5,1)' });
-        await run(() => anim(boxWrap, [{ transform: 'translateX(0) scale(1)' }, { transform: 'translateX(-10px) rotate(-2deg) scale(1.04)' }, { transform: 'translateX(10px) rotate(2deg) scale(1.08)' }, { transform: 'translateX(-10px) rotate(-2deg) scale(1.06)' }, { transform: 'translateX(0) scale(1.05)' }], { duration: 650 }));
-        await run(() => Promise.all([
-          anim(lid, [{ transform: 'rotateX(0deg)', opacity: 1 }, { transform: 'rotateX(-75deg) translateY(-10px)', opacity: 1, offset: 0.7 }, { transform: 'rotateX(-100deg) translateY(-14px)', opacity: 0 }], { duration: 800, easing: 'ease-in-out' }),
-          anim(light, [{ opacity: 0, transform: 'scale(0.3)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 800 })
-        ]));
+        await anim(boxWrap, [{ transform: 'translateY(-320px) scale(0.7)', opacity: 0 }, { transform: 'translateY(0) scale(1.05)', opacity: 1 }], { duration: 500, easing: 'cubic-bezier(.3,1.4,.5,1)' });
+        // 上へスワイプ(マウスなら上へドラッグ)すると、ふたが開く。途中で離すと、閉じる
+        const swipe = ov.querySelector('.ba-swipe');
+        swipe.classList.remove('hidden');
+        await new Promise(done => {
+          let y0 = null;
+          const lidAt = (dy) => { const t = Math.max(0, Math.min(1, dy / 150)); lid.style.transform = 'rotateX(' + (-95 * t) + 'deg)'; lid.style.opacity = 1 - Math.max(0, t - 0.85) * 6; };
+          const down = (e) => { if (e.target.closest('.ba-skip')) return; y0 = e.clientY; };
+          const move = (e) => { if (y0 === null) return; lidAt(y0 - e.clientY); };
+          const up = (e) => {
+            if (y0 === null) return;
+            const dy = y0 - e.clientY; y0 = null;
+            if (dy >= 90) { ov.removeEventListener('pointerdown', down); ov.removeEventListener('pointermove', move); ov.removeEventListener('pointerup', up); ov.removeEventListener('pointercancel', up); done(); }
+            else anim(lid, [{ transform: lid.style.transform || 'rotateX(0deg)', opacity: 1 }, { transform: 'rotateX(0deg)', opacity: 1 }], { duration: 200 }).then(() => { lid.getAnimations().forEach(a => a.cancel()); lid.style.transform = ''; lid.style.opacity = ''; });
+          };
+          ov.addEventListener('pointerdown', down); ov.addEventListener('pointermove', move); ov.addEventListener('pointerup', up); ov.addEventListener('pointercancel', up);
+        });
+        swipe.classList.add('hidden');
+        // ふたが奥まで開いて、箱の中のパックが見える
+        const cur = lid.style.transform || 'rotateX(0deg)';
+        inside.style.opacity = 1;
+        await Promise.all([
+          anim(lid, [{ transform: cur, opacity: 1 }, { transform: 'rotateX(-100deg) translateY(-14px)', opacity: 0 }], { duration: 350, easing: 'ease-out' }),
+          anim(light, [{ opacity: 0, transform: 'scale(0.3)' }, { opacity: 0.8, transform: 'scale(1)' }], { duration: 600 })
+        ]);
+        await sleep(900);   // 中のパックを見せる
       } else {
         await anim(boxWrap, [{ transform: park }, { transform: 'translate(0,0) scale(1.05)' }], { duration: 650, easing: 'ease-in-out' });
         anim(light, [{ opacity: 0.2 }, { opacity: 1 }], { duration: 300 });
@@ -1781,12 +1813,17 @@ function playBoxAnimation(pack, rolls) {
         ov.insertBefore(w, ov.querySelector('.oa-next'));
         return w;
       });
+      // 箱の中の手前の列(2回目は奥の列)から、5パックを取り出す。箱の中のパックの位置から飛び出す
+      const mine = minis.slice(half * 5, half * 5 + 5);
+      const vc = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+      const starts = mine.map(m => { const r = m.getBoundingClientRect(); return { x: r.left + r.width / 2 - vc.x, y: r.top + r.height / 2 - vc.y, k: r.width / 110 }; });
+      mine.forEach(m => { m.style.visibility = 'hidden'; });
       await run(() => Promise.all([
         ...packs.map((w, i) => {
-          const { x, y } = spot(i), sx = sideSign * (40 + i * 28);
+          const { x, y } = spot(i), st = starts[i];
           return anim(w, [
-            { transform: 'translate(' + sx + 'px, 10px) scale(0.3)', opacity: 0 },
-            { transform: 'translate(' + sx + 'px, -190px) scale(0.9) rotate(' + sideSign * 6 + 'deg)', opacity: 1, offset: 0.45 },
+            { transform: 'translate(' + st.x + 'px,' + st.y + 'px) scale(' + st.k + ')', opacity: 1 },
+            { transform: 'translate(' + (st.x + (x - st.x) * 0.3) + 'px,' + (st.y - 190) + 'px) scale(0.95) rotate(' + (i - 2) * 3 + 'deg)', opacity: 1, offset: 0.45 },
             { transform: 'translate(' + x + 'px,' + y + 'px) scale(1.15)', opacity: 1 }
           ], { duration: 900, delay: i * 110, easing: 'ease-out' });
         }),
@@ -1807,6 +1844,7 @@ function playBoxAnimation(pack, rolls) {
       await run(() => sleep(250));
       // パックは上へ寄せて、40枚を連続でめくる
       await run(() => Promise.all(packs.map((w, i) => anim(w, [{ transform: 'translate(' + spot(i).x + 'px, 0) scale(1.15)' }, { transform: 'translate(' + (i - 2) * 100 + 'px, -370px) scale(0.55)' }], { duration: 500, easing: 'ease-in-out' }))));
+      skipBtn.style.display = '';
       const list = [];   // { id, god, pack }
       group.forEach((r, pi) => r.ids.slice().sort((x, y) => rankOf(x) - rankOf(y)).forEach(id => list.push({ id, god: r.god, pi })));
       for (let k = 0; k < list.length && !skipStage; k++) {
@@ -1831,6 +1869,7 @@ function playBoxAnimation(pack, rolls) {
         if (skipStage) break;
         if (k < list.length - 1) await anim(cardEl, [{ transform: 'translateX(0) rotateZ(0deg)', opacity: 1 }, { transform: 'translateX(' + (exitDir * 520) + 'px) rotateZ(' + (exitDir * 12) + 'deg)', opacity: 0 }], { duration: 300, easing: 'ease-in' });
       }
+      skipBtn.style.display = 'none';
       cardEl.classList.remove('show'); nextEl.classList.remove('show'); cardEl.style.translate = '';
       hint.textContent = ''; count.textContent = '';
       await Promise.all(packs.map(w => anim(w, [{ opacity: 1 }, { opacity: 0 }], { duration: 250 })));
