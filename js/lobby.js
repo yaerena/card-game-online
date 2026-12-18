@@ -313,7 +313,7 @@ $('closeMail').addEventListener('click', () => $('mailScreen').classList.add('hi
 // ===== メール =====
 let mailAttach = { items: {}, gems: 0 };   // 作成中のメールの添付
 let openedMail = null;
-function itemName(id) { const it = SHOP_ITEMS.find(i => i.id === id) || SLEEVES.find(i => i.id === id); return it ? it.name : id; }
+function itemName(id) { const it = SHOP_ITEMS.find(i => i.id === id) || SLEEVES.find(i => i.id === id); const pk = /^pack_(\d+)$/.exec(id); return it ? it.name : pk ? '第' + pk[1] + '弾 パック' : id; }
 function mailGemIcon() {
   const g = document.createElement('img');
   g.className = 'mail-gem-icon';
@@ -1492,6 +1492,13 @@ async function renderBagPacks(box) {
     any = true;
     grid.appendChild(makeItemTile(item, '所持 ' + n + ' 個', '開ける', () => openBagItemFor(item)));
   });
+  PACKS.filter(pk => pk.selling).forEach(pk => {
+    const n = items ? (items['pack_' + pk.number] || 0) : 0;
+    if (n < 1) return;
+    any = true;
+    const tile = makeItemTile({ name: '第' + pk.number + '弾 パック', image: pk.packImage }, '所持 ' + n + ' 個', '開ける', () => openPackFor(pk));
+    grid.appendChild(tile);
+  });
   if (!any) return bagMessage(box, items ? 'パックはありません。' : 'バッグを読み込めませんでした。');
   box.appendChild(grid);
 }
@@ -1511,7 +1518,12 @@ function playOpenAnimation(item) {
     boxMain.src = flap.src = item.image;
     const ids = [];
     Object.keys(item.cards).forEach(id => { for (let k = 0; k < item.cards[id]; k++) ids.push(id); });
-    ids.sort((x, y) => revealOrderKey(CARDS.find(c => c.id === x)) - revealOrderKey(CARDS.find(c => c.id === y)));   // 順番は固定
+    if (item.ids) {   // カードパック: レアリティの低いほうから、いちばんレアなカードを最後にめくる
+      ids.length = 0; ids.push(...item.ids);
+      const rank = (id) => RARITIES.indexOf(cardRarity(CARDS.find(c => c.id === id)));
+      ids.sort((x, y) => rank(x) - rank(y));
+    } else ids.sort((x, y) => revealOrderKey(CARDS.find(c => c.id === x)) - revealOrderKey(CARDS.find(c => c.id === y)));   // 順番は固定
+    $('oaGod').classList.toggle('hidden', !item.god);
     let skipped = false, waiter = null, exitDir = 1;   // exitDir: めくる向き(1=右、-1=左)
     const click = () => new Promise(r => { waiter = r; });
     const advance = () => { if (waiter) { const w = waiter; waiter = null; w(); } };
@@ -1590,6 +1602,7 @@ function playOpenAnimation(item) {
     card.style.translate = '';
     next.classList.remove('show');
     overlay.classList.add('hidden');
+    $('oaGod').classList.add('hidden');
     resolve();
   });
 }
@@ -1612,12 +1625,31 @@ function showOpenResult(item) {
       n.className = 'open-result-count';
       n.textContent = '×' + item.cards[card.id];
       face.appendChild(n);
+      if (item.ids) { const rb = document.createElement('div'); rb.className = 'open-result-rarity r-' + cardRarity(card); rb.textContent = cardRarity(card); face.appendChild(rb); }
       cell.append(face, name);
       list.appendChild(cell);
     });
     $('openResult').classList.remove('hidden');
     $('openResultClose').onclick = () => { $('openResult').classList.add('hidden'); resolve(); };
   });
+}
+// カードパックを1つ開ける: ここで中身を決めて、そのとおりにカードを受け取る
+async function openPackFor(pack) {
+  if (shopBusy) return;
+  if (!await askDialog('第' + pack.number + '弾 パック を開けますか?', '開ける')) return;
+  const rolled = rollPack(pack.number);
+  shopBusy = true;
+  const result = await window.openBagItem('pack_' + pack.number, rolled.cards, false);
+  if (result.ok) {
+    await refreshOwnedCards();
+    await playOpenAnimation({ image: pack.packImage, cards: rolled.cards, ids: rolled.ids, god: rolled.god });
+    shopBusy = false;
+    await showOpenResult({ cards: rolled.cards, ids: rolled.ids });
+  } else {
+    shopBusy = false;
+    await noticeDialog(result.reason === 'empty' ? 'バッグに入っていません。' : '開けるのに失敗しました。もう一度お試しください。');
+  }
+  renderBag();
 }
 async function openBagItemFor(item) {
   if (shopBusy) return;
@@ -1663,6 +1695,35 @@ function renderPackList() {
 }
 
 // 右のわく: 選んだ弾の宣伝画面(パックと箱の絵、キャッチコピー、買うボタン)
+// 排出率の説明文
+function packRatesText(pack) {
+  const R = PACK_RULES;
+  const line = (rates) => RARITIES.filter(k => rates[k] > 0).map(k => k + ' ' + rates[k] + '%').join(' / ');
+  return '第' + pack.number + '弾 排出率\n1パック ' + R.size + '枚入り(同じカードが重なることもあります)\n\n' +
+    '1〜' + (R.rareSlot - 1) + '枚目・' + R.size + '枚目\n' + line(R.normal) + '\n\n' +
+    R.rareSlot + '枚目(レア枠)\n' + line(R.rare) + '\n\n' +
+    '開けるたびに ' + R.godChance + '% で、ゴッドパックに!\n全部の枠が ' + line(R.god) + '\n\n' +
+    'レアリティ: エーススペック・アニマ=UR / それ以外はコスト 0〜3=C、4〜5=R、6〜8=SR、9以上=SSR\n' +
+    '※ その弾に入っていないレアリティが出たときは、1つ下のレアリティから選びます。';
+}
+
+// パック(ボックスは、そのパックを10個)を買って、バッグに入れる
+async function buyPack(pack, count, price) {
+  if (shopBusy) return;
+  if (!window.purchaseShopItem) { await noticeDialog('ログインが終わっていないため、まだ買えません。'); return; }
+  const gems = Number(document.querySelector('.gem-count').textContent) || 0;
+  let n = count;
+  if (count === 1) {
+    const max = Math.max(1, Math.min(99, Math.floor(gems / price)));
+    n = await askDialog('第' + pack.number + '弾 パック を買いますか?', '購入する', 'やめる', { max, unitPrice: price });
+    if (!n) return;
+  } else if (!await askDialog('第' + pack.number + '弾 ボックス(パック' + count + '個)を ' + price + ' 夢晶石で買いますか?', '購入する', 'やめる')) return;
+  shopBusy = true;
+  const result = await window.purchaseShopItem('pack_' + pack.number, PACK_RULES.price, false, n, false);
+  shopBusy = false;
+  if (result.ok) await noticeDialog('第' + pack.number + '弾 パックを' + n + '個購入しました!バッグに入れました。バッグの「パック」から開けられます。');
+  else await noticeDialog({ gems: '夢晶石が足りません。', login: 'ログインが終わっていないため、まだ買えません。' }[result.reason] || '購入に失敗しました。もう一度お試しください。');
+}
 function renderPackDetail(pack) {
   const box = $('packDetail');
   box.textContent = '';
@@ -1684,12 +1745,18 @@ function renderPackDetail(pack) {
   const packImg = document.createElement('img'); packImg.className = 'pack-promo-pack'; packImg.src = pack.packImage; packImg.alt = pack.name + ' パック'; packImg.draggable = false;
   stage.append(boxImg, packImg);
   const foot = mk('div', 'pack-promo-foot');
-  [['パック', pack.packImage], ['ボックス', pack.boxImage]].forEach(([label]) => {
-    const b = mk('button', 'shop-buy pack-promo-buy', pack.selling ? label + 'を買う' : label + ' 発売準備中');
+  const gemHtml = (n) => '<img class="gem-icon" src="images/gem.png" alt="">' + n;
+  [['パックを買う', PACK_RULES.price, 1], ['ボックスを買う', PACK_RULES.price * PACK_RULES.boxPacks, PACK_RULES.boxPacks]].forEach(([label, price, count]) => {
+    const b = mk('button', 'shop-buy pack-promo-buy');
     b.type = 'button';
-    b.disabled = !pack.selling;
+    if (pack.selling) { b.append(document.createTextNode(label + ' ')); const g = document.createElement('span'); g.innerHTML = gemHtml(price); g.style.display = 'inline-flex'; g.style.alignItems = 'center'; g.style.gap = '4px'; b.appendChild(g); b.addEventListener('click', () => buyPack(pack, count, price)); }
+    else { b.textContent = label.split('(')[0].replace('を買う', '') + ' 発売準備中'; b.disabled = true; }
     foot.appendChild(b);
   });
+  const rates = mk('button', 'pack-promo-rates', '排出率を見る');
+  rates.type = 'button';
+  rates.addEventListener('click', () => noticeDialog(packRatesText(pack)));
+  foot.appendChild(rates);
   promo.append(head, stage, foot);
   box.appendChild(promo);
 }

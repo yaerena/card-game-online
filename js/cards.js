@@ -241,13 +241,55 @@ Object.assign(PACKS[0], {
   packImage: 'images/パック第1弾.png',
   boxImage: 'images/ボックス第1弾.png',
   catchcopy: '桜舞う花畑から、物語がはじまる。',
-  selling: false
+  selling: true
 });
 
 // 収録カード: カードに pack(弾の番号)が書いてあればその弾、書いていなければ第1弾に収録する
 //   (第1弾の終了の指示が出るまでは、新しいカードは pack を書かずに、第1弾に入れる。第2弾に入れるカードだけ pack: 2 と書く)
 CARDS.forEach(card => { if (!card.pack) card.pack = 1; });
 const packCards = (number) => CARDS.filter(card => card.pack === number);
+
+// ===== パックの排出 =====
+// レアリティは、カードごとに設定せず、種類とコストで決まる(エーススペック/アニマ=UR、それ以外はコスト: 0〜3=C、4〜5=R、6〜8=SR、9以上=SSR)
+const RARITIES = ['C', 'R', 'SR', 'SSR', 'UR'];
+function cardRarity(card) {
+  if (card.tags.includes('type_ace') || card.tags.includes('type_anima')) return 'UR';
+  const cost = card.cost || 0;
+  return cost <= 3 ? 'C' : cost <= 5 ? 'R' : cost <= 8 ? 'SR' : 'SSR';
+}
+// 排出率(%)。slots 枚入り。rareSlot 枚目だけレア枠。毎回 godChance の確率でゴッドパック(全部の枠が god の確率になる)
+const PACK_RULES = {
+  size: 8, price: 300, boxPacks: 10,
+  rareSlot: 7,
+  normal: { C: 50, R: 30, SR: 15, SSR: 3, UR: 2 },
+  rare: { C: 0, R: 0, SR: 85, SSR: 10, UR: 5 },
+  godChance: 0.1,
+  god: { C: 0, R: 0, SR: 0, SSR: 60, UR: 40 }
+};
+// 確率の表から、レアリティを1つ選ぶ(完全にランダム)
+function rollRarity(rates) {
+  let r = Math.random() * RARITIES.reduce((n, k) => n + (rates[k] || 0), 0);
+  for (const k of RARITIES) { r -= rates[k] || 0; if (r < 0 && (rates[k] || 0) > 0) return k; }
+  return RARITIES.filter(k => rates[k] > 0).pop();
+}
+// パック1つを開ける。{ ids: 出た順のカードid, cards: {id: 枚数}, god: ゴッドパックか }
+//   そのレアリティのカードがまだ1枚もないときは、1つ下のレアリティ(それもなければ上)から選ぶ
+function rollPack(number) {
+  const pool = packCards(number);
+  const god = Math.random() * 100 < PACK_RULES.godChance;
+  const ids = [];
+  for (let slot = 1; slot <= PACK_RULES.size; slot++) {
+    const rates = god ? PACK_RULES.god : (slot === PACK_RULES.rareSlot ? PACK_RULES.rare : PACK_RULES.normal);
+    let at = RARITIES.indexOf(rollRarity(rates));
+    let cands = [];
+    for (let i = at; i >= 0 && !cands.length; i--) cands = pool.filter(c => cardRarity(c) === RARITIES[i]);
+    for (let i = at + 1; i < RARITIES.length && !cands.length; i++) cands = pool.filter(c => cardRarity(c) === RARITIES[i]);
+    ids.push(cands[Math.floor(Math.random() * cands.length)].id);
+  }
+  const cards = {};
+  ids.forEach(id => { cards[id] = (cards[id] || 0) + 1; });
+  return { ids, cards, god };
+}
 
 // ===== デッキの決まり =====
 // 通常のカード50枚 + エーススペック1枚 + アニマ1枚 = 52枚。同名カードは4枚まで。

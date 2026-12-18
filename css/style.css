@@ -610,7 +610,7 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 .pack-promo-pack { flex: 0 1 26%; min-width: 0; max-height: 100%; object-fit: contain; filter: drop-shadow(0 14px 18px rgba(40, 20, 90, 0.55)); animation: pack-float 4s ease-in-out infinite; }
 @keyframes pack-float { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-10px) rotate(2deg); } }
 .pack-promo-foot { display: flex; gap: 14px; width: 100%; max-width: 560px; }
-.pack-promo-buy { flex: 1; }
+.pack-promo-buy { flex: 1; white-space: nowrap; }
 
 
 /* カード交換のページ */
@@ -1541,3 +1541,15 @@ select.friend-search option{background:#0b1933;color:#fff}
 .bf-hand.hand-pick .bf-hand-card.pick-ok { cursor: pointer; filter: drop-shadow(0 0 1cqw rgba(255, 224, 138, 0.95)); }
 .bf-hand.hand-pick .bf-hand-card.pick-ok:hover { transform: rotate(0deg) translateY(-14cqw) scale(1.22); }
 .bf-hand.hand-pick .bf-hand-card.pick-dim { filter: brightness(0.4); }
+
+/* パックの宣伝画面: 排出率ボタン、ゴッドパック、開封結果のレアリティ */
+.pack-promo-rates { align-self: center; border: 0; background: none; color: #fff; font: inherit; font-size: 0.8rem; font-weight: 800; text-decoration: underline; cursor: pointer; white-space: nowrap; }
+.pack-promo-foot { align-items: center; }
+.oa-god { position: absolute; top: 9%; left: 0; right: 0; text-align: center; z-index: 10; font-size: 3rem; font-weight: 900; letter-spacing: 0.12em; color: #ffe9a0; text-shadow: 0 0 12px #ffb300, 0 0 28px #ff7a00, 0 2px 0 #7a4a00; animation: god-pulse 1.2s ease-in-out infinite; pointer-events: none; }
+.oa-god.hidden { display: none; }
+@keyframes god-pulse { 0%, 100% { transform: scale(1); filter: brightness(1); } 50% { transform: scale(1.08); filter: brightness(1.4); } }
+.open-result-rarity { position: absolute; left: 4px; top: 4px; padding: 1px 6px; border-radius: 6px; font-size: 0.7rem; font-weight: 900; color: #fff; background: #5b6275; }
+.open-result-rarity.r-R { background: #2e8b57; }
+.open-result-rarity.r-SR { background: #2a6fd6; }
+.open-result-rarity.r-SSR { background: #b8860b; }
+.open-result-rarity.r-UR { background: linear-gradient(90deg, #ff5fa2, #ffb300, #4fc3f7); }
