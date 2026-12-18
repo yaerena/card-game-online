@@ -1499,3 +1499,10 @@ select.friend-search option{background:#0b1933;color:#fff}
 
 /* 禁則の足枷: 移動不可のユニットの目印 */
 .bf-slot.filled.move-locked::after { content: '🔒'; position: absolute; top: -0.6cqw; right: -0.4cqw; font-size: 1.6cqw; filter: drop-shadow(0 0 0.3cqw #000); z-index: 5; }
+
+/* 手札から1枚を選ぶとき(魔力の還流・知識の選別・生命転換): 手札をそのまま上に持ち上げる */
+.bf-hand.hand-pick { z-index: 60; }
+.bf-hand.hand-pick .bf-hand-card { transform: rotate(0deg) translateY(-12cqw) scale(1.12); transition: transform 0.35s cubic-bezier(0.3, 0.7, 0.3, 1), filter 0.3s; }
+.bf-hand.hand-pick .bf-hand-card.pick-ok { cursor: pointer; filter: drop-shadow(0 0 1cqw rgba(255, 224, 138, 0.95)); }
+.bf-hand.hand-pick .bf-hand-card.pick-ok:hover { transform: rotate(0deg) translateY(-14cqw) scale(1.22); }
+.bf-hand.hand-pick .bf-hand-card.pick-dim { filter: brightness(0.4); }

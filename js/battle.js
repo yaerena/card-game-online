@@ -204,15 +204,53 @@
   // 対象や、手札・マナの選択は、コストを払う前に済ませる(やめたら、カードは手札に残る)。選んだものは ctx に入れて、効果のときに使う。相手のCPUのデッキには入っていないので、いまは自分の側だけ
   const centerRectOf = (el) => { const r = el.getBoundingClientRect(); return { left: r.left + r.width / 2 - 30, top: r.top + r.height / 2 - 42, width: 60, height: 84 }; };
   // カードを画面の中央に並べて、1枚を選ぶ。選んだあと、全部元の場所へ戻る。選んだカード(やめたら null)を返す
-  async function pickByCenter(cards, zoneEl, title, note) {
+  async function pickByCenter(cards, zoneEl, title, note, rects) {   // rects: 1枚ずつの元の場所(あれば、そこから直接出て、そこへ戻る)
     zoneEl.style.visibility = 'hidden';
     const rect = centerRectOf(zoneEl);
     try {
-      const shown = await centerDraw(cards, rect);
+      const shown = await centerDraw(cards, rects || rect);
       const picked = await centerPick(shown, { title, note, cancelLabel: '使わない' });
-      await Promise.all(shown.map((x, i) => centerToRect(x, rect, 550, i * 25)));
+      await Promise.all(shown.map((x, i) => centerToRect(x, rects ? rects[i] : rect, 550, i * 25)));
       return picked ? picked.card : null;
     } finally { zoneEl.style.visibility = ''; }
+  }
+  // 手札を、そのまま上に持ち上げて、タップして1枚を選ぶ(選べるのは、このカード以外)。やめたら null
+  function pickHandLifted(card, title, note) {
+    return new Promise(resolve => {
+      const hand = document.getElementById('bfHand');
+      const o = overlayEl(); o.textContent = ''; o.classList.add('top'); o.classList.remove('hidden');
+      const box = document.createElement('div');
+      box.className = 'bf-ask bf-ask-slim';
+      box.innerHTML = '<div class="bf-ask-title"></div><div class="bf-ask-note"></div><div class="bf-ask-buttons"></div>';
+      box.querySelector('.bf-ask-title').textContent = title;
+      box.querySelector('.bf-ask-note').textContent = note;
+      const none = document.createElement('button');
+      none.type = 'button'; none.className = 'menu-btn back'; none.textContent = '使わない';
+      box.querySelector('.bf-ask-buttons').appendChild(none);
+      o.appendChild(box);
+      const els = Array.from(hand.children);
+      hand.classList.add('hand-pick');
+      els.forEach((el, i) => { if (handCards[i] === card) el.classList.add('pick-dim'); else el.classList.add('pick-ok'); });
+      const finish = (picked) => {
+        window.removeEventListener('pointerdown', onDown, true);
+        hand.classList.remove('hand-pick');
+        els.forEach(el => el.classList.remove('pick-dim', 'pick-ok'));
+        hideOverlay();
+        resolve(picked);
+      };
+      const onDown = (event) => {
+        const hit = document.elementFromPoint(event.clientX, event.clientY);
+        const el = hit && hit.closest('.bf-hand-card.pick-ok');
+        if (!el) return;
+        event.stopPropagation(); event.preventDefault();
+        const swallow = (e) => { e.stopPropagation(); e.preventDefault(); };   // このあとのクリックで拡大表示が開かないようにする
+        window.addEventListener('click', swallow, true);
+        setTimeout(() => window.removeEventListener('click', swallow, true), 500);
+        finish(handCards[els.indexOf(el)]);
+      };
+      window.addEventListener('pointerdown', onDown, true);
+      none.addEventListener('click', () => finish(null));
+    });
   }
   async function preChoose(card, ctx) {
     const c = card.onCast || {};
@@ -232,14 +270,13 @@
         const tz = zoneOf(ctx.unit) === 'attack' ? 'standby' : 'attack';
         ctx.dest = await pickEmptySlot(t + '移動先の枠を選んでください(ユニットがいれば入れ替わります)', field[tz].map((_, i) => ({ zone: tz, index: i })));
       }
-      const hand = document.getElementById('bfHand');
-      const handList = () => handCards.filter(x => x !== card);
-      if (c.trashDraw) { ctx.handCard = await pickByCenter(handList(), hand, t + '墓地に置く手札を選んでください', '選んだ1枚を墓地に置いて、' + c.trashDraw.draw + '枚ドローします。'); if (!ctx.handCard) return false; }
-      if (c.lifeSwap) { ctx.handCard = await pickByCenter(handList(), hand, t + 'ライフと入れ替える手札を選んでください', '選んだ1枚がライフに置かれ、ライフのカード1枚が手札に入ります。'); if (!ctx.handCard) return false; }
+      if (c.trashDraw) { ctx.handCard = await pickHandLifted(card, t + '墓地に置く手札を選んでください', '手札のカードをタップします。選んだ1枚を墓地に置いて、' + c.trashDraw.draw + '枚ドローします。'); if (!ctx.handCard) return false; }
+      if (c.lifeSwap) { ctx.handCard = await pickHandLifted(card, t + 'ライフと入れ替える手札を選んでください', '手札のカードをタップします。選んだ1枚がライフに置かれ、ライフのカード1枚が手札に入ります。'); if (!ctx.handCard) return false; }
       if (c.manaSwap) {
-        ctx.handCard = await pickByCenter(handList(), hand, t + 'マナと交換する手札を選んでください', 'このあと、交換するマナゾーンのカードを選びます。');
+        ctx.handCard = await pickHandLifted(card, t + 'マナと交換する手札を選んでください', '手札のカードをタップします。このあと、交換するマナゾーンのカードを選びます。');
         if (!ctx.handCard) return false;
-        const mc = await pickByCenter(manaCards.map(m => m.card), document.getElementById('bfMana'), t + '交換するマナゾーンのカードを選んでください', '手札の「' + ctx.handCard.name + '」と交換します。');
+        const manaEls = Array.from(document.querySelectorAll('#bfMana .bf-mana-card'));
+        const mc = await pickByCenter(manaCards.map(m => m.card), document.getElementById('bfMana'), t + '交換するマナゾーンのカードを選んでください', '手札の「' + ctx.handCard.name + '」と交換します。', manaEls.map(e => e.getBoundingClientRect()));
         if (!mc) return false;
         ctx.mana = manaCards.find(m => m.card === mc);
       }
@@ -249,21 +286,24 @@
   async function searchDeck(card, e, wait) {
     const run = runId;
     const typeName = { type_unit: 'ユニット', type_spell: 'スペル', type_weapon: 'ウェポン' }[e.type] || 'カード';
-    const cands = ownDeck.filter(c => (c.tags || []).includes(e.type) && cardCost(c) <= e.maxCost);
+    const testPlay = !gameActive || !ownDeck.length;   // テストプレイは本物の山札がないので、カード一覧から探す
+    const dc0 = deckCount;                            // 山札の枚数は、表示している枚数をもとに増減させる(テストでは、本物の山札の枚数と一致しないため)
+    const pool = testPlay ? CARDS.map(c => Object.assign({}, c)) : ownDeck;
+    const cands = pool.filter(c => (c.tags || []).includes(e.type) && cardCost(c) <= e.maxCost);
     if (!cands.length) { flashNote(card.name + ' の効果: 山札に、コスト' + e.maxCost + '以下の' + typeName + 'がありません'); }
     else {
-      deckCount = Math.max(0, ownDeck.length - cands.length); updateDeck();   // 候補は山札から出して、画面の中央に並べる
+      if (!testPlay) { deckCount = Math.max(0, dc0 - cands.length); updateDeck(); }   // 候補は山札から出して、画面の中央に並べる
       const shown = await centerDraw(cands, deckTopRect());
       if (run !== runId) return;
       const picked = await centerPick(shown, { title: '「' + card.name + '」: 山札のコスト' + e.maxCost + '以下の' + typeName, note: '手札に加える1枚を選んでください(相手に公開されます)。', cancelLabel: false });
       if (run !== runId) return;
       flashNote('相手に「' + picked.card.name + '」を公開しました');
-      const i = ownDeck.indexOf(picked.card); if (i >= 0) ownDeck.splice(i, 1);
+      const i = ownDeck.indexOf(picked.card); if (!testPlay && i >= 0) ownDeck.splice(i, 1);
       await Promise.all([centerToHand(picked), ...shown.filter(x => x !== picked).map((x, k) => centerToRect(x, deckTopRect(), 650, k * 40))]);
       if (run !== runId) return;
     }
-    deckCount = ownDeck.length; updateDeck();
-    if (ownDeck.length > 1) { ownDeck = shuffled(ownDeck); await shuffleAnim('bfDeckPile', 1); }   // 山札はシャッフルする
+    if (!testPlay) { deckCount = Math.max(0, dc0 - (cands.length ? 1 : 0)); updateDeck(); }   // 手札に加えた1枚ぶんだけ減る
+    if (!testPlay && ownDeck.length > 1) { ownDeck = shuffled(ownDeck); await shuffleAnim('bfDeckPile', 1); }   // 山札はシャッフルする
   }
   async function newSupportEffects(card, c, wait, ctx) {
     const unit = ctx.unit;
@@ -775,6 +815,9 @@
   }
   async function centerDraw(cards, startRect, isTarget, opt) {
     const faceDown = !!(opt && opt.faceDown);   // 相手が見るときは、こちらからは裏面のまま(めくらない)
+    const rectList = Array.isArray(startRect) ? startRect : null;   // 1枚ずつ別の場所から出すときは、場所の配列を渡す(マナゾーンから直接など)
+    const startFor = (i) => rectList ? rectList[i] : startRect;
+    if (rectList) startRect = rectList[0];
     const stage = document.getElementById('battleStage');
     const sr = stage.getBoundingClientRect();
     const hand = document.getElementById('bfHand');
@@ -810,7 +853,7 @@
     const anims = shown.map((s, i) => {
       s.cur = flyT(0, 0, sc, s.rot, faceDown ? 0 : -180);
       return s.fly.animate([
-        { transform: flyT(startRect.left + startRect.width / 2 - s.tx, startRect.top + startRect.height / 2 - s.ty, startRect.width / w, s.rot, tilt), offset: 0, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' },
+        { transform: flyT(startFor(i).left + startFor(i).width / 2 - s.tx, startFor(i).top + startFor(i).height / 2 - s.ty, startFor(i).width / w, s.rot, tilt), offset: 0, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' },
         { transform: s.cur, offset: 1 }
       ], { duration: 800, delay: i * gapMs, fill: 'both' });   // 1枚ずつ、少しずらして出す
     });
