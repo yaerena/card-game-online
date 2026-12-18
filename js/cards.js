@@ -266,7 +266,7 @@ function cardRarity(card) {
 const PACK_RULES = {
   size: 8, price: 300, boxPacks: 10,
   rareSlot: 7,
-  normal: { C: 50, R: 30, SR: 15, SSR: 3, UR: 2 },
+  normal: { C: 50, R: 30, SR: 15, SSR: 4, UR: 1 },
   rare: { C: 0, R: 0, SR: 85, SSR: 10, UR: 5 },
   godChance: 0.1,
   god: { C: 0, R: 0, SR: 0, SSR: 60, UR: 40 }
