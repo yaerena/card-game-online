@@ -230,10 +230,19 @@ let ownedCardIds = [];
 
 // カードパックの一覧(第1弾、第2弾…の順に左のボタンに並ぶ)
 // 仮のパックです。本物のパックを追加するときは、この一覧を書き換えます。
+//   第1弾: icon=左のボタンの絵、packImage/boxImage=右の宣伝画面の絵。selling を true にすると、買うボタンが押せるようになる(中身のカードが決まってから)
 const PACKS = [];
 for (let number = 1; number <= 10; number++) {
   PACKS.push({ number: number });
 }
+Object.assign(PACKS[0], {
+  name: '第1弾',
+  icon: 'images/パック第1弾表示.png',
+  packImage: 'images/パック第1弾.png',
+  boxImage: 'images/ボックス第1弾.png',
+  catchcopy: '桜舞う花畑から、物語がはじまる。',
+  selling: false
+});
 
 // ===== デッキの決まり =====
 // 通常のカード50枚 + エーススペック1枚 + アニマ1枚 = 52枚。同名カードは4枚まで。

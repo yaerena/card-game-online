@@ -1646,11 +1646,52 @@ function renderPackList() {
     button.type = 'button';
     button.className = 'pack-button';
     button.setAttribute('aria-label', '第' + pack.number + '弾');
+    if (pack.icon) {
+      const icon = document.createElement('img');
+      icon.src = pack.icon; icon.alt = '第' + pack.number + '弾'; icon.draggable = false;
+      button.classList.add('has-icon');
+      button.appendChild(icon);
+    }
     button.addEventListener('click', () => {
       list.querySelectorAll('.pack-button').forEach(b => b.classList.toggle('active', b === button));
+      renderPackDetail(pack);
     });
     list.appendChild(button);
   });
+  const first = list.querySelector('.pack-button');
+  if (first) first.click();   // 開いたときは、いちばん上の弾の宣伝画面を見せる
+}
+
+// 右のわく: 選んだ弾の宣伝画面(パックと箱の絵、キャッチコピー、買うボタン)
+function renderPackDetail(pack) {
+  const box = $('packDetail');
+  box.textContent = '';
+  if (!pack.packImage) {
+    const soon = document.createElement('div');
+    soon.className = 'shop-item-note';
+    soon.style.padding = '18px';
+    soon.textContent = '第' + pack.number + '弾は、まだ準備中です。';
+    box.appendChild(soon);
+    return;
+  }
+  const promo = document.createElement('div');
+  promo.className = 'pack-promo';
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
+  const head = mk('div', 'pack-promo-head');
+  head.append(mk('div', 'pack-promo-series', 'BOOSTER PACK'), mk('div', 'pack-promo-title', pack.name), mk('div', 'pack-promo-copy', pack.catchcopy || ''));
+  const stage = mk('div', 'pack-promo-stage');
+  const boxImg = document.createElement('img'); boxImg.className = 'pack-promo-box'; boxImg.src = pack.boxImage; boxImg.alt = pack.name + ' ボックス'; boxImg.draggable = false;
+  const packImg = document.createElement('img'); packImg.className = 'pack-promo-pack'; packImg.src = pack.packImage; packImg.alt = pack.name + ' パック'; packImg.draggable = false;
+  stage.append(boxImg, packImg);
+  const foot = mk('div', 'pack-promo-foot');
+  [['パック', pack.packImage], ['ボックス', pack.boxImage]].forEach(([label]) => {
+    const b = mk('button', 'shop-buy pack-promo-buy', pack.selling ? label + 'を買う' : label + ' 発売準備中');
+    b.type = 'button';
+    b.disabled = !pack.selling;
+    foot.appendChild(b);
+  });
+  promo.append(head, stage, foot);
+  box.appendChild(promo);
 }
 renderPackList();
 
