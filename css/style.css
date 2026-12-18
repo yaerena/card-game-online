@@ -1631,3 +1631,7 @@ select.friend-search option{background:#0b1933;color:#fff}
 .ba-swipe.hidden { display: none; }
 .ba-swipe-arrow { font-size: 2rem; line-height: 1; animation: ba-swipe-up 1.2s ease-in-out infinite; }
 @keyframes ba-swipe-up { 0% { transform: translateY(10px); opacity: 0; } 50% { opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
+
+/* 自分でなぞって切る白い線 */
+.cut-line { position: fixed; z-index: 400; height: 4px; border-radius: 2px; opacity: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(255,255,255,0), #fff 12%, #fff 88%, rgba(255,255,255,0)); box-shadow: 0 0 10px 3px #fff, 0 0 24px 7px #a9c9ed; }

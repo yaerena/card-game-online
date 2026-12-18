@@ -1576,13 +1576,12 @@ function playOpenAnimation(item) {
     $('oaSlash').style.top = '102px';
     await Promise.all([boxMain, flap].map(el => anim(el, [{ transform: 'scale(0.8)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 400 })));
     await sleepMs(300);
-    if (item.ids) {   // カードパック: 上を横から切って、切れた上の部分を飛ばす
-      const slash = $('oaSlash');
-      slash.style.display = '';
-      await anim(slash, [{ transform: 'scaleX(0)', opacity: 1, transformOrigin: '0 50%' }, { transform: 'scaleX(1)', opacity: 1, transformOrigin: '0 50%' }], { duration: 260, easing: 'ease-in' });
-      anim(slash, [{ opacity: 1 }, { opacity: 0 }], { duration: 350 });
-      await anim(flap, [{ transform: 'translate(0,0) rotate(0deg)', opacity: 1 }, { transform: 'translate(40px,-14px) rotate(3deg)', opacity: 1, offset: 0.25 }, { transform: 'translate(240px,-170px) rotate(28deg)', opacity: 0 }], { duration: 650, easing: 'ease-in' });
-      slash.style.display = 'none';
+    if (item.ids) {   // カードパック: 自分で、パックの上を横になぞって切る。切れた上の部分が飛ぶ
+      hint.textContent = 'パックの上を、横になぞって切る';
+      const cutRes = await waitCutSwipe(overlay, () => { const r = boxMain.getBoundingClientRect(); return { left: r.left, right: r.right, cutY: r.top + r.height * 0.12 }; });
+      hint.textContent = '';
+      const dir = cutRes.dir;
+      await anim(flap, [{ transform: 'translate(0,0) rotate(0deg)', opacity: 1 }, { transform: 'translate(' + (dir * 40) + 'px,-14px) rotate(' + (dir * 3) + 'deg)', opacity: 1, offset: 0.25 }, { transform: 'translate(' + (dir * 240) + 'px,-170px) rotate(' + (dir * 28) + 'deg)', opacity: 0 }], { duration: 650, easing: 'ease-in' });
     } else
     await anim(flap, [{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(125deg)' }], { duration: 700, easing: 'ease-in-out' });   // つまみが奥へ折れる
     // つまみが折れたら、デッキを箱の中から上へ引き抜いて、そのまま手前の真ん中へ。箱は下がって消える
@@ -1699,6 +1698,43 @@ async function openBoxFor(pack) {
 }
 // ボックスの開封演出: 箱が開いて、右半分の5パックを取り出し(箱は左下へ)、中央に1直線に並べて一気に5つ切り、40枚を連続でめくる。
 //   そのあと、左半分の5パックでも同じことをして、全部開け終わったら結果へ
+// パックの上を、横になぞって切る操作を待つ(PCはマウスのドラッグ、スマホは指のスワイプ)。
+//   getTarget(): { left, right, cutY }(切る線の位置)。指に合わせて、白い線が伸びる。十分になぞると切れる。結果 { dir: 1(右へ)/-1(左へ) }
+function waitCutSwipe(host, getTarget) {
+  return new Promise(resolve => {
+    const line = document.createElement('div');
+    line.className = 'cut-line';
+    document.body.appendChild(line);
+    let sx = null;
+    const reset = () => { line.style.opacity = 0; sx = null; };
+    const down = (e) => {
+      if (e.target.closest('button')) return;
+      const t = getTarget();
+      if (e.clientX < t.left - 40 || e.clientX > t.right + 40 || Math.abs(e.clientY - t.cutY) > 110) return;   // パックの上の部分から始める
+      sx = e.clientX;
+      try { host.setPointerCapture(e.pointerId); } catch (err) { /* なくてもよい */ }
+    };
+    const move = (e) => {
+      if (sx === null) return;
+      const t = getTarget();
+      const x1 = Math.min(sx, e.clientX), x2 = Math.max(sx, e.clientX);
+      line.style.cssText = 'left:' + x1 + 'px;width:' + (x2 - x1) + 'px;top:' + (t.cutY - 2) + 'px;opacity:1';
+      host.__lastX = e.clientX;
+    };
+    const up = (e) => {
+      if (sx === null) return;
+      const x = host.__lastX === undefined ? e.clientX : host.__lastX;
+      const dx = x - sx;
+      if (Math.abs(dx) >= 90) {
+        host.removeEventListener('pointerdown', down); host.removeEventListener('pointermove', move); host.removeEventListener('pointerup', up); host.removeEventListener('pointercancel', up);
+        line.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).finished.then(() => line.remove());
+        host.__lastX = undefined;
+        resolve({ dir: dx > 0 ? 1 : -1 });
+      } else { reset(); host.__lastX = undefined; }
+    };
+    host.addEventListener('pointerdown', down); host.addEventListener('pointermove', move); host.addEventListener('pointerup', up); host.addEventListener('pointercancel', up);
+  });
+}
 function oaFillFront(el, c) {
   el.textContent = '';
   const front = document.createElement('div'); front.className = 'oa-face oa-front';
@@ -1765,7 +1801,7 @@ function playBoxAnimation(pack, rolls) {
     };
     const run = async (fn) => { if (!skipStage) await fn(); };
     const park = 'translate(-540px, 320px) scale(0.42)';   // 箱を置いておく左下
-    const spot = (i) => ({ x: (i - 2) * 175, y: 0 });      // 中央に1直線
+    const spot = (i) => ({ x: (i - 2) * 1.5, y: (i - 2) * -1.5 });      // 5パックを、1つに見えるように重ねて中央に集める
 
     for (let half = 0; half < 2; half++) {
       skipStage = false;
@@ -1825,26 +1861,23 @@ function playBoxAnimation(pack, rolls) {
           return anim(w, [
             { transform: 'translate(' + st.x + 'px,' + st.y + 'px) scale(' + st.k + ')', opacity: 1 },
             { transform: 'translate(' + (st.x + (x - st.x) * 0.3) + 'px,' + (st.y - 190) + 'px) scale(0.95) rotate(' + (i - 2) * 3 + 'deg)', opacity: 1, offset: 0.45 },
-            { transform: 'translate(' + x + 'px,' + y + 'px) scale(1.15)', opacity: 1 }
+            { transform: 'translate(' + x + 'px,' + y + 'px) scale(1.7)', opacity: 1 }
           ], { duration: 900, delay: i * 110, easing: 'ease-out' });
         }),
         anim(boxWrap, [{ transform: 'translate(0,0) scale(1.05)' }, { transform: park }], { duration: 900, delay: 350, easing: 'ease-in-out' })
       ]));
-      packs.forEach((w, i) => { const { x, y } = spot(i); w.getAnimations().forEach(a => a.cancel()); w.style.opacity = 1; w.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(1.15)'; });
+      packs.forEach((w, i) => { const { x, y } = spot(i); w.getAnimations().forEach(a => a.cancel()); w.style.opacity = 1; w.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(1.7)'; });
       boxWrap.getAnimations().forEach(a => a.cancel()); boxWrap.style.transform = park;
       anim(light, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 });
       await run(() => sleep(400));
-      // 5つ一気に切る
-      await run(() => Promise.all(packs.map(async (w) => {
-        const slash = w.querySelector('.ba-slash'), top = w.querySelector('.top'), card = w.querySelector('.ba-card');
-        await anim(slash, [{ transform: 'scaleX(0)', opacity: 1, transformOrigin: '0 50%' }, { transform: 'scaleX(1)', opacity: 1, transformOrigin: '0 50%' }], { duration: 200 });
-        anim(slash, [{ opacity: 1 }, { opacity: 0 }], { duration: 250 });
-        anim(card, [{ transform: 'translateY(0)', opacity: 0 }, { transform: 'translateY(-34px)', opacity: 1 }], { duration: 300 });
-        await anim(top, [{ transform: 'translate(0,0) rotate(0deg)', opacity: 1 }, { transform: 'translate(80px,-70px) rotate(25deg)', opacity: 0 }], { duration: 450, easing: 'ease-in' });
-      })));
-      await run(() => sleep(250));
-      // パックは上へ寄せて、40枚を連続でめくる
-      await run(() => Promise.all(packs.map((w, i) => anim(w, [{ transform: 'translate(' + spot(i).x + 'px, 0) scale(1.15)' }, { transform: 'translate(' + (i - 2) * 100 + 'px, -370px) scale(0.55)' }], { duration: 500, easing: 'ease-in-out' }))));
+      // 山の上を横になぞると、5パックが一緒に切れる。切れたパックは、画面からなくなる
+      hint.textContent = 'パックの上を、横になぞって切る';
+      const cutRes = await waitCutSwipe(ov, () => { const r = packs[packs.length - 1].getBoundingClientRect(); return { left: r.left, right: r.right, cutY: r.top + r.height * 0.12 }; });
+      hint.textContent = '';
+      const dir = cutRes.dir;
+      await Promise.all(packs.map((w, i) => anim(w.querySelector('.top'), [{ transform: 'translate(0,0) rotate(0deg)', opacity: 1 }, { transform: 'translate(' + (dir * (90 + i * 14)) + 'px,' + (-80 - i * 10) + 'px) rotate(' + (dir * (24 + i * 4)) + 'deg)', opacity: 0 }], { duration: 480, easing: 'ease-in' })));
+      await Promise.all(packs.map((w, i) => anim(w, [{ opacity: 1, transform: w.style.transform }, { opacity: 0, transform: w.style.transform + ' translateY(60px)' }], { duration: 320, delay: i * 30 })));
+      packs.forEach(w => w.remove());
       skipBtn.style.display = '';
       const list = [];   // { id, god, pack }
       group.forEach((r, pi) => r.ids.slice().sort((x, y) => rankOf(x) - rankOf(y)).forEach(id => list.push({ id, god: r.god, pi })));
@@ -1862,7 +1895,6 @@ function playBoxAnimation(pack, rolls) {
         }
         cardEl.classList.add('show');
         if (k < list.length - 1) { oaFillFront(nextEl, CARDS.find(c => c.id === list[k + 1].id)); nextEl.classList.add('show'); } else nextEl.classList.remove('show');
-        packs.forEach((w, i) => { w.style.opacity = i === it.pi ? 1 : 0.35; });
         count.textContent = (half * 40 + k + 1) + ' / ' + total + '  (パック ' + (half * 5 + it.pi + 1) + ' / ' + rolls.length + ')';
         hint.textContent = k === list.length - 1 ? (half === 0 ? 'クリックで、次の5パックへ' : 'クリックで、結果を見る') : 'クリックで右へ(スライドはずらした向きへ)めくる';
         exitDir = 1;
@@ -1873,8 +1905,6 @@ function playBoxAnimation(pack, rolls) {
       skipBtn.style.display = 'none';
       cardEl.classList.remove('show'); nextEl.classList.remove('show'); cardEl.style.translate = '';
       hint.textContent = ''; count.textContent = '';
-      await Promise.all(packs.map(w => anim(w, [{ opacity: 1 }, { opacity: 0 }], { duration: 250 })));
-      packs.forEach(w => w.remove());
     }
     await anim(flash, [{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-in' });
     ov.remove();
