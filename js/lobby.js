@@ -1523,6 +1523,27 @@ function playOpenAnimation(item) {
       ids.sort((x, y) => rank(x) - rank(y));
     } else ids.sort((x, y) => revealOrderKey(CARDS.find(c => c.id === x)) - revealOrderKey(CARDS.find(c => c.id === y)));   // 順番は固定
     $('oaGod').classList.toggle('hidden', !item.god);
+    const fillFront = (el, c) => {
+      el.textContent = '';
+      const front = document.createElement('div'); front.className = 'oa-face oa-front';
+      front.innerHTML = '<div class="oa-num"></div><div class="oa-name"></div><div class="oa-type"></div>';
+      paintCard(front, c);
+      front.querySelector('.oa-num').textContent = c.number;
+      front.querySelector('.oa-name').textContent = c.name;
+      front.querySelector('.oa-type').textContent = { ace: 'エーススペック', anima: 'アニマ', normal: '' }[getCardType(c)];
+      el.append(front);
+    };
+    // カードパック: 引き出されるときから、いちばん上のカード(1枚目)の表が見えている
+    deck.textContent = '';
+    deck.style.background = item.ids ? 'none' : '';
+    deck.style.border = item.ids ? '0' : '';
+    deck.style.boxShadow = item.ids ? '0 14px 22px #000a' : '';
+    if (item.ids) {
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'position:absolute;left:0;top:0;width:240px;height:336px;transform:scale(0.625);transform-origin:0 0';
+      fillFront(wrap, CARDS.find(c => c.id === ids[0]));
+      deck.appendChild(wrap);
+    }
     let skipped = false, waiter = null, exitDir = 1;   // exitDir: めくる向き(1=右、-1=左)
     const click = () => new Promise(r => { waiter = r; });
     const advance = () => { if (waiter) { const w = waiter; waiter = null; w(); } };
@@ -1581,16 +1602,6 @@ function playOpenAnimation(item) {
     deck.style.display = 'none';
 
     // 表向きのまま、1枚ずつめくっていく。めくった下の次のカードも表向きで、少しずれて見える
-    const fillFront = (el, c) => {
-      el.textContent = '';
-      const front = document.createElement('div'); front.className = 'oa-face oa-front';
-      front.innerHTML = '<div class="oa-num"></div><div class="oa-name"></div><div class="oa-type"></div>';
-      paintCard(front, c);
-      front.querySelector('.oa-num').textContent = c.number;
-      front.querySelector('.oa-name').textContent = c.name;
-      front.querySelector('.oa-type').textContent = { ace: 'エーススペック', anima: 'アニマ', normal: '' }[getCardType(c)];
-      el.append(front);
-    };
     $('oaSkip').style.display = '';
     for (let i = 0; i < ids.length && !skipped; i++) {
       fillFront(card, CARDS.find(x => x.id === ids[i]));
@@ -1618,7 +1629,12 @@ function showOpenResult(item) {
   return new Promise(resolve => {
     const list = $('openResultList');
     list.textContent = '';
-    CARDS.slice().sort((a, b) => revealOrderKey(a) - revealOrderKey(b)).filter(c => item.cards[c.id]).forEach(card => {
+    const byId = (id) => CARDS.find(c => c.id === id);
+    let entries;
+    if (item.ids && item.ordered) entries = item.ids.map(id => ({ card: byId(id), n: 1 }));   // パック: 引いた順に、左から並べる
+    else if (item.byRarity) entries = CARDS.filter(c => item.cards[c.id]).sort((x, y) => RARITIES.indexOf(cardRarity(y)) - RARITIES.indexOf(cardRarity(x)) || x.number - y.number).map(card => ({ card, n: item.cards[card.id] }));   // ボックス: レアリティの高い順
+    else entries = CARDS.slice().sort((x, y) => revealOrderKey(x) - revealOrderKey(y)).filter(c => item.cards[c.id]).map(card => ({ card, n: item.cards[card.id] }));
+    entries.forEach(({ card, n: count }) => {
       const cell = document.createElement('div');
       cell.className = 'zukan-item';
       const face = document.createElement('div');
@@ -1630,9 +1646,9 @@ function showOpenResult(item) {
       name.textContent = card.name;
       const n = document.createElement('div');
       n.className = 'open-result-count';
-      n.textContent = '×' + item.cards[card.id];
-      face.appendChild(n);
-      if (item.ids) { const rb = document.createElement('div'); rb.className = 'open-result-rarity r-' + cardRarity(card); rb.textContent = cardRarity(card); face.appendChild(rb); }
+      n.textContent = '×' + count;
+      if (count > 1 || !item.ordered) face.appendChild(n);
+      if (item.ids || item.byRarity) { const rb = document.createElement('div'); rb.className = 'open-result-rarity r-' + cardRarity(card); rb.textContent = cardRarity(card); face.appendChild(rb); }
       cell.append(face, name);
       list.appendChild(cell);
     });
@@ -1645,28 +1661,96 @@ async function openPackFor(pack) {
   if (shopBusy) return;
   if (!await askDialog('第' + pack.number + '弾 パック を開けますか?', '開ける')) return;
   const rolled = rollPack(pack.number);
+  rolled.ids.sort((x, y) => RARITIES.indexOf(cardRarity(CARDS.find(c => c.id === x))) - RARITIES.indexOf(cardRarity(CARDS.find(c => c.id === y))));   // 引く順: レアリティの低いほうから、いちばんレアなカードが最後
   shopBusy = true;
   const result = await window.openBagItem('pack_' + pack.number, rolled.cards, false);
   if (result.ok) {
     await refreshOwnedCards();
     await playOpenAnimation({ image: pack.packImage, cards: rolled.cards, ids: rolled.ids, god: rolled.god });
     shopBusy = false;
-    await showOpenResult({ cards: rolled.cards, ids: rolled.ids });
+    await showOpenResult({ cards: rolled.cards, ids: rolled.ids, ordered: true });
   } else {
     shopBusy = false;
     await noticeDialog(result.reason === 'empty' ? 'バッグに入っていません。' : '開けるのに失敗しました。もう一度お試しください。');
   }
   renderBag();
 }
-// ボックスを開ける: 中のパック(10個)がバッグに入る(パックは、そのあと1つずつ開ける)
+// ボックスを開ける: パック10個ぶんを、一気に開封する(中のカードは、そのまま手に入る)
 async function openBoxFor(pack) {
   if (shopBusy) return;
-  if (!await askDialog('第' + pack.number + '弾 ボックス を開けますか?\n(パック' + PACK_RULES.boxPacks + '個がバッグに入ります)', '開ける')) return;
+  if (!await askDialog('第' + pack.number + '弾 ボックス を開けますか?\n(パック' + PACK_RULES.boxPacks + '個ぶんを、一気に開封します)', '開ける')) return;
+  const rolls = [];
+  for (let k = 0; k < PACK_RULES.boxPacks; k++) rolls.push(rollPack(pack.number));
+  const cards = {};
+  rolls.forEach(r => Object.keys(r.cards).forEach(id => { cards[id] = (cards[id] || 0) + r.cards[id]; }));
   shopBusy = true;
-  const result = await window.openBox('box_' + pack.number, 'pack_' + pack.number, PACK_RULES.boxPacks);
-  shopBusy = false;
-  await noticeDialog(result.ok ? 'ボックスを開けて、パック' + PACK_RULES.boxPacks + '個をバッグに入れました!' : result.reason === 'empty' ? 'バッグに入っていません。' : '開けるのに失敗しました。もう一度お試しください。');
+  const result = await window.openBagItem('box_' + pack.number, cards, false);
+  if (result.ok) {
+    await refreshOwnedCards();
+    await playBoxAnimation(pack, rolls);
+    shopBusy = false;
+    await showOpenResult({ cards, byRarity: true });
+  } else {
+    shopBusy = false;
+    await noticeDialog(result.reason === 'empty' ? 'バッグに入っていません。' : '開けるのに失敗しました。もう一度お試しください。');
+  }
   renderBag();
+}
+// ボックスの開封演出: 箱が揺れて、パックが飛び出して並び、全部のパックが次々と切られて、まぶしく光って一覧へ
+function playBoxAnimation(pack, rolls) {
+  return new Promise(async resolve => {
+    const ov = document.createElement('div');
+    ov.className = 'box-anim';
+    ov.innerHTML = '<img class="ba-box" alt=""><div class="ba-god hidden">GOD PACK!!</div><div class="ba-flash"></div><button type="button" class="deck-edit-save ba-skip">スキップ</button>';
+    ov.querySelector('.ba-box').src = pack.boxImage;
+    document.body.appendChild(ov);
+    let skipped = false;
+    ov.querySelector('.ba-skip').onclick = () => { skipped = true; };
+    const anim = (el, frames, opts) => el.animate(frames, Object.assign({ fill: 'forwards' }, opts)).finished.catch(() => null);
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+    const run = async (fn) => { if (!skipped) await fn(); };
+    const box = ov.querySelector('.ba-box'), flash = ov.querySelector('.ba-flash'), godText = ov.querySelector('.ba-god');
+    const hasGod = rolls.some(r => r.god);
+    // 箱が落ちてきて、ガタガタ揺れる
+    await run(() => anim(box, [{ transform: 'translateY(-320px) scale(0.7)', opacity: 0 }, { transform: 'translateY(0) scale(1)', opacity: 1 }], { duration: 500, easing: 'cubic-bezier(.3,1.4,.5,1)' }));
+    await run(() => anim(box, [{ transform: 'translateX(0) scale(1)' }, { transform: 'translateX(-12px) rotate(-2deg) scale(1.03)' }, { transform: 'translateX(12px) rotate(2deg) scale(1.06)' }, { transform: 'translateX(-14px) rotate(-3deg) scale(1.1)' }, { transform: 'translateX(14px) rotate(3deg) scale(1.14)' }, { transform: 'translateX(0) scale(1.2)' }], { duration: 800 }));
+    // パックが飛び出して、2列に並ぶ
+    const packs = rolls.map((r, i) => {
+      const w = document.createElement('div');
+      w.className = 'ba-pack' + (r.god ? ' god' : '');
+      w.innerHTML = '<div class="ba-card"></div><img class="bottom" alt=""><img class="top" alt=""><div class="ba-slash"></div>';
+      w.querySelectorAll('img').forEach(im => { im.src = pack.packImage; im.draggable = false; });
+      ov.appendChild(w);
+      return w;
+    });
+    const spot = (i) => ({ x: ((i % 5) - 2) * 150, y: (Math.floor(i / 5) - 0.5) * 210 + 10 });
+    flash.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 500 });
+    anim(box, [{ opacity: 1, transform: 'scale(1.2)' }, { opacity: 0, transform: 'translateY(90px) scale(0.9)' }], { duration: 600 });
+    await run(() => Promise.all(packs.map((w, i) => {
+      const { x, y } = spot(i);
+      return anim(w, [{ transform: 'translate(0,20px) scale(0.2) rotate(' + (i % 2 ? 140 : -140) + 'deg)', opacity: 0 }, { transform: 'translate(' + x + 'px,' + y + 'px) scale(1) rotate(0deg)', opacity: 1 }], { duration: 650, delay: i * 70, easing: 'cubic-bezier(.2,.9,.3,1.15)' });
+    })));
+    packs.forEach((w, i) => { const { x, y } = spot(i); w.style.transform = 'translate(' + x + 'px,' + y + 'px)'; w.style.opacity = 1; w.getAnimations().forEach(a => a.cancel()); });
+    await run(() => sleep(450));
+    // 全部のパックを、左から順に次々と横に切る
+    if (hasGod) { godText.classList.remove('hidden'); }
+    await run(() => Promise.all(packs.map(async (w, i) => {
+      if (skipped) return;
+      await sleep(i * 130);
+      if (skipped) return;
+      const { x, y } = spot(i);
+      const slash = w.querySelector('.ba-slash'), top = w.querySelector('.top'), card = w.querySelector('.ba-card');
+      await anim(slash, [{ transform: 'scaleX(0)', opacity: 1, transformOrigin: '0 50%' }, { transform: 'scaleX(1)', opacity: 1, transformOrigin: '0 50%' }], { duration: 170 });
+      anim(slash, [{ opacity: 1 }, { opacity: 0 }], { duration: 250 });
+      anim(card, [{ transform: 'translateY(0)', opacity: 0 }, { transform: 'translateY(-34px)', opacity: 1 }], { duration: 300 });
+      await anim(top, [{ transform: 'translate(0,0) rotate(0deg)', opacity: 1 }, { transform: 'translate(70px,-60px) rotate(25deg)', opacity: 0 }], { duration: 420, easing: 'ease-in' });
+    })));
+    await run(() => sleep(350));
+    // まぶしく光って、おわり
+    await run(() => anim(flash, [{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-in' }));
+    ov.remove();
+    resolve();
+  });
 }
 async function openBagItemFor(item) {
   if (shopBusy) return;

@@ -832,20 +832,6 @@ window.openBagItem = async function(itemId, cards, recipe) {   // recipe が tru
   }
 };
 
-// ボックスを1個開けて、中のパックをバッグに入れる。結果 { ok, reason? }('empty': バッグにボックスがない)
-window.openBox = async function(boxId, packId, n) {
-  if (!currentUser) return { ok: false, reason: 'login' };
-  try {
-    if (!(await takeBagItem(boxId, 1))) return { ok: false, reason: 'empty' };
-    try { await giveBagItem(currentUser.uid, packId, n); }
-    catch (e) { await giveBagItem(currentUser.uid, boxId, 1); throw e; }   // 入れられなかったら、ボックスを戻す
-    return { ok: true };
-  } catch (error) {
-    console.error('ボックスを開ける処理のエラー:', error);
-    return { ok: false, reason: 'error' };
-  }
-};
-
 // 持っているデッキレシピの商品id一覧(取得できないときは null)
 window.getRecipeIds = async function() {
   if (!currentUser) return null;
