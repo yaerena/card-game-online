@@ -1969,12 +1969,23 @@ function renderPackDetail(pack) {
   const promo = document.createElement('div');
   promo.className = 'pack-promo';
   const mk = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
-  const head = mk('div', 'pack-promo-head');
-  head.append(mk('div', 'pack-promo-series', 'BOOSTER PACK'), mk('div', 'pack-promo-title', pack.name), mk('div', 'pack-promo-copy', pack.catchcopy || ''), mk('div', 'pack-promo-count', '収録カード ' + packCards(pack.number).length + '種'));
-  const stage = mk('div', 'pack-promo-stage');
-  const boxImg = document.createElement('img'); boxImg.className = 'pack-promo-box'; boxImg.src = pack.boxImage; boxImg.alt = pack.name + ' ボックス'; boxImg.draggable = false;
-  const packImg = document.createElement('img'); packImg.className = 'pack-promo-pack'; packImg.src = pack.packImage; packImg.alt = pack.name + ' パック'; packImg.draggable = false;
-  stage.append(boxImg, packImg);
+  const img = (cls, src, alt) => { const e = document.createElement('img'); e.className = cls; e.src = src; e.alt = alt; e.draggable = false; return e; };
+  // 左: 弾の名前と説明。右: パックとボックス(ふきだしの札つき)
+  const text = mk('div', 'pp-text');
+  text.append(mk('div', 'pp-eyebrow', '✧ ' + (pack.eyebrow || 'BOOSTER') + ' ✧'), mk('div', 'pp-en', pack.en || ''), mk('div', 'pp-title', pack.name), mk('div', 'pp-kind', pack.kind || 'ブースターパック'));
+  const desc = mk('div', 'pp-desc');
+  (pack.lines || []).forEach(t => desc.appendChild(mk('div', '', t)));
+  text.appendChild(desc);
+  if (pack.theme) { const pill = mk('div', 'pp-pill'); pill.append(mk('b', '', String(pack.number).padStart(2, '0')), document.createTextNode(pack.theme)); text.appendChild(pill); }
+  text.appendChild(mk('div', 'pp-count', '収録カード ' + packCards(pack.number).length + '種'));
+  const visual = mk('div', 'pp-visual');
+  const packImg = img('pp-pack', pack.icon || pack.packImage, pack.name + ' パック');
+  const boxImg = img('pp-box', pack.boxIcon || pack.boxImage, pack.name + ' ボックス');
+  visual.append(mk('div', 'pp-ring'), boxImg, packImg, mk('span', 'pp-badge pp-badge-pack', '1 PACK'), mk('span', 'pp-badge pp-badge-box', PACK_RULES.boxPacks + ' PACKS'));
+  ['s1', 's2', 's3', 's4'].forEach(k => visual.appendChild(mk('span', 'pp-star ' + k, '✦')));
+  const banner = mk('div', 'pp-banner');
+  banner.append(text, visual);
+  banner.appendChild(mk('div', 'pp-ribbon', 'YOUR STORY BEGINS HERE'));
   const foot = mk('div', 'pack-promo-foot');
   const gemHtml = (n) => '<img class="gem-icon" src="images/gem.png" alt="">' + n;
   [['パックを買う', PACK_RULES.price, 1], ['ボックスを買う', PACK_RULES.price * PACK_RULES.boxPacks, PACK_RULES.boxPacks]].forEach(([label, price, count]) => {
@@ -1988,7 +1999,7 @@ function renderPackDetail(pack) {
   rates.type = 'button';
   rates.addEventListener('click', () => noticeDialog(packRatesText(pack)));
   foot.appendChild(rates);
-  promo.append(head, stage, foot);
+  promo.append(banner, foot);
   box.appendChild(promo);
 }
 renderPackList();

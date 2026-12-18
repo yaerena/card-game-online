@@ -240,7 +240,12 @@ Object.assign(PACKS[0], {
   icon: 'images/パック第1弾表示.png',
   packImage: 'images/パック第1弾.png',
   boxImage: 'images/ボックス第1弾.png',
-  catchcopy: '桜舞う花畑から、物語がはじまる。',
+  boxIcon: 'images/ボックス第1弾表示.png',
+  eyebrow: 'NIA OFFICIAL BOOSTER',
+  en: 'FIRST COLLECTION',
+  kind: 'ブースターパック',
+  lines: ['新たな出会いが、物語を動かす。', 'まだ見ぬ仲間を、その手に。'],
+  theme: 'はじまりの景色',
   selling: true
 });
 
