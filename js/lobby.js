@@ -525,7 +525,9 @@ async function updateDeckCovers() {
     const ace = Array.isArray(ids) ? CARDS.find(c => ids.includes(c.id) && c.tags.includes('type_ace')) : null;
     cover.textContent = '';
     cover.classList.toggle('has-ace', !!ace);
-    if (ace) {
+    applyCardArt(cover, ace, true);   // 絵があるエーススペックは、絵を表示する(なければ、元の色に戻る)
+    if (ace && ace.image) { /* 絵だけを見せる */ }
+    else if (ace) {
       const num = document.createElement('div');
       num.className = 'cover-num';
       num.textContent = ace.number;
