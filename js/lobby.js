@@ -1781,7 +1781,7 @@ function playBoxAnimation(pack, rolls) {
       '<polygon points="175,62 235,62 188,392 118,392" fill="url(#baSideL)"/>' +
       '<polygon points="825,62 765,62 812,392 885,392" fill="url(#baSideR)"/>' +
       '<polygon points="175,62 825,62 885,392 118,392" fill="none" stroke="#f1eaff" stroke-width="5" stroke-linejoin="round"/></svg>';
-    const SINK = 175;   // 寝ているパックの沈み具合(px)
+    const lieOf = (layer) => 'translateY(' + (-16 - layer * 2.5) + 'px) perspective(700px) rotateX(66deg)';   // 寝かせた状態(全体が見える)
     const minis = [];
     for (let k = 0; k < 10; k++) {
       const im = document.createElement('img');
@@ -1791,7 +1791,8 @@ function playBoxAnimation(pack, rolls) {
       im.style.left = ((k < 5 ? 14 : 50) + layer * 0.3) + '%';   // 箱に立てて入れたパックの山(奥に重なっているので、見えるのは手前の1パック)
       im.style.bottom = (38 + layer * 0.5) + '%';
       im.style.zIndex = layer;
-      im.style.transform = 'translateY(' + SINK + 'px)';
+      im.style.transform = lieOf(layer);
+      im.style.transformOrigin = '50% 100%';
       inside.appendChild(im);
       minis.push(im);
     }
@@ -1853,8 +1854,8 @@ function playBoxAnimation(pack, rolls) {
           anim(lid, [{ transform: cur }, { transform: 'rotateX(-135deg)' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.3,1.1)' })
         ]);
         // 開ききったら、箱の中に寝ていたパックが、すっと立ち上がる
-        await Promise.all(minis.map((m, k) => anim(m, [{ transform: 'translateY(' + SINK + 'px)' }, { transform: 'translateY(-14px)', offset: 0.7 }, { transform: 'translateY(0)' }], { duration: 650, delay: (k % 5) * 45 + (k < 5 ? 0 : 120), easing: 'ease-out' })));
-        minis.forEach(m => { m.getAnimations().forEach(x => x.cancel()); m.style.transform = 'translateY(0)'; });
+        await Promise.all(minis.map((m, k) => anim(m, [{ transform: lieOf(k % 5) }, { transform: 'translateY(-10px) perspective(700px) rotateX(-6deg)', offset: 0.75 }, { transform: 'translateY(0) perspective(700px) rotateX(0deg)' }], { duration: 800, delay: (k % 5) * 45 + (k < 5 ? 0 : 120), easing: 'ease-out' })));
+        minis.forEach(m => { m.getAnimations().forEach(x => x.cancel()); m.style.transform = 'translateY(0)'; m.style.transformOrigin = ''; });
         inside.style.clipPath = 'none';
         await sleep(500);
       } else {
