@@ -1857,10 +1857,9 @@ function playBoxAnimation(pack, rolls) {
           anim(lid, [{ transform: cur }, { transform: 'rotateX(-180deg) scaleY(0.28)' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.3,1.1)' })
         ]);
         // 開ききったら、箱の中に寝ていたパックが、すっと立ち上がる
-        await Promise.all(minis.map((m, k) => anim(m, [{ transform: lieOf(k % 5) }, { transform: 'translateY(-10px) perspective(1200px) rotateX(-6deg)', offset: 0.75 }, { transform: 'translateY(0) perspective(1200px) rotateX(0deg)' }], { duration: 800, delay: (k % 5) * 45 + (k < 5 ? 0 : 120), easing: 'ease-out' })));
-        minis.forEach(m => { m.getAnimations().forEach(x => x.cancel()); m.style.transform = 'translateY(0)'; m.style.transformOrigin = ''; });
+        await sleep(700);
         inside.style.clipPath = 'none';
-        await sleep(500);
+        await sleep(200);
       } else {
         await anim(boxWrap, [{ transform: park }, { transform: 'translate(0,0) scale(1.05)' }], { duration: 650, easing: 'ease-in-out' });
       }
@@ -1902,21 +1901,32 @@ function playBoxAnimation(pack, rolls) {
       await Promise.all(packs.map((w, i) => anim(w.querySelector('.top'), [{ transform: 'translate(0,0) rotate(0deg)', opacity: 1 }, { transform: 'translate(' + (dir * (90 + i * 14)) + 'px,' + (-80 - i * 10) + 'px) rotate(' + (dir * (24 + i * 4)) + 'deg)', opacity: 0 }], { duration: 480, easing: 'ease-in' })));
       skipBtn.style.display = '';
       // 山の上のパックから順に、カードを引き出して、1枚ずつめくる(1パックで開けるときと同じ)
-      for (let pi = packs.length - 1; pi >= 0 && !skipStage; pi--) {
-        const w = packs[pi], r = group[pi];
-        const ids = r.ids.slice().sort((x, y) => rankOf(x) - rankOf(y));
-        const { x, y } = spot(pi);
-        // パックの切り口から、1枚目の表が見えたまま、カードの束が上へ出てくる
+      const decks = [];
+      group.forEach((r, i) => {
+        const ids0 = r.ids.slice().sort((x, y) => rankOf(x) - rankOf(y));
         const d = document.createElement('div');
         d.style.cssText = 'position:absolute;left:50%;top:50%;width:240px;height:336px;margin:-168px 0 0 -120px;z-index:2;border-radius:12px;box-shadow:0 14px 22px #000a;';
-        oaFillFront(d, CARDS.find(c => c.id === ids[0]));
+        oaFillFront(d, CARDS.find(c => c.id === ids0[0]));
         ov.insertBefore(d, ov.querySelector('.oa-next'));
-        const sc = 0.6, ys = y + 10, ye = y - 232;
+        decks.push(d);
+      });
+      const sc = 0.6;
+      // 5パックぶんのカードの束を、一気に切り口から引き出す
+      await run(() => Promise.all(decks.map((d, i) => {
+        const { x, y } = spot(i), ys = y + 10, ye = y - 232;
         d.style.transform = 'translate(' + x + 'px,' + ys + 'px) scale(' + sc + ')';
-        await run(() => anim(d, [{ transform: 'translate(' + x + 'px,' + ys + 'px) scale(' + sc + ')' }, { transform: 'translate(' + x + 'px,' + ye + 'px) scale(' + sc + ')' }], { duration: 650, easing: 'ease-out' }));
-        d.style.zIndex = 7;
-        await run(() => anim(d, [{ transform: 'translate(' + x + 'px,' + ye + 'px) scale(' + sc + ')' }, { transform: 'translate(0px,0px) scale(1)' }], { duration: 480, easing: 'ease-in-out' }));
-        anim(w, [{ opacity: 1, transform: w.style.transform }, { opacity: 0, transform: w.style.transform + ' translateY(70px)' }], { duration: 380 }).then(() => w.remove());
+        return anim(d, [{ transform: 'translate(' + x + 'px,' + ys + 'px) scale(' + sc + ')' }, { transform: 'translate(' + x + 'px,' + ye + 'px) scale(' + sc + ')' }], { duration: 700, delay: i * 40, easing: 'ease-out' });
+      })));
+      decks.forEach(d => { d.style.zIndex = 7; });
+      await run(() => Promise.all(decks.map((d, i) => {
+        const { x, y } = spot(i), ye = y - 232;
+        return anim(d, [{ transform: 'translate(' + x + 'px,' + ye + 'px) scale(' + sc + ')' }, { transform: 'translate(' + ((i - 2) * 3) + 'px,' + ((i - 2) * -3) + 'px) scale(1)' }], { duration: 520, easing: 'ease-in-out' });
+      })));
+      packs.forEach((w, i) => anim(w, [{ opacity: 1, transform: w.style.transform }, { opacity: 0, transform: w.style.transform + ' translateY(70px)' }], { duration: 380, delay: i * 30 }).then(() => w.remove()));
+      for (let pi = packs.length - 1; pi >= 0 && !skipStage; pi--) {
+        const r = group[pi];
+        const ids = r.ids.slice().sort((x, y) => rankOf(x) - rankOf(y));
+        const d = decks[pi];
         for (let k = 0; k < ids.length && !skipStage; k++) {
           oaFillFront(cardEl, CARDS.find(c => c.id === ids[k]));
           cardEl.getAnimations().forEach(a => a.cancel()); cardEl.style.translate = '';
@@ -1941,7 +1951,7 @@ function playBoxAnimation(pack, rolls) {
           if (k === ids.length - 1) { cardEl.classList.remove('show'); nextEl.classList.remove('show'); }
         }
         d.remove();
-        if (skipStage) { cardEl.classList.remove('show'); nextEl.classList.remove('show'); }
+        if (skipStage) { decks.forEach(x => x.remove()); cardEl.classList.remove('show'); nextEl.classList.remove('show'); }
       }
       packs.forEach(w => w.remove());
       skipBtn.style.display = 'none';
