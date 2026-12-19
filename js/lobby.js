@@ -1496,7 +1496,7 @@ async function renderBagPacks(box) {
     const n = items ? (items['pack_' + pk.number] || 0) : 0;
     const nb = items ? (items['box_' + pk.number] || 0) : 0;
     if (n > 0) { any = true; grid.appendChild(makeItemTile({ name: '第' + pk.number + '弾 パック', image: pk.packImage }, '所持 ' + n + ' 個', '開ける', () => openPackFor(pk))); }
-    if (nb > 0) { any = true; grid.appendChild(makeItemTile({ name: '第' + pk.number + '弾 ボックス', image: pk.boxImage }, '所持 ' + nb + ' 個(パック' + PACK_RULES.boxPacks + '個入り)', '開ける', () => openBoxFor(pk))); }
+    if (nb > 0) { any = true; grid.appendChild(makeItemTile({ name: '第' + pk.number + '弾 ボックス', image: pk.boxImage }, '所持 ' + nb + ' 個', '開ける', () => openBoxFor(pk))); }
   });
   if (!any) return bagMessage(box, items ? 'パックはありません。' : 'バッグを読み込めませんでした。');
   box.appendChild(grid);
@@ -1783,7 +1783,7 @@ function playBoxAnimation(pack, rolls) {
       '<polygon points="175,62 235,62 188,392 118,392" fill="url(#baSideL)"/>' +
       '<polygon points="825,62 765,62 812,392 885,392" fill="url(#baSideR)"/>' +
       '<polygon points="175,62 825,62 885,392 118,392" fill="none" stroke="#f1eaff" stroke-width="5" stroke-linejoin="round"/></svg>';
-    const lieOf = (layer) => 'translateY(' + (-16 - layer * 2.5) + 'px) perspective(1200px) rotateX(62deg)';   // 寝かせた状態(全体が見える)
+    const lieOf = (layer) => 'translateY(' + (20 - layer * 2.5) + 'px) perspective(1200px) rotateX(52deg)';   // 寝かせた状態(全体が見える)
     const minis = [];
     for (let k = 0; k < 10; k++) {
       const im = document.createElement('img');
@@ -1837,7 +1837,7 @@ function playBoxAnimation(pack, rolls) {
         swipe.classList.remove('hidden');
         await new Promise(done => {
           let y0 = null;
-          const lidAt = (dy) => { const t = Math.max(0, Math.min(1, dy / 150)); lid.style.transform = 'rotateX(' + (-160 * t) + 'deg)'; };
+          const lidAt = (dy) => { const t = Math.max(0, Math.min(1, dy / 150)); lid.style.transform = 'rotateX(' + (-180 * t) + 'deg) scaleY(' + (1 - 0.72 * t) + ')'; };
           let lastY = 0;   // 指を離す/中断されたときは、離した場所の値がないことがあるので、最後に動いた場所を使う
           const down = (e) => { if (e.target.closest('.ba-skip')) return; y0 = lastY = e.clientY; try { ov.setPointerCapture(e.pointerId); } catch (err) { /* なくてもよい */ } };
           const move = (e) => { if (y0 === null) return; lastY = e.clientY; lidAt(y0 - lastY); };
@@ -1854,7 +1854,7 @@ function playBoxAnimation(pack, rolls) {
         const cur = lid.style.transform || 'rotateX(0deg)';
         lid.style.zIndex = 1;   // 開いたふたは、パックの後ろ(奥)に立つ
         await Promise.all([
-          anim(lid, [{ transform: cur }, { transform: 'rotateX(-160deg)' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.3,1.1)' })
+          anim(lid, [{ transform: cur }, { transform: 'rotateX(-180deg) scaleY(0.28)' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.3,1.1)' })
         ]);
         // 開ききったら、箱の中に寝ていたパックが、すっと立ち上がる
         await Promise.all(minis.map((m, k) => anim(m, [{ transform: lieOf(k % 5) }, { transform: 'translateY(-10px) perspective(1200px) rotateX(-6deg)', offset: 0.75 }, { transform: 'translateY(0) perspective(1200px) rotateX(0deg)' }], { duration: 800, delay: (k % 5) * 45 + (k < 5 ? 0 : 120), easing: 'ease-out' })));
@@ -1869,6 +1869,7 @@ function playBoxAnimation(pack, rolls) {
       const packs = group.map((r) => {
         const w = document.createElement('div');
         w.className = 'ba-pack' + (r.god ? ' god' : '');
+        w.style.zIndex = 3;
         w.innerHTML = '<div class="ba-card"></div><img class="bottom" alt=""><img class="top" alt=""><div class="ba-slash"></div>';
         w.querySelectorAll('img').forEach(im => { im.src = pack.packImage; im.draggable = false; });
         ov.insertBefore(w, ov.querySelector('.oa-next'));
@@ -1899,35 +1900,53 @@ function playBoxAnimation(pack, rolls) {
       hint.textContent = '';
       const dir = cutRes.dir;
       await Promise.all(packs.map((w, i) => anim(w.querySelector('.top'), [{ transform: 'translate(0,0) rotate(0deg)', opacity: 1 }, { transform: 'translate(' + (dir * (90 + i * 14)) + 'px,' + (-80 - i * 10) + 'px) rotate(' + (dir * (24 + i * 4)) + 'deg)', opacity: 0 }], { duration: 480, easing: 'ease-in' })));
-      await Promise.all(packs.map((w, i) => anim(w, [{ opacity: 1, transform: w.style.transform }, { opacity: 0, transform: w.style.transform + ' translateY(60px)' }], { duration: 320, delay: i * 30 })));
-      packs.forEach(w => w.remove());
       skipBtn.style.display = '';
-      const list = [];   // { id, god, pack }
-      group.forEach((r, pi) => r.ids.slice().sort((x, y) => rankOf(x) - rankOf(y)).forEach(id => list.push({ id, god: r.god, pi })));
-      for (let k = 0; k < list.length && !skipStage; k++) {
-        const it = list[k];
-        oaFillFront(cardEl, CARDS.find(c => c.id === it.id));
-        cardEl.getAnimations().forEach(a => a.cancel()); cardEl.style.translate = '';
-        const rk = cardRarity(CARDS.find(c => c.id === it.id));
-        cardEl.classList.remove('rare-SSR', 'rare-UR');
-        if ((rk === 'SSR' || rk === 'UR') && !skipStage) {   // SSR以上は、特殊演出のあとに、カードが飛び出す
-          cardEl.classList.remove('show'); nextEl.classList.remove('show'); hint.textContent = ''; count.textContent = '';
-          await rareIntro(ov, rk);
-          cardEl.classList.add('rare-' + rk);
-          anim(cardEl, [{ transform: 'scale(0.4) rotate(-8deg)', opacity: 0 }, { transform: 'scale(1.18) rotate(2deg)', opacity: 1, offset: 0.6 }, { transform: 'scale(1) rotate(0deg)', opacity: 1 }], { duration: 480, easing: 'ease-out' });
+      // 山の上のパックから順に、カードを引き出して、1枚ずつめくる(1パックで開けるときと同じ)
+      for (let pi = packs.length - 1; pi >= 0 && !skipStage; pi--) {
+        const w = packs[pi], r = group[pi];
+        const ids = r.ids.slice().sort((x, y) => rankOf(x) - rankOf(y));
+        const { x, y } = spot(pi);
+        // パックの切り口から、1枚目の表が見えたまま、カードの束が上へ出てくる
+        const d = document.createElement('div');
+        d.style.cssText = 'position:absolute;left:50%;top:50%;width:240px;height:336px;margin:-168px 0 0 -120px;z-index:2;border-radius:12px;box-shadow:0 14px 22px #000a;';
+        oaFillFront(d, CARDS.find(c => c.id === ids[0]));
+        ov.insertBefore(d, ov.querySelector('.oa-next'));
+        const sc = 0.6, ys = y + 10, ye = y - 232;
+        d.style.transform = 'translate(' + x + 'px,' + ys + 'px) scale(' + sc + ')';
+        await run(() => anim(d, [{ transform: 'translate(' + x + 'px,' + ys + 'px) scale(' + sc + ')' }, { transform: 'translate(' + x + 'px,' + ye + 'px) scale(' + sc + ')' }], { duration: 650, easing: 'ease-out' }));
+        d.style.zIndex = 7;
+        await run(() => anim(d, [{ transform: 'translate(' + x + 'px,' + ye + 'px) scale(' + sc + ')' }, { transform: 'translate(0px,0px) scale(1)' }], { duration: 480, easing: 'ease-in-out' }));
+        anim(w, [{ opacity: 1, transform: w.style.transform }, { opacity: 0, transform: w.style.transform + ' translateY(70px)' }], { duration: 380 }).then(() => w.remove());
+        for (let k = 0; k < ids.length && !skipStage; k++) {
+          oaFillFront(cardEl, CARDS.find(c => c.id === ids[k]));
+          cardEl.getAnimations().forEach(a => a.cancel()); cardEl.style.translate = '';
+          const rk = cardRarity(CARDS.find(c => c.id === ids[k]));
+          cardEl.classList.remove('rare-SSR', 'rare-UR');
+          if ((rk === 'SSR' || rk === 'UR') && !skipStage) {   // SSR以上は、特殊演出のあとに、カードが飛び出す
+            d.remove();
+            cardEl.classList.remove('show'); nextEl.classList.remove('show'); hint.textContent = '';
+            await rareIntro(ov, rk);
+            cardEl.classList.add('rare-' + rk);
+            anim(cardEl, [{ transform: 'scale(0.4) rotate(-8deg)', opacity: 0 }, { transform: 'scale(1.18) rotate(2deg)', opacity: 1, offset: 0.6 }, { transform: 'scale(1) rotate(0deg)', opacity: 1 }], { duration: 480, easing: 'ease-out' });
+          }
+          cardEl.classList.add('show');
+          d.remove();
+          if (k < ids.length - 1) { oaFillFront(nextEl, CARDS.find(c => c.id === ids[k + 1])); nextEl.classList.add('show'); } else nextEl.classList.remove('show');
+          const lastOfStage = pi === 0 && k === ids.length - 1;
+          hint.textContent = lastOfStage ? (half === 0 ? 'クリックで、次の5パックへ' : 'クリックで、結果を見る') : (k === ids.length - 1 ? 'クリックで、次のパックへ' : 'クリックで右へ(スライドはずらした向きへ)めくる');
+          exitDir = 1;
+          await new Promise(res => { waiter = res; });
+          if (skipStage) break;
+          if (!lastOfStage) await anim(cardEl, [{ transform: 'translateX(0) rotateZ(0deg)', opacity: 1 }, { transform: 'translateX(' + (exitDir * 520) + 'px) rotateZ(' + (exitDir * 12) + 'deg)', opacity: 0 }], { duration: 300, easing: 'ease-in' });
+          if (k === ids.length - 1) { cardEl.classList.remove('show'); nextEl.classList.remove('show'); }
         }
-        cardEl.classList.add('show');
-        if (k < list.length - 1) { oaFillFront(nextEl, CARDS.find(c => c.id === list[k + 1].id)); nextEl.classList.add('show'); } else nextEl.classList.remove('show');
-        count.textContent = (half * 40 + k + 1) + ' / ' + total + '  (パック ' + (half * 5 + it.pi + 1) + ' / ' + rolls.length + ')';
-        hint.textContent = k === list.length - 1 ? (half === 0 ? 'クリックで、次の5パックへ' : 'クリックで、結果を見る') : 'クリックで右へ(スライドはずらした向きへ)めくる';
-        exitDir = 1;
-        await new Promise(r => { waiter = r; });
-        if (skipStage) break;
-        if (k < list.length - 1) await anim(cardEl, [{ transform: 'translateX(0) rotateZ(0deg)', opacity: 1 }, { transform: 'translateX(' + (exitDir * 520) + 'px) rotateZ(' + (exitDir * 12) + 'deg)', opacity: 0 }], { duration: 300, easing: 'ease-in' });
+        d.remove();
+        if (skipStage) { cardEl.classList.remove('show'); nextEl.classList.remove('show'); }
       }
+      packs.forEach(w => w.remove());
       skipBtn.style.display = 'none';
       cardEl.classList.remove('show'); nextEl.classList.remove('show'); cardEl.style.translate = '';
-      hint.textContent = ''; count.textContent = '';
+      hint.textContent = '';
     }
     await anim(flash, [{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-in' });
     ov.remove();
