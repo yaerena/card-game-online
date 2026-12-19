@@ -1578,8 +1578,11 @@ select.friend-search option{background:#0b1933;color:#fff}
 .ba-boxwrap { position: absolute; left: 50%; top: 50%; width: 440px; height: 293px; margin: -147px 0 0 -220px; opacity: 0; perspective: 900px; pointer-events: none; }
 .ba-box, .ba-lid { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.55)); }
 .ba-box { clip-path: inset(55% 0 0 0); z-index: 3; }   /* 手前の面だけ(上の面は、ふたとして別に動かす) */
-.ba-lid { z-index: 4; }
-.ba-lid { clip-path: inset(0 0 42% 0); transform-origin: 50% 58%; }
+/* ふた(上の面): 奥のふちを軸に、奥へ倒れて開く。開いたあとは、箱のうしろに立ったまま残り、裏側(内側)が見える */
+.ba-lidwrap { position: absolute; inset: 0; z-index: 4; transform-origin: 50% 9.3%; transform-style: preserve-3d; }
+.ba-lid { clip-path: inset(0 0 42% 0); backface-visibility: hidden; filter: none; }
+.ba-lid-back { position: absolute; inset: 0; backface-visibility: hidden; transform: rotateX(180deg); transform-origin: 50% 50%;
+  clip-path: polygon(17.5% 90.7%, 82.5% 90.7%, 88.5% 41.2%, 11.8% 41.2%); background: linear-gradient(180deg, #a898ee, #6f5bc0); }
 .ba-light { position: absolute; left: 50%; top: 50%; width: 520px; height: 520px; margin: -300px 0 0 -260px; border-radius: 50%; opacity: 0; pointer-events: none;
   background: radial-gradient(circle, rgba(255, 244, 200, 0.95), rgba(255, 190, 240, 0.35) 45%, rgba(255, 255, 255, 0) 70%); }
 .ba-hint { position: absolute; left: 0; right: 0; bottom: 110px; text-align: center; margin: 0; }

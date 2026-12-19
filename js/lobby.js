@@ -1762,7 +1762,7 @@ function playBoxAnimation(pack, rolls) {
   return new Promise(async resolve => {
     const ov = document.createElement('div');
     ov.className = 'box-anim';
-    ov.innerHTML = '<div class="ba-light"></div><div class="ba-boxwrap"><img class="ba-box" alt=""><div class="ba-inside"></div><img class="ba-lid" alt=""></div><div class="ba-swipe hidden"><span class="ba-swipe-arrow">︿</span><span>上にスワイプして開ける</span></div>' +
+    ov.innerHTML = '<div class="ba-light"></div><div class="ba-boxwrap"><img class="ba-box" alt=""><div class="ba-inside"></div><div class="ba-lidwrap"><img class="ba-lid" alt=""><div class="ba-lid-back"></div></div></div><div class="ba-swipe hidden"><span class="ba-swipe-arrow">︿</span><span>上にスワイプして開ける</span></div>' +
       '<div class="oa-card oa-next"></div><div class="oa-card"></div><div class="oa-hint ba-hint"></div><div class="oa-count ba-count"></div><div class="ba-flash"></div><button type="button" class="deck-edit-save ba-skip">すべてめくる</button>';
     ov.querySelector('.ba-box').src = ov.querySelector('.ba-lid').src = pack.boxImage;
     ov.querySelector('.ba-skip').style.display = 'none';   // めくる段階になるまで出さない
@@ -1792,7 +1792,7 @@ function playBoxAnimation(pack, rolls) {
     document.body.appendChild(ov);
     const anim = (el, frames, opts) => el.animate(frames, Object.assign({ fill: 'forwards' }, opts)).finished.catch(() => null);
     const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-    const boxWrap = ov.querySelector('.ba-boxwrap'), lid = ov.querySelector('.ba-lid'), light = ov.querySelector('.ba-light');
+    const boxWrap = ov.querySelector('.ba-boxwrap'), lid = ov.querySelector('.ba-lidwrap'), light = ov.querySelector('.ba-light');
     const flash = ov.querySelector('.ba-flash'), hint = ov.querySelector('.ba-hint'), count = ov.querySelector('.ba-count');
     const cardEl = ov.querySelectorAll('.oa-card')[1], nextEl = ov.querySelectorAll('.oa-card')[0];
     const skipBtn = ov.querySelector('.ba-skip');
@@ -1827,7 +1827,7 @@ function playBoxAnimation(pack, rolls) {
         swipe.classList.remove('hidden');
         await new Promise(done => {
           let y0 = null;
-          const lidAt = (dy) => { const t = Math.max(0, Math.min(1, dy / 150)); lid.style.transform = 'rotateX(' + (-95 * t) + 'deg)'; lid.style.opacity = 1 - Math.max(0, t - 0.85) * 6; };
+          const lidAt = (dy) => { const t = Math.max(0, Math.min(1, dy / 150)); lid.style.transform = 'rotateX(' + (-135 * t) + 'deg)'; };
           let lastY = 0;   // 指を離す/中断されたときは、離した場所の値がないことがあるので、最後に動いた場所を使う
           const down = (e) => { if (e.target.closest('.ba-skip')) return; y0 = lastY = e.clientY; try { ov.setPointerCapture(e.pointerId); } catch (err) { /* なくてもよい */ } };
           const move = (e) => { if (y0 === null) return; lastY = e.clientY; lidAt(y0 - lastY); };
@@ -1843,8 +1843,9 @@ function playBoxAnimation(pack, rolls) {
         // ふたが奥まで開いて、箱の中のパックが見える
         const cur = lid.style.transform || 'rotateX(0deg)';
         inside.style.opacity = 1;
+        lid.style.zIndex = 1;   // 開いたふたは、パックの後ろ(奥)に立つ
         await Promise.all([
-          anim(lid, [{ transform: cur, opacity: 1 }, { transform: 'rotateX(-100deg) translateY(-14px)', opacity: 0 }], { duration: 450, easing: 'ease-out' })
+          anim(lid, [{ transform: cur }, { transform: 'rotateX(-135deg)' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.3,1.1)' })
         ]);
         await sleep(900);   // 箱の中のパックを見せる
       } else {
