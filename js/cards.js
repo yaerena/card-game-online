@@ -27,6 +27,7 @@ const TAG_GROUPS = [
 //   text   : 能力の文章。絵がないときは、名前の下に文字で表示する
 //   image  : 絵のファイル(例: 'images/cards/card_001.png')。できたらここに入れるだけで表示される
 //   evolveFrom : エーススペックだけが持つ。進化前ユニットのカードid。デッキに最低1枚そのカードが必要
+//   entrance : エーススペックだけが持つ。登場演出(画面いっぱいの演出)に重ねる、カードごとの追加演出の名前。下の ACE_ENTRANCES にある名前(例: 'swordShield' = 剣と盾が交差する)
 //   back   : アニマだけが持つ。裏(オリジン)の面の情報(name、weaponType、atkBonus、hitBonus、text)
 //   trigger : true にすると、ライフトリガーを持つ(ライフが減って手札に入るとき、無償で発動するか、手札に加えるかを選べる)。効果の中身は、これから実装
 //   castRequires : 使える条件(コストを払う前に確認する)。いまは { ace: true }(エーススペックが自分の場にいるときだけ使える)
@@ -78,7 +79,8 @@ const CARDS = [
     atkPerOther: { race: 'race_human', per: 200 },
     weaponType: '剣',
     text: '「希望」自分の場にいる、このカード以外の人間ユニット1体につきATK+200。 ヒット2:このカードがライフに攻撃したときライフを2減らす。',
-    image: 'images/暁光の英雄アルス.png' },
+    image: 'images/暁光の英雄アルス.png',
+    entrance: 'swordShield' },
   { id: 'card_009', number: 9, name: '創世の女神ルミナ',
     tags: ['type_anima', 'color_none'],
     atk: 3800, hp: 4600,
@@ -525,3 +527,97 @@ function paintCard(el, card) {
   const t = (card.tags || []).find(x => x.indexOf('color_') === 0) || 'color_none';
   el.classList.add('cc-' + t.slice(6));
 }
+
+// ===== エーススペックの登場演出: カードごとの追加演出 =====
+// battle.js の aceCutin(エーススペックが場に出るときの、暗転 → 大きなカードが叩きつけられる → 閃光と画面の揺れ)に、
+// カードごとの演出を重ねる。CARDS の entrance に、ここの名前を書くと、そのカードの登場演出で動く。
+// 時間の目安(登場演出が始まってから): 約0.5秒で大きなカードが叩きつけられ、約1.3秒から全体が消えていく。追加演出は、登場演出が終わると一緒に消える。
+// 新しいエーススペックの演出は、ここに名前をつけて足す(fx は登場演出の画面全体。中心は left:50% / top:50%。長さの単位は cqw)。
+const ACE_ENTRANCES = {
+  // 剣と盾が交差する: 剣が斜めに突き立ち、盾が上から落ちて重なる。ぶつかった所に、閃光・衝撃の輪・火花が広がる。そのあと、カードの絵が見えるよう、すっと消える
+  swordShield(fx) {
+    const gold = '<linearGradient id="aceGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".5" stop-color="#e0b445"/><stop offset="1" stop-color="#a67816"/></linearGradient>';
+    const swordSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 400" style="display:block;width:9cqw;height:36cqw">' +
+      '<defs><linearGradient id="aceBlade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9fb2cc"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#aebdd3"/></linearGradient>' + gold + '</defs>' +
+      '<polygon points="50,2 63,44 63,262 37,262 37,44" fill="url(#aceBlade)" stroke="#7d8da8" stroke-width="2"/>' +
+      '<line x1="50" y1="34" x2="50" y2="254" stroke="#8ea0bd" stroke-width="3"/>' +
+      '<rect x="12" y="262" width="76" height="20" rx="8" fill="url(#aceGold)" stroke="#7a560f" stroke-width="2"/>' +
+      '<circle cx="12" cy="272" r="7" fill="url(#aceGold)" stroke="#7a560f" stroke-width="2"/><circle cx="88" cy="272" r="7" fill="url(#aceGold)" stroke="#7a560f" stroke-width="2"/>' +
+      '<rect x="43" y="282" width="14" height="62" rx="3" fill="#5a2a2a" stroke="#2a1010" stroke-width="2"/>' +
+      '<path d="M43 296H57M43 310H57M43 324H57" stroke="#d9b45a" stroke-width="2"/>' +
+      '<circle cx="50" cy="356" r="13" fill="url(#aceGold)" stroke="#7a560f" stroke-width="2"/><circle cx="50" cy="356" r="5" fill="#d33"/></svg>';
+    const shieldPath = 'M100 6L190 34V118C190 176 150 212 100 236C50 212 10 176 10 118V34Z';
+    const shieldSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" style="display:block;width:16.7cqw;height:20cqw">' +
+      '<defs><linearGradient id="aceShield" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c6fc4"/><stop offset="1" stop-color="#16346e"/></linearGradient>' + gold + '</defs>' +
+      '<path d="' + shieldPath + '" fill="url(#aceShield)" stroke="url(#aceGold)" stroke-width="10" stroke-linejoin="round"/>' +
+      '<path d="' + shieldPath + '" transform="translate(100 120) scale(.82) translate(-100 -120)" fill="none" stroke="#f9e6a8" stroke-width="3"/>' +
+      '<polygon points="100,50 112,100 162,112 112,124 100,174 88,124 38,112 88,100" fill="url(#aceGold)" stroke="#7a560f" stroke-width="2"/>' +
+      '<circle cx="100" cy="112" r="13" fill="#fff6d0" stroke="#c9952b" stroke-width="2"/></svg>';
+
+    const box = document.createElement('div');
+    box.className = 'bf-ace-emblem';
+    box.style.cssText = 'position:absolute;left:50%;top:50%;width:0;height:0;z-index:3;pointer-events:none;';
+    const c = 'translate(-50%,-50%)';   // 部品の中心を、画面の中心に合わせる
+    const part = (html, css) => {
+      const d = document.createElement('div');
+      d.style.cssText = 'position:absolute;left:0;top:0;opacity:0;' + css;   // 動き出すまでは見えない
+      d.innerHTML = html;
+      box.appendChild(d);
+      return d;
+    };
+    const glow = 'drop-shadow(0 0 0.6cqw rgba(255,233,168,0.8))';
+    const sword = part(swordSvg, 'filter:' + glow + ';');
+    const shield = part(shieldPath ? shieldSvg : '', 'filter:' + glow + ';');
+    const IMPACT = 650;   // 剣と盾がぶつかる時刻(ms)。大きなカードが叩きつけられた(約500ms)あと
+
+    // 剣: 左下から、刃の向きに沿って、すっと突き立つ(右上向きの斜め)
+    sword.animate([
+      { transform: c + ' translate(-15cqw,15cqw) rotate(45deg)', opacity: 0 },
+      { transform: c + ' rotate(45deg)', opacity: 1 }
+    ], { delay: 380, duration: 220, easing: 'cubic-bezier(.15,.8,.3,1)', fill: 'forwards' });
+    // 盾: 上から落ちて、剣の上に重なる
+    shield.animate([
+      { transform: c + ' translateY(-24cqw) scale(1.5)', opacity: 0, easing: 'ease-in' },
+      { transform: c + ' scale(0.95)', opacity: 1, offset: 0.8, easing: 'ease-out' },
+      { transform: c + ' scale(1)', opacity: 1 }
+    ], { delay: 440, duration: 260, fill: 'forwards' });
+    // ぶつかった瞬間: 光る
+    [sword, shield].forEach(el => el.animate([
+      { filter: 'brightness(2.2) drop-shadow(0 0 1.8cqw #fff3c4)' },
+      { filter: 'brightness(1) ' + glow }
+    ], { delay: IMPACT, duration: 450, easing: 'ease-out' }));
+
+    // 閃光
+    const flash = part('', 'width:30cqw;height:30cqw;border-radius:50%;background:radial-gradient(circle,#fff 0,rgba(255,236,170,.9) 25%,rgba(255,200,80,0) 70%);');
+    flash.animate([{ transform: c + ' scale(.2)', opacity: 0.95 }, { transform: c + ' scale(1.3)', opacity: 0 }], { delay: IMPACT, duration: 420, easing: 'ease-out', fill: 'forwards' });
+    // 衝撃の輪
+    const ring = part('', 'width:16cqw;height:16cqw;border-radius:50%;border:0.5cqw solid #fff3c4;box-shadow:0 0 2cqw #ffd36b,inset 0 0 1.5cqw #ffd36b;');
+    ring.animate([{ transform: c + ' scale(.25)', opacity: 1 }, { transform: c + ' scale(2.4)', opacity: 0 }], { delay: IMPACT, duration: 620, easing: 'ease-out', fill: 'forwards' });
+    // 火花
+    for (let i = 0; i < 14; i++) {
+      const angle = i * (360 / 14) + (i % 2 ? 6 : -4);
+      const reach = 15 + (i % 3) * 3;
+      const spark = part('', 'width:0.4cqw;height:3.4cqw;border-radius:99px;background:linear-gradient(#fff,#ffd36b);');
+      spark.animate([
+        { transform: c + ' rotate(' + angle + 'deg) translateY(-6cqw)', opacity: 1 },
+        { transform: c + ' rotate(' + angle + 'deg) translateY(-' + reach + 'cqw) scaleY(.3)', opacity: 0 }
+      ], { delay: IMPACT, duration: 520, easing: 'ease-out', fill: 'forwards' });
+    }
+    // しばらく見せたら、カードの絵が見えるように消える(登場演出全体が消え始めるのは約1.3秒)
+    box.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 1100, duration: 320, fill: 'forwards' });
+    fx.appendChild(box);
+  }
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  const stage = document.getElementById('battleStage');
+  if (!stage) return;
+  // 登場演出の画面(.bf-ace-fx)が出たとき、そのカードの entrance があれば、追加演出を重ねる
+  new MutationObserver(records => records.forEach(record => record.addedNodes.forEach(node => {
+    if (!(node instanceof HTMLElement) || !node.classList.contains('bf-ace-fx')) return;
+    const nameEl = node.querySelector('.bf-ace-name');
+    const card = nameEl ? CARDS.find(c => c.name === nameEl.textContent) : null;
+    const play = card && ACE_ENTRANCES[card.entrance];
+    if (play) play(node);
+  }))).observe(stage, { childList: true });
+});
