@@ -1768,15 +1768,20 @@ function playBoxAnimation(pack, rolls) {
     ov.querySelector('.ba-skip').style.display = 'none';   // めくる段階になるまで出さない
     // 箱の中: パックが2列(手前と奥)に5つずつ並んでいる
     const inside = ov.querySelector('.ba-inside');
+    inside.style.clipPath = 'inset(0 0 12% 0)';   // 沈んだパックが箱の下にはみ出さないように
+    inside.style.opacity = 1;   // 中は、最初から描いておく(ふたが開くにつれて、見えてくる)
     // ふたを開けた箱の中: 箱の上の面の四角い形(外のふち・奥の壁・左右の壁・底)を描く。箱の絵(1000x667)と同じ座標
     inside.innerHTML = '<svg class="ba-well" viewBox="0 0 1000 667" preserveAspectRatio="none"><defs>' +
-      '<linearGradient id="baBack" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a76d6"/><stop offset="1" stop-color="#5a46a8"/></linearGradient>' +
-      '<linearGradient id="baFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b1c5e"/><stop offset="1" stop-color="#150a30"/></linearGradient></defs>' +
+      '<linearGradient id="baBack" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a87e0"/><stop offset="0.55" stop-color="#6c58b8"/><stop offset="1" stop-color="#3b2b78"/></linearGradient>' +
+      '<linearGradient id="baFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b1c5e"/><stop offset="1" stop-color="#0f0724"/></linearGradient>' +
+      '<linearGradient id="baSideL" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8571d0"/><stop offset="1" stop-color="#3f2f82"/></linearGradient>' +
+      '<linearGradient id="baSideR" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#8571d0"/><stop offset="1" stop-color="#3f2f82"/></linearGradient></defs>' +
       '<polygon points="175,62 825,62 885,392 118,392" fill="url(#baFloor)"/>' +
-      '<polygon points="175,62 825,62 832,170 168,170" fill="url(#baBack)"/>' +
-      '<polygon points="175,62 215,62 176,392 118,392" fill="#6f5bc0"/>' +
-      '<polygon points="825,62 785,62 824,392 885,392" fill="#6f5bc0"/>' +
+      '<polygon points="175,62 825,62 832,190 168,190" fill="url(#baBack)"/>' +
+      '<polygon points="175,62 235,62 188,392 118,392" fill="url(#baSideL)"/>' +
+      '<polygon points="825,62 765,62 812,392 885,392" fill="url(#baSideR)"/>' +
       '<polygon points="175,62 825,62 885,392 118,392" fill="none" stroke="#f1eaff" stroke-width="5" stroke-linejoin="round"/></svg>';
+    const SINK = 175;   // 寝ているパックの沈み具合(px)
     const minis = [];
     for (let k = 0; k < 10; k++) {
       const im = document.createElement('img');
@@ -1786,6 +1791,7 @@ function playBoxAnimation(pack, rolls) {
       im.style.left = ((k < 5 ? 14 : 50) + layer * 0.3) + '%';   // 箱に立てて入れたパックの山(奥に重なっているので、見えるのは手前の1パック)
       im.style.bottom = (38 + layer * 0.5) + '%';
       im.style.zIndex = layer;
+      im.style.transform = 'translateY(' + SINK + 'px)';
       inside.appendChild(im);
       minis.push(im);
     }
@@ -1842,12 +1848,15 @@ function playBoxAnimation(pack, rolls) {
         swipe.classList.add('hidden');
         // ふたが奥まで開いて、箱の中のパックが見える
         const cur = lid.style.transform || 'rotateX(0deg)';
-        inside.style.opacity = 1;
         lid.style.zIndex = 1;   // 開いたふたは、パックの後ろ(奥)に立つ
         await Promise.all([
           anim(lid, [{ transform: cur }, { transform: 'rotateX(-135deg)' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.3,1.1)' })
         ]);
-        await sleep(900);   // 箱の中のパックを見せる
+        // 開ききったら、箱の中に寝ていたパックが、すっと立ち上がる
+        await Promise.all(minis.map((m, k) => anim(m, [{ transform: 'translateY(' + SINK + 'px)' }, { transform: 'translateY(-14px)', offset: 0.7 }, { transform: 'translateY(0)' }], { duration: 650, delay: (k % 5) * 45 + (k < 5 ? 0 : 120), easing: 'ease-out' })));
+        minis.forEach(m => { m.getAnimations().forEach(x => x.cancel()); m.style.transform = 'translateY(0)'; });
+        inside.style.clipPath = 'none';
+        await sleep(500);
       } else {
         await anim(boxWrap, [{ transform: park }, { transform: 'translate(0,0) scale(1.05)' }], { duration: 650, easing: 'ease-in-out' });
       }
