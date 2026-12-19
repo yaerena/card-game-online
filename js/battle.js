@@ -2735,7 +2735,7 @@
     own: [['#bfHand > *', 'face'], ['#bfMana .bf-mana-card', 'face'], ['#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled', 'face'], ['#bfLife .bf-life-card', 'back'], ['#bfChainSlot.filled', 'back'], ['#bfAnima.filled', 'auto'], ['#bfDeckPile', 'back'], ['#bfGravePile', 'face']],
     opp: [['#oppHand > *', 'back'], ['#oppMana .bf-mana-card', 'face'], ['#oppAttack .bf-slot.filled, #oppStandby .bf-slot.filled', 'face'], ['#oppLife .bf-life-card', 'back'], ['#oppChainSlot.filled', 'back'], ['#oppAnima.filled', 'auto'], ['#oppDeckPile', 'back'], ['#oppGravePile', 'face']]
   };
-  const clearShattered = () => document.querySelectorAll('.shattered').forEach(e => e.classList.remove('shattered'));
+  const clearShattered = () => document.querySelectorAll('.shattered, .shattered-slot').forEach(e => e.classList.remove('shattered', 'shattered-slot'));
   async function shatterSide(side) {
     const stage = document.getElementById('battleStage');
     const sr = stage.getBoundingClientRect();
@@ -2773,7 +2773,7 @@
         return { el: el2, mx, my };
       });
       layer.appendChild(wrap);
-      el.classList.add('shattered');   // 割れたあとは、次のゲームを始めるまで見えない
+      el.classList.add(el.classList.contains('bf-slot') ? 'shattered-slot' : 'shattered');   // 割れたあとは、カードだけ見えなくなる(場の枠は残す)。次のゲームを始めるまで
       parts.push({ wrap, glow, shards, r });
     });
     // ① 衝撃: 画面が白くひかって揺れ、カードにひびが入る(ひびの間が白くひかる)
