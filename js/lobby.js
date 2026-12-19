@@ -1773,15 +1773,17 @@ function playBoxAnimation(pack, rolls) {
     // ふたを開けた箱の中: 箱の上の面の四角い形(外のふち・奥の壁・左右の壁・底)を描く。箱の絵(1000x667)と同じ座標
     inside.innerHTML = '<svg class="ba-well" viewBox="0 0 1000 667" preserveAspectRatio="none"><defs>' +
       '<linearGradient id="baBack" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a87e0"/><stop offset="0.55" stop-color="#6c58b8"/><stop offset="1" stop-color="#3b2b78"/></linearGradient>' +
-      '<linearGradient id="baFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b1c5e"/><stop offset="1" stop-color="#0f0724"/></linearGradient>' +
+      '<linearGradient id="baFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a3a95"/><stop offset="1" stop-color="#7a67c8"/></linearGradient>' +
       '<linearGradient id="baSideL" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8571d0"/><stop offset="1" stop-color="#3f2f82"/></linearGradient>' +
       '<linearGradient id="baSideR" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#8571d0"/><stop offset="1" stop-color="#3f2f82"/></linearGradient></defs>' +
-      '<polygon points="175,62 825,62 885,392 118,392" fill="url(#baFloor)"/>' +
-      '<polygon points="175,62 825,62 832,190 168,190" fill="url(#baBack)"/>' +
+      '<polygon points="175,62 825,62 885,392 118,392" fill="#2b1c5e"/>' +
+      '<polygon points="175,62 825,62 825,130 175,130" fill="url(#baBack)"/>' +
+      '<polygon points="225,130 775,130 812,392 188,392" fill="url(#baFloor)"/>' +
+      '<polyline points="225,130 775,130" fill="none" stroke="#2a1d5c" stroke-width="4"/>' +
       '<polygon points="175,62 235,62 188,392 118,392" fill="url(#baSideL)"/>' +
       '<polygon points="825,62 765,62 812,392 885,392" fill="url(#baSideR)"/>' +
       '<polygon points="175,62 825,62 885,392 118,392" fill="none" stroke="#f1eaff" stroke-width="5" stroke-linejoin="round"/></svg>';
-    const lieOf = (layer) => 'translateY(' + (-16 - layer * 2.5) + 'px) perspective(700px) rotateX(66deg)';   // 寝かせた状態(全体が見える)
+    const lieOf = (layer) => 'translateY(' + (-16 - layer * 2.5) + 'px) perspective(1200px) rotateX(62deg)';   // 寝かせた状態(全体が見える)
     const minis = [];
     for (let k = 0; k < 10; k++) {
       const im = document.createElement('img');
@@ -1854,7 +1856,7 @@ function playBoxAnimation(pack, rolls) {
           anim(lid, [{ transform: cur }, { transform: 'rotateX(-135deg)' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.3,1.1)' })
         ]);
         // 開ききったら、箱の中に寝ていたパックが、すっと立ち上がる
-        await Promise.all(minis.map((m, k) => anim(m, [{ transform: lieOf(k % 5) }, { transform: 'translateY(-10px) perspective(700px) rotateX(-6deg)', offset: 0.75 }, { transform: 'translateY(0) perspective(700px) rotateX(0deg)' }], { duration: 800, delay: (k % 5) * 45 + (k < 5 ? 0 : 120), easing: 'ease-out' })));
+        await Promise.all(minis.map((m, k) => anim(m, [{ transform: lieOf(k % 5) }, { transform: 'translateY(-10px) perspective(1200px) rotateX(-6deg)', offset: 0.75 }, { transform: 'translateY(0) perspective(1200px) rotateX(0deg)' }], { duration: 800, delay: (k % 5) * 45 + (k < 5 ? 0 : 120), easing: 'ease-out' })));
         minis.forEach(m => { m.getAnimations().forEach(x => x.cancel()); m.style.transform = 'translateY(0)'; m.style.transformOrigin = ''; });
         inside.style.clipPath = 'none';
         await sleep(500);
