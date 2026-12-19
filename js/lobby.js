@@ -1541,11 +1541,11 @@ function playOpenAnimation(item) {
     const click = () => new Promise(r => { waiter = r; });
     const advance = () => { if (waiter) { const w = waiter; waiter = null; w(); } };
     // タップ/クリックでも、指(マウス)を右へスライドしても、次へめくれる。スライド中はカードが指についてくる
-    let startX = null, dragDx = 0, swiped = false;
-    overlay.onclick = () => { if (swiped) { swiped = false; return; } exitDir = 1; advance(); };   // クリックは右へめくる
-    overlay.onpointerdown = (e) => { if (e.target.closest('#oaSkip')) return; startX = e.clientX; dragDx = 0; };
+    let startX = null, dragDx = 0, swiped = false, locked = false;   // locked: レア演出のあいだは、めくれない
+    overlay.onclick = () => { if (locked) return; if (swiped) { swiped = false; return; } exitDir = 1; advance(); };   // クリックは右へめくる
+    overlay.onpointerdown = (e) => { if (locked || e.target.closest('#oaSkip')) return; startX = e.clientX; dragDx = 0; };
     overlay.onpointermove = (e) => {
-      if (startX === null || !waiter) return;
+      if (locked || startX === null || !waiter) return;
       dragDx = e.clientX - startX;   // 右にも左にも動かせる
       if (Math.abs(dragDx) > 8) card.style.translate = dragDx + 'px 0';
     };
@@ -1553,6 +1553,7 @@ function playOpenAnimation(item) {
       if (startX === null) return;
       const dx = dragDx;
       startX = null; dragDx = 0;
+      if (locked) { card.style.translate = ''; return; }
       if (Math.abs(dx) > 60 && waiter) { swiped = true; exitDir = dx > 0 ? 1 : -1; advance(); }   // ずらしたほうへめくれる
       else card.style.translate = '';
     };
@@ -1606,9 +1607,12 @@ function playOpenAnimation(item) {
       card.classList.remove('rare-SSR', 'rare-UR');
       if ((rk === 'SSR' || rk === 'UR') && !skipped) {   // SSR以上は、特殊演出のあとに、カードが飛び出す
         card.classList.remove('show'); next.classList.remove('show'); hint.textContent = ''; count.textContent = '';
+        locked = true;
         await rareIntro(overlay, rk);
         card.classList.add('rare-' + rk);
-        anim(card, [{ transform: 'scale(0.4) rotate(-8deg)', opacity: 0 }, { transform: 'scale(1.18) rotate(2deg)', opacity: 1, offset: 0.6 }, { transform: 'scale(1) rotate(0deg)', opacity: 1 }], { duration: 480, easing: 'ease-out' });
+        await anim(card, [{ transform: 'scale(0.4) rotate(-8deg)', opacity: 0 }, { transform: 'scale(1.18) rotate(2deg)', opacity: 1, offset: 0.6 }, { transform: 'scale(1) rotate(0deg)', opacity: 1 }], { duration: 480, easing: 'ease-out' });
+        startX = null; dragDx = 0; card.style.translate = '';
+        locked = false;
       }
       card.classList.add('show');
       if (i < ids.length - 1) { fillFront(next, CARDS.find(x => x.id === ids[i + 1])); next.classList.add('show'); }
@@ -1814,13 +1818,14 @@ function playBoxAnimation(pack, rolls) {
     const advance = () => { if (waiter) { const w = waiter; waiter = null; w(); } };
     skipBtn.onclick = (e) => { e.stopPropagation(); skipStage = true; advance(); };
     // 1枚ずつめくる操作: クリックでも、ずらす(スライド)でも、次へ進む
-    let startX = null, dragDx = 0, swiped = false;
-    ov.onclick = () => { if (swiped) { swiped = false; return; } exitDir = 1; advance(); };
-    ov.onpointerdown = (e) => { if (e.target.closest('.ba-skip')) return; startX = e.clientX; dragDx = 0; };
-    ov.onpointermove = (e) => { if (startX === null || !waiter) return; dragDx = e.clientX - startX; if (Math.abs(dragDx) > 8) cardEl.style.translate = dragDx + 'px 0'; };
+    let startX = null, dragDx = 0, swiped = false, locked = false;   // locked: レア演出のあいだは、めくれない
+    ov.onclick = () => { if (locked) return; if (swiped) { swiped = false; return; } exitDir = 1; advance(); };
+    ov.onpointerdown = (e) => { if (locked || e.target.closest('.ba-skip')) return; startX = e.clientX; dragDx = 0; };
+    ov.onpointermove = (e) => { if (locked || startX === null || !waiter) return; dragDx = e.clientX - startX; if (Math.abs(dragDx) > 8) cardEl.style.translate = dragDx + 'px 0'; };
     ov.onpointerup = ov.onpointercancel = () => {
       if (startX === null) return;
       const dx = dragDx; startX = null; dragDx = 0;
+      if (locked) { cardEl.style.translate = ''; return; }
       if (Math.abs(dx) > 60 && waiter) { swiped = true; exitDir = dx > 0 ? 1 : -1; advance(); } else cardEl.style.translate = '';
     };
     const run = async (fn) => { if (!skipStage) await fn(); };
@@ -1937,9 +1942,12 @@ function playBoxAnimation(pack, rolls) {
           if ((rk === 'SSR' || rk === 'UR') && !skipStage) {   // SSR以上は、特殊演出のあとに、カードが飛び出す
             d.remove();
             cardEl.classList.remove('show'); nextEl.classList.remove('show'); hint.textContent = '';
+            locked = true;
             await rareIntro(ov, rk);
             cardEl.classList.add('rare-' + rk);
-            anim(cardEl, [{ transform: 'scale(0.4) rotate(-8deg)', opacity: 0 }, { transform: 'scale(1.18) rotate(2deg)', opacity: 1, offset: 0.6 }, { transform: 'scale(1) rotate(0deg)', opacity: 1 }], { duration: 480, easing: 'ease-out' });
+            await anim(cardEl, [{ transform: 'scale(0.4) rotate(-8deg)', opacity: 0 }, { transform: 'scale(1.18) rotate(2deg)', opacity: 1, offset: 0.6 }, { transform: 'scale(1) rotate(0deg)', opacity: 1 }], { duration: 480, easing: 'ease-out' });
+            startX = null; dragDx = 0; cardEl.style.translate = '';
+            locked = false;
           }
           cardEl.classList.add('show');
           d.remove();
