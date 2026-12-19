@@ -1768,13 +1768,22 @@ function playBoxAnimation(pack, rolls) {
     ov.querySelector('.ba-skip').style.display = 'none';   // めくる段階になるまで出さない
     // 箱の中: パックが2列(手前と奥)に5つずつ並んでいる
     const inside = ov.querySelector('.ba-inside');
+    // ふたを開けた箱の中: 箱の上の面の四角い形(外のふち・奥の壁・左右の壁・底)を描く。箱の絵(1000x667)と同じ座標
+    inside.innerHTML = '<svg class="ba-well" viewBox="0 0 1000 667" preserveAspectRatio="none"><defs>' +
+      '<linearGradient id="baBack" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a76d6"/><stop offset="1" stop-color="#5a46a8"/></linearGradient>' +
+      '<linearGradient id="baFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b1c5e"/><stop offset="1" stop-color="#150a30"/></linearGradient></defs>' +
+      '<polygon points="175,62 825,62 885,392 118,392" fill="url(#baFloor)"/>' +
+      '<polygon points="175,62 825,62 832,170 168,170" fill="url(#baBack)"/>' +
+      '<polygon points="175,62 215,62 176,392 118,392" fill="#6f5bc0"/>' +
+      '<polygon points="825,62 785,62 824,392 885,392" fill="#6f5bc0"/>' +
+      '<polygon points="175,62 825,62 885,392 118,392" fill="none" stroke="#f1eaff" stroke-width="5" stroke-linejoin="round"/></svg>';
     const minis = [];
     for (let k = 0; k < 10; k++) {
       const im = document.createElement('img');
       im.className = 'ba-mini';
       im.src = pack.packImage; im.draggable = false; im.alt = '';
       const layer = k % 5;   // 5パックが重なった山が2つ。上から見えるのは、それぞれ一番上の1パック
-      im.style.left = ((k < 5 ? 7 : 57) + layer * 0.3) + '%';   // 箱に立てて入れたパックの山(奥に重なっているので、見えるのは手前の1パック)
+      im.style.left = ((k < 5 ? 14 : 50) + layer * 0.3) + '%';   // 箱に立てて入れたパックの山(奥に重なっているので、見えるのは手前の1パック)
       im.style.bottom = (38 + layer * 0.5) + '%';
       im.style.zIndex = layer;
       inside.appendChild(im);
