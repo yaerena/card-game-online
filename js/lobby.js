@@ -1777,9 +1777,9 @@ function playBoxAnimation(pack, rolls) {
       '<linearGradient id="baSideL" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8571d0"/><stop offset="1" stop-color="#3f2f82"/></linearGradient>' +
       '<linearGradient id="baSideR" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#8571d0"/><stop offset="1" stop-color="#3f2f82"/></linearGradient></defs>' +
       '<polygon points="175,62 825,62 885,392 118,392" fill="#2b1c5e"/>' +
-      '<polygon points="175,62 825,62 825,130 175,130" fill="url(#baBack)"/>' +
-      '<polygon points="225,130 775,130 812,392 188,392" fill="url(#baFloor)"/>' +
-      '<polyline points="225,130 775,130" fill="none" stroke="#2a1d5c" stroke-width="4"/>' +
+      '<polygon points="175,62 825,62 825,100 175,100" fill="url(#baBack)"/>' +
+      '<polygon points="230,100 770,100 812,392 188,392" fill="url(#baFloor)"/>' +
+      '<polyline points="230,100 770,100" fill="none" stroke="#2a1d5c" stroke-width="4"/>' +
       '<polygon points="175,62 235,62 188,392 118,392" fill="url(#baSideL)"/>' +
       '<polygon points="825,62 765,62 812,392 885,392" fill="url(#baSideR)"/>' +
       '<polygon points="175,62 825,62 885,392 118,392" fill="none" stroke="#f1eaff" stroke-width="5" stroke-linejoin="round"/></svg>';
@@ -1790,7 +1790,8 @@ function playBoxAnimation(pack, rolls) {
       im.className = 'ba-mini';
       im.src = pack.packImage; im.draggable = false; im.alt = '';
       const layer = k % 5;   // 5パックが重なった山が2つ。上から見えるのは、それぞれ一番上の1パック
-      im.style.left = ((k < 5 ? 14 : 50) + layer * 0.3) + '%';   // 箱に立てて入れたパックの山(奥に重なっているので、見えるのは手前の1パック)
+      im.style.left = ((k < 5 ? 11.5 : 50) + layer * 0.2) + '%';
+      im.style.width = '38.5%';   // 箱に立てて入れたパックの山(奥に重なっているので、見えるのは手前の1パック)
       im.style.bottom = (38 + layer * 0.5) + '%';
       im.style.zIndex = layer;
       im.style.transform = lieOf(layer);
@@ -1836,7 +1837,7 @@ function playBoxAnimation(pack, rolls) {
         swipe.classList.remove('hidden');
         await new Promise(done => {
           let y0 = null;
-          const lidAt = (dy) => { const t = Math.max(0, Math.min(1, dy / 150)); lid.style.transform = 'rotateX(' + (-135 * t) + 'deg)'; };
+          const lidAt = (dy) => { const t = Math.max(0, Math.min(1, dy / 150)); lid.style.transform = 'rotateX(' + (-160 * t) + 'deg)'; };
           let lastY = 0;   // 指を離す/中断されたときは、離した場所の値がないことがあるので、最後に動いた場所を使う
           const down = (e) => { if (e.target.closest('.ba-skip')) return; y0 = lastY = e.clientY; try { ov.setPointerCapture(e.pointerId); } catch (err) { /* なくてもよい */ } };
           const move = (e) => { if (y0 === null) return; lastY = e.clientY; lidAt(y0 - lastY); };
@@ -1853,7 +1854,7 @@ function playBoxAnimation(pack, rolls) {
         const cur = lid.style.transform || 'rotateX(0deg)';
         lid.style.zIndex = 1;   // 開いたふたは、パックの後ろ(奥)に立つ
         await Promise.all([
-          anim(lid, [{ transform: cur }, { transform: 'rotateX(-135deg)' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.3,1.1)' })
+          anim(lid, [{ transform: cur }, { transform: 'rotateX(-160deg)' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.3,1.1)' })
         ]);
         // 開ききったら、箱の中に寝ていたパックが、すっと立ち上がる
         await Promise.all(minis.map((m, k) => anim(m, [{ transform: lieOf(k % 5) }, { transform: 'translateY(-10px) perspective(1200px) rotateX(-6deg)', offset: 0.75 }, { transform: 'translateY(0) perspective(1200px) rotateX(0deg)' }], { duration: 800, delay: (k % 5) * 45 + (k < 5 ? 0 : 120), easing: 'ease-out' })));
