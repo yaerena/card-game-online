@@ -27,7 +27,7 @@ const TAG_GROUPS = [
 //   text   : 能力の文章。絵がないときは、名前の下に文字で表示する
 //   image  : 絵のファイル(例: 'images/cards/card_001.png')。できたらここに入れるだけで表示される
 //   evolveFrom : エーススペックだけが持つ。進化前ユニットのカードid。デッキに最低1枚そのカードが必要
-//   entrance : エーススペックだけが持つ。画面中央のアップ演出のあと、カードが実際に場に置かれたときに、カードの上に重ねる演出の名前。下の ACE_ENTRANCES にある名前(例: 'swordShield' = 剣と盾が交差する)
+//   entrance : エーススペックだけが持つ。画面中央のアップ演出のあと、カードが実際に場に置かれたときに、カードの上に重ねる演出の名前。下の ACE_ENTRANCES にある名前(例: 'crestRise' = 紋章が浮かび上がる)
 //   back   : アニマだけが持つ。裏(オリジン)の面の情報(name、weaponType、atkBonus、hitBonus、text)
 //   trigger : true にすると、ライフトリガーを持つ(ライフが減って手札に入るとき、無償で発動するか、手札に加えるかを選べる)。効果の中身は、これから実装
 //   castRequires : 使える条件(コストを払う前に確認する)。いまは { ace: true }(エーススペックが自分の場にいるときだけ使える)
@@ -80,7 +80,7 @@ const CARDS = [
     weaponType: '剣',
     text: '「希望」自分の場にいる、このカード以外の人間ユニット1体につきATK+200。 ヒット2:このカードがライフに攻撃したときライフを2減らす。',
     image: 'images/暁光の英雄アルス.png',
-    entrance: 'swordShield' },
+    entrance: 'crestRise' },
   { id: 'card_009', number: 9, name: '創世の女神ルミナ',
     tags: ['type_anima', 'color_none'],
     atk: 3800, hp: 4600,
@@ -534,83 +534,98 @@ function paintCard(el, card) {
 // 新しいエーススペックの演出は、ここに名前をつけて足す。
 //   play(stage, cx, cy, unit): stage=バトル画面全体 / cx, cy=カードの中心の位置(stage の中のpx) / unit=場のカード1枚の大きさ(px。大きさは、これを基準にする)
 //   動き始めは、カードが場に着いた(約0.4秒)ころ。演出の部品は、終わると自分で消える。
-const ACE_ENTRANCES = {
-  // 剣と盾が交差する: 剣が斜めに突き立ち、盾が上から落ちて重なる。ぶつかった所に、閃光・衝撃の輪・火花が広がり、そのあと、すっと消える
-  swordShield(stage, cx, cy, unit) {
-    const U = unit;
-    const gold = '<linearGradient id="aceGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".5" stop-color="#e0b445"/><stop offset="1" stop-color="#a67816"/></linearGradient>';
-    const swordSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 400" style="display:block;width:' + (U * 0.42) + 'px;height:' + (U * 1.68) + 'px">' +
-      '<defs><linearGradient id="aceBlade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9fb2cc"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#aebdd3"/></linearGradient>' + gold + '</defs>' +
-      '<polygon points="50,2 63,44 63,262 37,262 37,44" fill="url(#aceBlade)" stroke="#7d8da8" stroke-width="2"/>' +
-      '<line x1="50" y1="34" x2="50" y2="254" stroke="#8ea0bd" stroke-width="3"/>' +
-      '<rect x="12" y="262" width="76" height="20" rx="8" fill="url(#aceGold)" stroke="#7a560f" stroke-width="2"/>' +
-      '<circle cx="12" cy="272" r="7" fill="url(#aceGold)" stroke="#7a560f" stroke-width="2"/><circle cx="88" cy="272" r="7" fill="url(#aceGold)" stroke="#7a560f" stroke-width="2"/>' +
-      '<rect x="43" y="282" width="14" height="62" rx="3" fill="#5a2a2a" stroke="#2a1010" stroke-width="2"/>' +
-      '<path d="M43 296H57M43 310H57M43 324H57" stroke="#d9b45a" stroke-width="2"/>' +
-      '<circle cx="50" cy="356" r="13" fill="url(#aceGold)" stroke="#7a560f" stroke-width="2"/><circle cx="50" cy="356" r="5" fill="#d33"/></svg>';
-    const shieldPath = 'M100 6L190 34V118C190 176 150 212 100 236C50 212 10 176 10 118V34Z';
-    const shieldSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" style="display:block;width:' + (U * 1.0) + 'px;height:' + (U * 1.2) + 'px">' +
-      '<defs><linearGradient id="aceShield" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c6fc4"/><stop offset="1" stop-color="#16346e"/></linearGradient>' + gold + '</defs>' +
-      '<path d="' + shieldPath + '" fill="url(#aceShield)" stroke="url(#aceGold)" stroke-width="10" stroke-linejoin="round"/>' +
-      '<path d="' + shieldPath + '" transform="translate(100 120) scale(.82) translate(-100 -120)" fill="none" stroke="#f9e6a8" stroke-width="3"/>' +
-      '<polygon points="100,50 112,100 162,112 112,124 100,174 88,124 38,112 88,100" fill="url(#aceGold)" stroke="#7a560f" stroke-width="2"/>' +
-      '<circle cx="100" cy="112" r="13" fill="#fff6d0" stroke="#c9952b" stroke-width="2"/></svg>';
 
-    // stage の上に、カードの中心を原点にした層を重ねる(カードやボードの動き・傾きとは別に、画面にまっすぐ出す)
-    const layer = document.createElement('div');
-    layer.className = 'bf-ace-emblem';
-    layer.style.cssText = 'position:absolute;left:' + cx + 'px;top:' + cy + 'px;width:0;height:0;z-index:85;pointer-events:none;';
-    const c = 'translate(-50%,-50%)';   // 部品の中心を、原点(カードの中心)に合わせる
-    const part = (html, css) => {
-      const d = document.createElement('div');
-      d.style.cssText = 'position:absolute;left:0;top:0;opacity:0;' + css;   // 動き出すまでは見えない
-      d.innerHTML = html;
-      layer.appendChild(d);
-      return d;
-    };
-    const glow = 'drop-shadow(0 0 ' + (U * 0.06) + 'px rgba(255,233,168,0.8))';
-    const sword = part(swordSvg, 'filter:' + glow + ';');
-    const shield = part(shieldSvg, 'filter:' + glow + ';');
-    const IMPACT = 240;   // 剣と盾がぶつかる時刻(ms)
-
-    // 剣: 左下から、刃の向きに沿って、すっと突き立つ(右上向きの斜め)
-    sword.animate([
-      { transform: c + ' translate(' + (-U * 1.1) + 'px,' + (U * 1.1) + 'px) rotate(45deg)', opacity: 0 },
-      { transform: c + ' rotate(45deg)', opacity: 1 }
-    ], { duration: 200, easing: 'cubic-bezier(.15,.8,.3,1)', fill: 'forwards' });
-    // 盾: 上から落ちて、剣の上に重なる
-    shield.animate([
-      { transform: c + ' translateY(' + (-U * 1.6) + 'px) scale(1.5)', opacity: 0, easing: 'ease-in' },
-      { transform: c + ' scale(0.95)', opacity: 1, offset: 0.8, easing: 'ease-out' },
-      { transform: c + ' scale(1)', opacity: 1 }
-    ], { delay: 60, duration: 240, fill: 'forwards' });
-    // ぶつかった瞬間: 光る
-    [sword, shield].forEach(el => el.animate([
-      { filter: 'brightness(2.2) drop-shadow(0 0 ' + (U * 0.2) + 'px #fff3c4)' },
-      { filter: 'brightness(1) ' + glow }
-    ], { delay: IMPACT, duration: 450, easing: 'ease-out' }));
-
-    // 閃光
-    const flash = part('', 'width:' + (U * 2.2) + 'px;height:' + (U * 2.2) + 'px;border-radius:50%;background:radial-gradient(circle,#fff 0,rgba(255,236,170,.9) 25%,rgba(255,200,80,0) 70%);');
-    flash.animate([{ transform: c + ' scale(.2)', opacity: 0.95 }, { transform: c + ' scale(1.3)', opacity: 0 }], { delay: IMPACT, duration: 420, easing: 'ease-out', fill: 'forwards' });
-    // 衝撃の輪
-    const ring = part('', 'width:' + (U * 1.2) + 'px;height:' + (U * 1.2) + 'px;border-radius:50%;border:' + Math.max(2, U * 0.05) + 'px solid #fff3c4;box-shadow:0 0 ' + (U * 0.2) + 'px #ffd36b,inset 0 0 ' + (U * 0.15) + 'px #ffd36b;');
-    ring.animate([{ transform: c + ' scale(.25)', opacity: 1 }, { transform: c + ' scale(2.4)', opacity: 0 }], { delay: IMPACT, duration: 620, easing: 'ease-out', fill: 'forwards' });
-    // 火花
-    for (let i = 0; i < 14; i++) {
-      const angle = i * (360 / 14) + (i % 2 ? 6 : -4);
-      const reach = U * (1.1 + (i % 3) * 0.25);
-      const spark = part('', 'width:' + Math.max(2, U * 0.05) + 'px;height:' + (U * 0.3) + 'px;border-radius:99px;background:linear-gradient(#fff,#ffd36b);');
-      spark.animate([
-        { transform: c + ' rotate(' + angle + 'deg) translateY(' + (-U * 0.5) + 'px)', opacity: 1 },
-        { transform: c + ' rotate(' + angle + 'deg) translateY(' + (-reach) + 'px) scaleY(.3)', opacity: 0 }
-      ], { delay: IMPACT, duration: 520, easing: 'ease-out', fill: 'forwards' });
-    }
-    // しばらく見せたら、カードの絵が見えるように消えて、層ごと取り除く
-    const fade = layer.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 900, duration: 320, fill: 'forwards' });
-    fade.finished.then(() => layer.remove(), () => layer.remove());
-    stage.appendChild(layer);
+// 紋章の絵(透明な背景の png)。画面に出す前に読み込んでおく。まだ読み込めていない・ファイルがないときは、演出を出さない
+const aceCrestImages = {};
+function loadAceCrest(src) {
+  if (!aceCrestImages[src]) {
+    const img = new Image();
+    img.src = encodeURI(src);
+    aceCrestImages[src] = img;
   }
+  return aceCrestImages[src];
+}
+loadAceCrest('images/アルス紋章.png');
+
+// 紋章が、光りながら、ゆっくり浮かび上がる。
+//   1. 後ろにほのかな光がにじみ、紋章がすこし回りながら、ぼやけた状態から、はっきりと浮かび上がる
+//   2. 浮かび切ったところで、ひときわ強く光り、光の輪がやわらかく広がる(光の粒がふわっと立ちのぼる)
+//   3. 光がおさまりながら、すっと消えて、カードの絵が見える(全部で約1.3秒)
+function playCrest(stage, cx, cy, unit, src, tone) {
+  const img = loadAceCrest(src);
+  if (!img.complete || !img.naturalWidth) return;
+  const S = unit * 1.7;   // 紋章の大きさ(カードより、すこし大きい)
+  const T = 1300;         // 全体の長さ(ms)
+  const rgb = tone || '255,110,85';   // 光の色(赤)
+  const layer = document.createElement('div');
+  layer.className = 'bf-ace-emblem';
+  layer.style.cssText = 'position:absolute;left:' + cx + 'px;top:' + cy + 'px;width:0;height:0;z-index:85;pointer-events:none;';
+  const c = 'translate(-50%,-50%)';   // 部品の中心を、原点(カードの中心)に合わせる
+  const part = (css) => {
+    const d = document.createElement('div');
+    d.style.cssText = 'position:absolute;left:0;top:0;opacity:0;' + css;   // 動き出すまでは見えない
+    layer.appendChild(d);
+    return d;
+  };
+  const crestCss = 'width:' + S + 'px;height:' + S + 'px;background:url("' + encodeURI(src) + '") center / contain no-repeat;';
+  const glowOf = (blur, alpha) => 'drop-shadow(0 0 ' + (S * blur) + 'px rgba(' + rgb + ',' + alpha + '))';
+
+  // 後ろの、ほのかな光
+  const halo = part('width:' + (S * 1.5) + 'px;height:' + (S * 1.5) + 'px;border-radius:50%;background:radial-gradient(circle,rgba(' + rgb + ',.7) 0,rgba(' + rgb + ',.3) 35%,rgba(' + rgb + ',0) 70%);');
+  halo.animate([
+    { transform: c + ' scale(.5)', opacity: 0 },
+    { transform: c + ' scale(1)', opacity: 1, offset: 0.38 },
+    { transform: c + ' scale(1.2)', opacity: 0.8, offset: 0.7 },
+    { transform: c + ' scale(1.5)', opacity: 0 }
+  ], { duration: T, easing: 'ease-out', fill: 'forwards' });
+
+  // 紋章の、にじむ光(同じ絵を、ぼかして明るく重ねる。強く光る瞬間だけ見える)
+  const bloom = part(crestCss + 'mix-blend-mode:screen;');
+  bloom.animate([
+    { transform: c + ' scale(.62) rotate(-16deg)', opacity: 0, filter: 'blur(' + (S * 0.05) + 'px) brightness(1.6)' },
+    { transform: c + ' scale(1) rotate(0deg)', opacity: 0.1, filter: 'blur(' + (S * 0.04) + 'px) brightness(1.6)', offset: 0.35 },
+    { transform: c + ' scale(1.05) rotate(0deg)', opacity: 0.95, filter: 'blur(' + (S * 0.05) + 'px) brightness(2)', offset: 0.55 },
+    { transform: c + ' scale(1) rotate(0deg)', opacity: 0.25, filter: 'blur(' + (S * 0.04) + 'px) brightness(1.6)', offset: 0.72 },
+    { transform: c + ' scale(1.12) rotate(0deg)', opacity: 0, filter: 'blur(' + (S * 0.05) + 'px) brightness(1.6)' }
+  ], { duration: T, easing: 'ease-in-out', fill: 'forwards' });
+
+  // 紋章の本体
+  const crest = part(crestCss);
+  crest.animate([
+    { transform: c + ' scale(.62) rotate(-16deg)', opacity: 0, filter: 'blur(' + (S * 0.04) + 'px) ' + glowOf(0.02, 0) + ' brightness(1)' },
+    { transform: c + ' scale(1) rotate(0deg)', opacity: 1, filter: 'blur(0px) ' + glowOf(0.05, 0.95) + ' brightness(1.15)', offset: 0.35 },
+    { transform: c + ' scale(1.04) rotate(0deg)', opacity: 1, filter: 'blur(0px) ' + glowOf(0.14, 1) + ' brightness(1.6)', offset: 0.55 },
+    { transform: c + ' scale(1) rotate(0deg)', opacity: 1, filter: 'blur(0px) ' + glowOf(0.07, 0.95) + ' brightness(1.1)', offset: 0.72 },
+    { transform: c + ' scale(1.12) rotate(0deg)', opacity: 0, filter: 'blur(' + (S * 0.02) + 'px) ' + glowOf(0.1, 0) + ' brightness(1)' }
+  ], { duration: T, easing: 'ease-in-out', fill: 'forwards' });
+
+  // ひときわ強く光る瞬間に、光の輪が、やわらかく広がる
+  const ring = part('width:' + (S * 0.9) + 'px;height:' + (S * 0.9) + 'px;border-radius:50%;border:' + Math.max(2, S * 0.012) + 'px solid rgba(255,190,160,.8);box-shadow:0 0 ' + (S * 0.08) + 'px rgba(' + rgb + ',.8),inset 0 0 ' + (S * 0.06) + 'px rgba(' + rgb + ',.6);');
+  ring.animate([
+    { transform: c + ' scale(.6)', opacity: 0.8 },
+    { transform: c + ' scale(1.9)', opacity: 0 }
+  ], { delay: T * 0.5, duration: 700, easing: 'ease-out', fill: 'forwards' });
+
+  // 光の粒が、ふわっと立ちのぼる
+  for (let i = 0; i < 12; i++) {
+    const size = Math.max(2, S * (0.012 + (i % 3) * 0.006));
+    const x = (((i * 37) % 100) / 100 - 0.5) * S * 0.7;
+    const y = (((i * 53) % 100) / 100 - 0.2) * S * 0.4;
+    const mote = part('width:' + size + 'px;height:' + size + 'px;border-radius:50%;background:rgb(255,200,170);box-shadow:0 0 ' + (size * 3) + 'px rgba(' + rgb + ',.9);');
+    mote.animate([
+      { transform: c + ' translate(' + x + 'px,' + y + 'px)', opacity: 0 },
+      { transform: c + ' translate(' + x + 'px,' + (y - S * 0.15) + 'px)', opacity: 0.9, offset: 0.4 },
+      { transform: c + ' translate(' + (x * 1.1) + 'px,' + (y - S * (0.35 + (i % 4) * 0.05)) + 'px)', opacity: 0 }
+    ], { delay: T * 0.3 + i * 40, duration: 800, easing: 'ease-out', fill: 'forwards' });
+  }
+
+  stage.appendChild(layer);
+  setTimeout(() => layer.remove(), T + 700);
+}
+
+const ACE_ENTRANCES = {
+  // 暁光の英雄アルス: 赤い四方向の星の紋章(images/アルス紋章.png)が、光りながら浮かび上がる
+  crestRise(stage, cx, cy, unit) { playCrest(stage, cx, cy, unit, 'images/アルス紋章.png', '255,110,85'); }
 };
 
 document.addEventListener('DOMContentLoaded', () => {
