@@ -529,11 +529,11 @@ function paintCard(el, card) {
 }
 
 // ===== エーススペックが場に置かれたときの、カードごとの追加演出 =====
-// 画面中央のアップ演出(battle.js の aceCutin)が終わって、カードが実際に場に降りて着いたときに、そのカードの上に重ねて出す演出。
+// 画面中央のアップ演出(battle.js の aceCutin)が終わって、カードが実際に場に置かれたときに、そのカードの上に重ねて出す演出。
 // CARDS の entrance に、ここの名前を書くと、そのカードを場に出したときに動く(自分も相手も)。
 // 新しいエーススペックの演出は、ここに名前をつけて足す。
-//   play(stage, cx, cy, unit): stage=バトル画面全体 / cx, cy=カードの中心の位置(stage の中のpx) / unit=場のカード1枚の大きさ(px。大きさは、これを基準にする)
-//   動き始めは、カードが場に着いた(約0.4秒)ころ。演出の部品は、終わると自分で消える。
+//   play(stage, cx, cy, unit): stage=バトル画面全体 / cx, cy=カードの中心の位置(stage の中のpx。カードが降りて着く先の位置) / unit=場のカード1枚の大きさ(px。大きさは、これを基準にする)
+//   動き始めは、カードが場に降り始めてすぐ(約0.1秒)。演出の部品は、終わると自分で消える。
 
 // 紋章の絵(透明な背景の png)。画面に出す前に読み込んでおく。まだ読み込めていない・ファイルがないときは、演出を出さない
 const aceCrestImages = {};
@@ -548,14 +548,14 @@ function loadAceCrest(src) {
 loadAceCrest('images/アルス紋章.png');
 
 // 紋章が、光りながら、ゆっくり浮かび上がる。
-//   1. 後ろにほのかな光がにじみ、紋章がすこし回りながら、ぼやけた状態から、はっきりと浮かび上がる
+//   1. 後ろにほのかな光がにじみ、紋章がすこし回りながら、ぼやけた状態から、はっきりと浮かび上がる(カードが場に着くころに、はっきりする)
 //   2. 浮かび切ったところで、ひときわ強く光り、光の輪がやわらかく広がる(光の粒がふわっと立ちのぼる)
-//   3. 光がおさまりながら、すっと消えて、カードの絵が見える(全部で約1.3秒)
+//   3. 光がおさまりながら、すっと消えて、カードの絵が見える(全部で約1.15秒)
 function playCrest(stage, cx, cy, unit, src, tone) {
   const img = loadAceCrest(src);
   if (!img.complete || !img.naturalWidth) return;
   const S = unit * 1.7;   // 紋章の大きさ(カードより、すこし大きい)
-  const T = 1300;         // 全体の長さ(ms)
+  const T = 1150;         // 全体の長さ(ms)
   const rgb = tone || '255,110,85';   // 光の色(赤)
   const layer = document.createElement('div');
   layer.className = 'bf-ace-emblem';
@@ -628,11 +628,21 @@ const ACE_ENTRANCES = {
   crestRise(stage, cx, cy, unit) { playCrest(stage, cx, cy, unit, 'images/アルス紋章.png', '255,110,85'); }
 };
 
+// カードが場に降りてくる途中でも、降りて着いたあとの位置と大きさを測る(降りるアニメーションを、いっとき最後まで進めて、元に戻す)
+function measureSettled(el) {
+  const anims = el.getAnimations ? el.getAnimations() : [];
+  const saved = anims.map(a => a.currentTime);
+  anims.forEach(a => { try { a.currentTime = a.effect.getComputedTiming().endTime; } catch (e) { /* 測れなければ、いまの位置のまま */ } });
+  const rect = el.getBoundingClientRect();
+  anims.forEach((a, i) => { try { a.currentTime = saved[i]; } catch (e) { /* そのまま */ } });
+  return rect;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const stage = document.getElementById('battleStage');
   if (!stage) return;
   // 場にカードが置かれたとき(battle.js が、置いた直後のカードに summoning-ace(自分の進化召喚)か summoning(相手)を付ける)、
-  // そのカードに entrance があれば、場にカードが降りて着いたころに、追加演出を重ねる
+  // そのカードに entrance があれば、カードが降り始めてすぐに、追加演出を重ねる
   new MutationObserver(records => records.forEach(record => record.addedNodes.forEach(node => {
     if (!(node instanceof HTMLElement) || !node.matches('.bf-slot.filled.summoning-ace, .bf-slot.filled.summoning')) return;
     const nameEl = node.querySelector('.bf-anima-name');
@@ -644,8 +654,8 @@ document.addEventListener('DOMContentLoaded', () => {
       // 場は何度も描き直されるので、その場所のカードを探し直して、位置を測る
       const slot = box && box.querySelector('.bf-slot.filled[data-zone="' + zone + '"][data-index="' + index + '"]');
       if (!slot) return;
-      const r = slot.getBoundingClientRect(), s = stage.getBoundingClientRect();
+      const r = measureSettled(slot), s = stage.getBoundingClientRect();
       play(stage, r.left + r.width / 2 - s.left, r.top + r.height / 2 - s.top, Math.max(r.width, r.height));   // レスト(横向き)のときも、長いほうをカードの大きさにする
-    }, 380);
+    }, 100);
   }))).observe(stage, { childList: true, subtree: true });
 });
