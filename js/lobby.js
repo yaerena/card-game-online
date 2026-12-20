@@ -511,8 +511,47 @@ async function renderDeckScreen() {
     buttons.append(edit, settings);
     item.append(cover, name, buttons);
     box.appendChild(item);
+    setupDeckReorder(item, deck);
   });
   updateDeckCovers();
+}
+
+// 編成の並び順を、ドラッグして入れ替える(ボタン以外をつかんで、上下に動かす。離した位置に入る)。並びは保存される
+function setupDeckReorder(item, deck) {
+  item.style.touchAction = 'pan-y';
+  item.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    const startY = e.clientY, box = item.parentElement;
+    let dragging = false, target = deckList.indexOf(deck);
+    const items = () => [...box.children];
+    const move = (ev) => {
+      const dy = ev.clientY - startY;
+      if (!dragging && Math.abs(dy) < 8) return;
+      if (!dragging) { dragging = true; item.classList.add('dragging'); try { item.setPointerCapture(e.pointerId); } catch (_) { /* 何もしない */ } }
+      item.style.transform = 'translateY(' + dy + 'px)';
+      const rects = items().filter(x => x !== item).map(x => x.getBoundingClientRect());
+      const myMid = ev.clientY;
+      let idx = 0;
+      rects.forEach(r => { if (myMid > r.top + r.height / 2) idx++; });
+      target = idx;
+      items().forEach(x => x.classList.remove('drop-before', 'drop-after'));
+      const others = items().filter(x => x !== item);
+      if (others[target]) others[target].classList.add('drop-before'); else if (others.length) others[others.length - 1].classList.add('drop-after');
+    };
+    const up = async () => {
+      item.removeEventListener('pointermove', move); item.removeEventListener('pointerup', up); item.removeEventListener('pointercancel', up);
+      if (!dragging) return;
+      item.classList.remove('dragging'); item.style.transform = '';
+      const from = deckList.indexOf(deck);
+      if (target !== from) {
+        deckList.splice(from, 1);
+        deckList.splice(target, 0, deck);
+        if (window.saveDeckList) await window.saveDeckList(deckList);
+      }
+      renderDeckScreen();
+    };
+    item.addEventListener('pointermove', move); item.addEventListener('pointerup', up); item.addEventListener('pointercancel', up);
+  });
 }
 
 // 編成の枠に、そのデッキのエーススペックを出す(エーススペックが入っていなければ、編成の名前のまま)
