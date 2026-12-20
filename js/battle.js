@@ -2986,6 +2986,8 @@
     turn.my = true; turn.phase = 'stand'; turn.drew = false; turn.noDraw = noDraw; turn.placed = false; turn.moved = false; turn.supportUsed = false;
     await S(phaseCutIn('stand', false));
         if (!TUT.on && !ownDeck.length) {   // 山札がない状態で自分のスタンドフェイズが来たら、ライブラリーアウト。その時点で負け
+              const libOut = !TUT.on && !ownDeck.length;   // 山札がない状態で自分のスタンドフェイズが来た
+    if (libOut) turn.my = false;                 // その時点から、何も操作できないようにする
       await S(showBanner('山札がありません… ライブラリーアウト!', 2000));
       endGame(false);
       throw CANCEL;
