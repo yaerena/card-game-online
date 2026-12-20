@@ -1705,3 +1705,6 @@ select.friend-search option{background:#0b1933;color:#fff}
 #cpuMyDecks { max-height: 330px; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; padding-right: 4px; }
 .cpu-picker-list { max-height: 55vh; overflow-y: auto; touch-action: pan-y; margin-top: 12px; padding-right: 4px; }
 .cpu-pick.disabled { filter: brightness(.45); cursor: not-allowed; }
+.cpu-pick { position: relative; }
+.cpu-view { margin-left: auto; padding: 4px 12px; border: 1px solid #f4d99a; border-radius: 99px; font-size: .78rem; color: #f4d99a; background: rgba(0,0,0,.3); }
+.cpu-view:hover { background: rgba(244,217,154,.25); }

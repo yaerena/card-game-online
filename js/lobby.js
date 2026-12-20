@@ -2482,6 +2482,19 @@ function cpuDeckName() {
   const d = CPU_DECKS.find(x => x.id === cpuDeck);
   return d ? d.name : 'ランダム';
 }
+// CPUのデッキの中身(見るだけ): 種類ごとに、カード名と枚数を並べる
+function cpuDeckContents(d) {
+  const order = [['ace', 'エーススペック'], ['anima', 'アニマ'], ['unit', 'ユニット'], ['spell', 'スペル'], ['support', 'サポート'], ['weapon', 'ウェポン']];
+  const kindOf = (c) => { const t = getCardType(c); if (t === 'ace') return 'ace'; if (t === 'anima') return 'anima'; const g = (k) => (c.tags || []).includes(k); return g('type_unit') ? 'unit' : g('type_spell') ? 'spell' : g('type_support') ? 'support' : 'weapon'; };
+  const groups = {};
+  Object.keys(d.cards).forEach(id => { const c = CARDS.find(x => x.id === id); if (c) (groups[kindOf(c)] = groups[kindOf(c)] || []).push(c.name + ' ×' + d.cards[id]); });
+  const total = Object.keys(d.cards).reduce((n, id) => n + d.cards[id], 0);
+  const lines = [d.name + '(' + total + '枚)'];
+  order.forEach(([k, label]) => { if (groups[k]) { lines.push('\n【' + label + '】'); groups[k].forEach(t => lines.push(t)); } });
+  const p = noticeDialog(lines.join('\n'));
+  $('dialogMessage').classList.add('left');
+  return p;
+}
 // 相手のデッキを選ぶ画面: 「CPUデッキ」と「マイデッキ」。マイデッキは、自分が使う編成だけ暗くして選べない(ほかの編成は、CPUに貸し出せる)
 let cpuPickerTab = 'cpu';
 async function openCpuDeckPicker() {
@@ -2509,7 +2522,14 @@ async function renderCpuPicker() {
   const pick = (value) => { cpuDeck = value; $('cpuDeckPicker').classList.add('hidden'); renderCpuChoices(); };
   if (cpuPickerTab === 'cpu') {
     add('ランダム', cpuDeck === 'random', false, '', () => pick('random'), null);
-    CPU_DECKS.forEach(d => add(d.name, cpuDeck === d.id, false, '', () => pick(d.id), Object.keys(d.cards).flatMap(id => [id])));
+    CPU_DECKS.forEach(d => {   // CPUのデッキは、中身を見るだけ(編集はできない)
+      const b = add(d.name, cpuDeck === d.id, false, '', () => pick(d.id), Object.keys(d.cards));
+      const view = document.createElement('span');
+      view.className = 'cpu-view';
+      view.textContent = '中身を見る';
+      view.addEventListener('click', (e) => { e.stopPropagation(); cpuDeckContents(d); });
+      b.appendChild(view);
+    });
   } else {
     await loadDeckList();
     for (const d of deckList) {
