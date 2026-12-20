@@ -3,6 +3,7 @@
 // - スマホ表示は横向き専用。縦向きのときは「横向きにしてください」の案内を全画面で出す
 // - マイページに「表示形式」の選択欄を足す(index.html は変更しない)
 // - あわせて、追加のCSS(mobile.css / result.css)も、ここから読み込む
+// - 勝敗・山札切れの表示を、VICTORY / DEFEAT / Library Out にそろえる(battle.js はそのまま)
 (() => {
   const KEY = 'displayMode';
   const root = document.documentElement;
@@ -25,6 +26,34 @@
     'html[data-display="phone"] body { position: fixed; inset: 0; width: 100%; }' +
     'html[data-display="phone"] .lobby { height: 100%; min-height: 0; overflow: hidden; }';
   document.head.appendChild(lock);
+
+  // バトルで出る大きな文字(「勝利」「敗北」「ライブラリーアウト」)を、英語の表示と色に差し替える。
+  // 文字は表示される前に書き換えるので、元の文字がちらつくことはない。
+  // battle.js の中ですでに VICTORY / DEFEAT にしているときは(result が付いているときは)何もしない。
+  function styleBanner(b) {
+    if (!b || b.classList.contains('result')) return;
+    const t = (b.textContent || '').trim();
+    if (t.indexOf('勝利') === 0) {
+      b.textContent = 'VICTORY';
+      b.classList.add('big', 'result', 'victory');
+    } else if (t.indexOf('敗北') === 0) {
+      b.textContent = 'DEFEAT';
+      b.classList.add('big', 'result', 'defeat');
+    } else if (t.indexOf('ライブラリーアウト') !== -1) {
+      b.textContent = 'Library Out';
+      b.classList.add('big', 'result', 'libraryout');
+    }
+  }
+  function watchBanners() {
+    const mo = new MutationObserver((muts) => {
+      muts.forEach((m) => m.addedNodes.forEach((n) => {
+        if (n.nodeType !== 1) return;
+        if (n.classList.contains('bf-banner')) styleBanner(n);
+        else n.querySelectorAll('.bf-banner').forEach(styleBanner);
+      }));
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+  }
 
   const isSmallTouch = () =>
     matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700;
@@ -103,6 +132,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     buildGuard();
     buildMyPageChoice();
+    watchBanners();
     apply();
   });
 })();
