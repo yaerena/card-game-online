@@ -224,7 +224,12 @@ const CPU_LEVELS = [
 // CPUが使うデッキ(cards: { カードid: 枚数 }。通常50枚 + エーススペック1枚 + アニマ1枚 = 52枚)
 // 新しいデッキは、この一覧に足すと、CPU戦の相手の選択肢とランダムに加わります。
 const CPU_DECKS = [
-  { id: 'cpu_starter', name: 'スターターデッキ', cards: SHOP_ITEMS.find(i => i.id === 'starter_deck').cards }
+  { id: 'cpu_starter', name: 'スターターデッキ', cards: SHOP_ITEMS.find(i => i.id === 'starter_deck').cards },
+  // サーチ・ドロー・マナ加速・手札の入れ替えを組み合わせる、むずかしいCPU用のデッキ(「ランダム」で、むずかしいを選ぶと、このデッキになる)
+  { id: 'cpu_combo', name: 'コンボデッキ', hardOnly: true, cards: {
+    card_001: 4, card_002: 4, card_003: 4, card_004: 4, card_005: 4, card_006: 4, card_007: 4,
+    card_008: 1, card_009: 1,
+    card_010: 3, card_013: 4, card_014: 2, card_016: 2, card_021: 2, card_022: 3, card_015: 2, card_029: 4 } }
 ];
 
 // 持っているカードの id の一覧(まだ誰も持っていないので空)
