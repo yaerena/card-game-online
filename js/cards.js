@@ -228,7 +228,7 @@ const CPU_LEVELS = [
 const CPU_DECKS = [
   { id: 'cpu_starter', name: 'スターターデッキ', desc: 'ユニットを並べて攻める、基本のデッキ。', cards: SHOP_ITEMS.find(i => i.id === 'starter_deck').cards },
   // サーチ・ドロー・マナ加速・手札の入れ替えを組み合わせる、むずかしいCPU用のデッキ(「ランダム」で、むずかしいを選ぶと、このデッキになる)
-  { id: 'cpu_combo', name: 'コンボデッキ', desc: 'サーチやマナ加速で手札を整える、技巧派のデッキ。', hardOnly: true, cards: {
+  { id: 'cpu_combo', name: 'コンボデッキ', desc: 'サーチやマナ加速で手札を整える、技巧派のデッキ。', cards: {
     card_001: 4, card_002: 4, card_003: 4, card_004: 4, card_005: 4, card_006: 4, card_007: 4,
     card_008: 1, card_009: 1,
     card_010: 3, card_013: 4, card_014: 2, card_016: 2, card_021: 2, card_022: 3, card_015: 2, card_029: 4 } }

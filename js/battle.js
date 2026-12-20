@@ -3507,7 +3507,7 @@
   window.startCpuBattle = (cfg) => {
     clearShattered();
     const level = CPU_LEVELS.find(l => l.id === cfg.level) || CPU_LEVELS[2];
-    const decks = cfg.cpuDeck === 'random' ? CPU_DECKS.filter(d => ['four', 'five'].includes(cfg.level) ? d.hardOnly : !d.hardOnly) : CPU_DECKS.filter(d => d.id === cfg.cpuDeck);   // ランダム: むずかしいは、コンボデッキ
+    const decks = cfg.cpuDeck === 'random' ? CPU_DECKS : CPU_DECKS.filter(d => d.id === cfg.cpuDeck);   // ランダム: CPUのデッキから、強さに関係なく選ぶ
     const deck = (decks.length ? decks : CPU_DECKS)[Math.floor(Math.random() * (decks.length || CPU_DECKS.length))];
     const oppIds = [];
     Object.keys(deck.cards).forEach(id => { for (let i = 0; i < deck.cards[id]; i++) oppIds.push(id); });
