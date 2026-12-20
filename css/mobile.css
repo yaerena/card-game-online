@@ -41,12 +41,13 @@ html[data-display="phone"] .currency { min-width: 80px; padding: 3px 10px; }
 html[data-display="phone"] .gem-icon { width: 20px; height: 20px; }
 html[data-display="phone"] .gem-count { font-size: 0.85rem; }
 html[data-display="phone"] .mail-btn { width: 32px; height: 32px; }
-html[data-display="phone"] .right-panel { top: calc(50% + 26px); right: 14px; transform: translateY(-50%); gap: 6px; width: min(44%, 400px); }
-html[data-display="phone"] .menu-btn { min-height: 40px; padding: 4px 12px; font-size: 0.95rem; letter-spacing: 0.04em; border-radius: 10px; }
-html[data-display="phone"] .small-row { gap: 6px; }
-html[data-display="phone"] .small-row .menu-btn { min-height: 36px; font-size: 0.8rem; padding: 4px 6px; }
-html[data-display="phone"] .back { min-height: 36px; }
-html[data-display="phone"] .menu-title { font-size: 0.95rem; margin: 0; }
+/* ロビーのメニューのボタン: 画面の高さに合わせて、押しやすい大きさにする(高さが低いほど小さく、高いほど大きく) */
+html[data-display="phone"] .right-panel { top: calc(50% + 26px); right: 14px; transform: translateY(-50%); gap: 8px; width: min(46%, 420px); }
+html[data-display="phone"] .menu-btn { min-height: 46px; min-height: clamp(42px, 13.5dvh, 58px); padding: 4px 14px; font-size: 1.05rem; letter-spacing: 0.05em; border-radius: 12px; }
+html[data-display="phone"] .small-row { gap: 8px; }
+html[data-display="phone"] .small-row .menu-btn { min-height: 40px; min-height: clamp(38px, 11.5dvh, 52px); font-size: 0.9rem; padding: 4px 6px; }
+html[data-display="phone"] .back { min-height: 40px; min-height: clamp(38px, 11.5dvh, 52px); }
+html[data-display="phone"] .menu-title { font-size: 1rem; margin: 0; }
 html[data-display="phone"] .welcome { display: none; }
 html[data-display="phone"] .test-btn { left: 10px; bottom: 8px; }
 
