@@ -127,7 +127,8 @@
       el.style.setProperty('--offset', i - mid);
       el.innerHTML = '<span class="bf-cost"></span><span class="bf-hand-number"></span><span class="bf-hand-name"></span><span class="bf-stat"></span>';
       el.querySelector('.bf-cost').textContent = cardCost(card);
-      setStat(el, cardAtk(card), cardAtk(card), cardHp(card), cardHp(card));
+      if (noStat(card)) el.querySelector('.bf-stat').remove();   // スペル・サポート・ウェポンは、ATK/HPを出さない
+      else setStat(el, cardAtk(card), cardAtk(card), cardHp(card), cardHp(card));
       el.querySelector('.bf-hand-number').textContent = card.number;
       el.querySelector('.bf-hand-name').textContent = card.name;
       decorateCard(el, card);
@@ -809,7 +810,7 @@
     front.querySelector('.bf-cost').textContent = cardCost(card);
     front.querySelector('.bf-hand-number').textContent = card.number;
     front.querySelector('.bf-hand-name').textContent = card.name;
-    if (card.atk != null && card.hp != null) setStat(front, cardAtk(card), cardAtk(card), cardHp(card), cardHp(card)); else front.querySelector('.bf-stat').remove();
+    if (!noStat(card) && card.atk != null && card.hp != null) setStat(front, cardAtk(card), cardAtk(card), cardHp(card), cardHp(card)); else front.querySelector('.bf-stat').remove();
     decorateCard(front, card);
     return { card, fly, w, h, tx, ty, sc: 1, cur: null, rot: 0 };
   }
