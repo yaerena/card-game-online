@@ -2938,6 +2938,11 @@
     refreshOwnAnima();
     turn.my = true; turn.phase = 'stand'; turn.drew = false; turn.noDraw = noDraw; turn.placed = false; turn.moved = false; turn.supportUsed = false;
     await S(phaseCutIn('stand', false));
+        if (!TUT.on && !ownDeck.length) {   // 山札がない状態で自分のスタンドフェイズが来たら、ライブラリーアウト。その時点で負け
+      await S(showBanner('山札がありません… ライブラリーアウト!', 2000));
+      endGame(false);
+      throw CANCEL;
+    }
     // スタンドフェイズ: レスト状態のカードをすべてスタンドにする(いまはマナだけ。場のカードのレストはまだない)
     manaCards.forEach(m => { m.tapped = false; m.locked = false; });   // レストも、コストに使ってロックしたマナも、スタンドに戻る
     renderMana();
@@ -3225,6 +3230,11 @@
     // スタンドフェイズ
     turn.oppPhase = 'stand'; updatePhaseUI();
     await S(phaseCutIn('stand', true));
+        if (!TUT.on && !oppDeck.length) {   // 相手の山札がない状態で相手のスタンドフェイズが来たら、相手のライブラリーアウト(こちらの勝ち)
+      await S(showBanner('相手の山札がありません… ライブラリーアウト!', 2000));
+      endGame(true);
+      throw CANCEL;
+    }
     if (!oppFirstTurn && oppDeck.length && oppHandCards.length < MAX_HAND) {   // スタンドフェイズの最初に、必ずドロー(先攻1ターン目だけドローしない)
       oppHandCards.push(oppDeck.shift());
       oppHandN = oppHandCards.length;
