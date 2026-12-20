@@ -1,0 +1,48 @@
+/* ============================================================
+   勝敗の表示(VICTORY / DEFEAT / Library Out)
+   - 色は、画像の金と赤を、少しマットでやさしい色味にしたもの
+   - js/battle.js が、バナーに result / victory / defeat / libraryout の名前を付けたときだけ効く
+   - js/mobile.js が読み込む(index.html は変更しない)
+   ============================================================ */
+
+/* 結果が出ている間は、盤面を少しだけ暗くして、文字を読みやすくする */
+.bf-overlay:has(.bf-banner.result) { background: rgba(5, 12, 28, 0.38); }
+
+.bf-banner.result {
+  padding: 1.2cqw 6cqw;
+  border: 0;
+  background: none;
+  font-family: 'Cinzel', 'Trajan Pro', 'Optima', 'Palatino Linotype', 'Hiragino Mincho ProN', 'Yu Mincho', 'Times New Roman', serif;
+  font-size: 9.5cqw;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.05;
+  /* 文字そのものを、グラデーションで塗る(上が明るく、真ん中あたりで段がつく) */
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-stroke: 0.16cqw var(--rs, #b98445);
+  text-shadow: none;
+  filter: drop-shadow(0 0.35cqw 0.7cqw rgba(0, 0, 0, 0.5));
+}
+
+/* VICTORY: やわらかい金色 */
+.bf-banner.result.victory {
+  --rs: #b98a4e;
+  background-image: linear-gradient(180deg, #f7e8bd 0%, #efd08c 47%, #e0b866 50%, #d3a455 100%);
+}
+
+/* DEFEAT: 落ち着いた赤 */
+.bf-banner.result.defeat {
+  --rs: #7c3a44;
+  background-image: linear-gradient(180deg, #dc9494 0%, #c8666d 47%, #a54652 50%, #8a3341 100%);
+}
+
+/* Library Out: 山札切れの知らせ。勝ち負けの色と区別できるよう、やわらかい銀青色にする */
+.bf-banner.result.libraryout {
+  --rs: #7f8bb4;
+  font-size: 7cqw;
+  letter-spacing: 0.1em;
+  background-image: linear-gradient(180deg, #f1f3fb 0%, #d8def0 47%, #b6bfdc 50%, #a2acd0 100%);
+}

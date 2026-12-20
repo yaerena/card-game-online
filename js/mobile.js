@@ -2,17 +2,19 @@
 // - <html data-display="phone"|"pc"> を付け外しする。スマホ用の見た目は css/mobile.css が担当
 // - スマホ表示は横向き専用。縦向きのときは「横向きにしてください」の案内を全画面で出す
 // - マイページに「表示形式」の選択欄を足す(index.html は変更しない)
+// - あわせて、追加のCSS(mobile.css / result.css)も、ここから読み込む
 (() => {
   const KEY = 'displayMode';
   const root = document.documentElement;
 
-  // mobile.css がまだ読み込まれていなければ、ここで読み込む
-  if (!document.querySelector('link[href*="mobile.css"]')) {
+  // 追加のCSSが、まだ読み込まれていなければ、ここで読み込む
+  ['mobile.css', 'result.css'].forEach((name) => {
+    if (document.querySelector('link[href*="' + name + '"]')) return;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = './css/mobile.css';
+    link.href = './css/' + name;
     document.head.appendChild(link);
-  }
+  });
 
   // スマホ表示のとき: ページ自体は上下にスワイプで動かないようにする(画面を固定する)。
   // 100vh はアドレスバーの分だけ画面より大きく、ページがずれて動いてしまう原因になる。
