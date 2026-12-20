@@ -14,6 +14,16 @@
     document.head.appendChild(link);
   }
 
+  // スマホ表示のとき: ページ自体は上下にスワイプで動かないようにする(画面を固定する)。
+  // 100vh はアドレスバーの分だけ画面より大きく、ページがずれて動いてしまう原因になる。
+  // 一覧などの中のスクロールは、これまで通り使える。
+  const lock = document.createElement('style');
+  lock.textContent =
+    'html[data-display="phone"], html[data-display="phone"] body { height: 100%; min-height: 0; overflow: hidden; overscroll-behavior: none; }' +
+    'html[data-display="phone"] body { position: fixed; inset: 0; width: 100%; }' +
+    'html[data-display="phone"] .lobby { height: 100%; min-height: 0; overflow: hidden; }';
+  document.head.appendChild(lock);
+
   const isSmallTouch = () =>
     matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700;
 
