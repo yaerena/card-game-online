@@ -1662,9 +1662,13 @@ function showOpenResult(item) {
     $('openResultClose').onclick = () => { $('openResult').classList.add('hidden'); resolve(); };
   });
 }
+// パック・ボックスの購入と開封を止めておくスイッチ(収録カードの調整が終わったら false にする)
+const PACK_MAINTENANCE = true;
+const PACK_MAINTENANCE_TEXT = '現在収録カード調整中';
 // カードパックを1つ開ける: ここで中身を決めて、そのとおりにカードを受け取る
 async function openPackFor(pack) {
   if (shopBusy) return;
+  if (PACK_MAINTENANCE) { await noticeDialog(PACK_MAINTENANCE_TEXT); return; }
   if (!await askDialog('第' + pack.number + '弾 パック を開けますか?', '開ける')) return;
   const rolled = rollPack(pack.number);
   rolled.ids.sort((x, y) => RARITIES.indexOf(cardRarity(CARDS.find(c => c.id === x))) - RARITIES.indexOf(cardRarity(CARDS.find(c => c.id === y))));   // 引く順: レアリティの低いほうから、いちばんレアなカードが最後
@@ -1684,6 +1688,7 @@ async function openPackFor(pack) {
 // ボックスを開ける: パック10個ぶんを、一気に開封する(中のカードは、そのまま手に入る)
 async function openBoxFor(pack) {
   if (shopBusy) return;
+  if (PACK_MAINTENANCE) { await noticeDialog(PACK_MAINTENANCE_TEXT); return; }
   if (!await askDialog('第' + pack.number + '弾 ボックス を開けますか?\n(パック' + PACK_RULES.boxPacks + '個ぶんを、一気に開封します)', '開ける')) return;
   const rolls = [];
   for (let k = 0; k < PACK_RULES.boxPacks; k++) rolls.push(rollPack(pack.number));
@@ -2035,6 +2040,7 @@ function packRatesText(pack) {
 // パック(ボックスは、そのパックを10個)を買って、バッグに入れる
 async function buyPack(pack, count, price) {
   if (shopBusy) return;
+  if (PACK_MAINTENANCE) { await noticeDialog(PACK_MAINTENANCE_TEXT); return; }
   if (!window.purchaseShopItem) { await noticeDialog('ログインが終わっていないため、まだ買えません。'); return; }
   const gems = Number(document.querySelector('.gem-count').textContent) || 0;
   let n = count;
@@ -2088,8 +2094,10 @@ function renderPackDetail(pack) {
     b.type = 'button';
     if (pack.selling) { b.append(document.createTextNode(label + ' ')); const g = document.createElement('span'); g.innerHTML = gemHtml(price); g.style.display = 'inline-flex'; g.style.alignItems = 'center'; g.style.gap = '4px'; b.appendChild(g); b.addEventListener('click', () => buyPack(pack, count, price)); }
     else { b.textContent = label.split('(')[0].replace('を買う', '') + ' 発売準備中'; b.disabled = true; }
+    if (PACK_MAINTENANCE) { b.disabled = true; b.classList.add('maint'); }
     foot.appendChild(b);
   });
+  if (PACK_MAINTENANCE) foot.appendChild(mk('div', 'pack-maint-note', PACK_MAINTENANCE_TEXT));
   const rates = mk('button', 'pack-promo-rates', '排出率を見る');
   rates.type = 'button';
   rates.addEventListener('click', () => noticeDialog(packRatesText(pack)));

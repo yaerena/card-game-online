@@ -1647,3 +1647,8 @@ select.friend-search option{background:#0b1933;color:#fff}
 /* 自分でなぞって切る白い線 */
 .cut-line { position: fixed; z-index: 400; height: 4px; border-radius: 2px; opacity: 0; pointer-events: none;
   background: linear-gradient(90deg, rgba(255,255,255,0), #fff 12%, #fff 88%, rgba(255,255,255,0)); box-shadow: 0 0 10px 3px #fff, 0 0 24px 7px #a9c9ed; }
+
+/* パック・ボックスの購入を止めているとき */
+.pack-promo-buy.maint { filter: brightness(0.4) saturate(0.4); cursor: not-allowed; }
+.pack-maint-note { flex-basis: 100%; text-align: center; color: #c0264f; font-weight: 800; font-size: 1.05rem; letter-spacing: 0.08em; }
+.pack-promo-foot { flex-wrap: wrap; }
