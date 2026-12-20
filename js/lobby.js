@@ -1123,6 +1123,7 @@ document.addEventListener('keydown', (event) => {
 function showDialog(message, okLabel, cancelLabel, qty) {
   return new Promise(resolve => {
     const modal = $('dialogModal');
+    $('dialogMessage').classList.remove('left');
     $('dialogMessage').textContent = message;
     $('dialogOk').textContent = okLabel;
     $('dialogCancel').textContent = cancelLabel || '';
@@ -2032,7 +2033,7 @@ function packRatesText(pack) {
   const out = ['第' + pack.number + '弾 排出率'];
   ['UR', 'SSR', 'SR', 'R', 'C'].forEach(k => {
     const names = cards.filter(c => cardRarity(c) === k).map(c => c.name);
-    out.push('\n' + k + ' ' + R.normal[k] + '%\n' + (names.length ? names.map(n => '・' + n).join('\n') : '(収録なし)'));
+    out.push('\n' + k + ' ' + R.normal[k] + '%\n' + (names.length ? names.join('\n') : '(収録なし)'));
   });
   return out.join('\n');
 }
@@ -2100,7 +2101,7 @@ function renderPackDetail(pack) {
   if (PACK_MAINTENANCE) foot.appendChild(mk('div', 'pack-maint-note', PACK_MAINTENANCE_TEXT));
   const rates = mk('button', 'pack-promo-rates', '排出率を見る');
   rates.type = 'button';
-  rates.addEventListener('click', () => noticeDialog(packRatesText(pack)));
+  rates.addEventListener('click', () => { const p = noticeDialog(packRatesText(pack)); $('dialogMessage').classList.add('left'); return p; });
   foot.appendChild(rates);
   promo.append(banner, foot);
   box.appendChild(promo);

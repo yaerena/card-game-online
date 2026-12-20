@@ -1655,3 +1655,6 @@ select.friend-search option{background:#0b1933;color:#fff}
 
 /* 長い文章の窓は、中をスクロール(スワイプ)できる */
 .dialog-message { max-height: 62vh; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; padding: 0 6px; }
+
+.dialog-message.left { text-align: left; }
+.dialog-message.left { width: 100%; box-sizing: border-box; padding: 0 14px; }
