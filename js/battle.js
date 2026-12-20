@@ -3153,6 +3153,13 @@
   async function cpuMain(S, pause, smart, expert) {   // smart: むずかしい(完全に考える)。ふつうは smart が false で、考えた点数にばらつきを足す
     const st = { supportUsed: false };
     const rnd = () => Math.random() * 100;
+    // ライブラリーアウト対策(ふつう以上): 山札が0の状態で自分のスタンドフェイズが来ると負け。ドローなどで山札を減らしすぎない。
+    // 山札が残り少なくても、こちらのほうが相手(プレイヤー)の山札より多く残るなら(先に相手が尽きるなら)、気にしない
+    const deckOk = (after) => {
+      if (cpuTier() < 2) return true;
+      if (after < 1) return false;
+      return after >= 4 || after > ownDeck.length;
+    };
     const noisy = !smart && cpuTier() === 1;   // ふつう: 点数どおりに動くが、ときどき別の手を選ぶ
     const wise = smart || noisy;
     for (let step = 0; step < 20; step++) {
@@ -3186,19 +3193,19 @@
               continue;
             }
             if (c.search) {
-              const t = oppDeck.length && oppHandCards.length < MAX_HAND - 1 ? cpuSearchTarget(c.search) : null;
+              const t = oppDeck.length && oppHandCards.length < MAX_HAND - 1 && deckOk(oppDeck.length - 1) ? cpuSearchTarget(c.search) : null;
               if (t) { const base = oppHandCards.some(a => a.evolveFrom === t.id) ? 30 : 0; cands.push({ s: sc(70 + base + Math.min(20, cpuValue(t) / 150)), kind: 'cast', card, support }); }
               continue;
             }
             if (c.trashDraw) {
               const others = oppHandCards.filter(x => x !== card && !(getCardType(x) === 'ace') && !oppHandCards.some(a => a.evolveFrom === x.id));
               const junk = others.slice().sort((a, b) => cpuValue(a) - cpuValue(b))[0];
-              if (junk && oppDeck.length >= 3 && oppHandCards.length <= MAX_HAND - 2 && cpuValue(junk) < 1200) cands.push({ s: sc(78), kind: 'cast', card, support, ctx: { handCard: junk } });
+              if (junk && deckOk(oppDeck.length - c.trashDraw.draw) && oppHandCards.length <= MAX_HAND - 2 && cpuValue(junk) < 1200) cands.push({ s: sc(78), kind: 'cast', card, support, ctx: { handCard: junk } });
               continue;
             }
             if (c.sacDraw) {
               const fodder = oppUnitsAll().filter(e => getCardType(e.card) === 'normal' && !oppHandCards.some(a => a.evolveFrom === e.card.id) && entryAtk(e) <= 900).sort((a, b) => cpuValue(a.card) - cpuValue(b.card))[0];
-              if (fodder && oppDeck.length >= 3 && oppHandCards.length <= MAX_HAND - 3 && oppHandCards.length <= 3) cands.push({ s: sc(66), kind: 'cast', card, support, ctx: { unit: fodder } });
+              if (fodder && deckOk(oppDeck.length - c.sacDraw.draw) && oppHandCards.length <= MAX_HAND - 3 && oppHandCards.length <= 3) cands.push({ s: sc(66), kind: 'cast', card, support, ctx: { unit: fodder } });
               continue;
             }
             if (c.turnAtk) {
@@ -3210,13 +3217,14 @@
               continue;
             }
           }
-          if (c.compass) { if (oppDeck.length && oppHandCards.length < MAX_HAND) cands.push({ s: sc(90), kind: 'cast', card, support }); continue; }
+          if (c.compass) { if (oppDeck.length && oppHandCards.length < MAX_HAND && deckOk(oppDeck.length - 1)) cands.push({ s: sc(90), kind: 'cast', card, support }); continue; }
           if (c.graveToMana) { if (oppGrave.some(g => g !== card)) cands.push({ s: sc(85), kind: 'cast', card, support }); continue; }
-          if (c.draw) { if (oppDeck.length && oppHandCards.length < MAX_HAND - 1) cands.push({ s: sc(free - cost >= 1 ? 80 : 40), kind: 'cast', card, support }); continue; }
+          if (c.draw) { if (oppDeck.length && oppHandCards.length < MAX_HAND - 1 && deckOk(oppDeck.length - c.draw)) cands.push({ s: sc(free - cost >= 1 ? 80 : 40), kind: 'cast', card, support }); continue; }
           if (c.reshuffleDraw) {
             const others = oppHandCards.filter(x => x !== card);
             const hold = others.some(x => getCardType(x) === 'ace' || oppHandCards.some(a => a.evolveFrom === x.id));
-            if (oppDeck.length && (smart ? (others.length <= 1 && !hold) : others.length <= 3)) cands.push({ s: sc(65), kind: 'cast', card, support });
+            const refill = smart && oppDeck.length <= 5 && others.length >= 3 && !deckOk(oppDeck.length - 1);   // 山札が少ないときは、手札を山札に戻せる、この効果で補う
+            if (oppDeck.length && (smart ? ((others.length <= 1 && !hold) || refill) : others.length <= 3) && deckOk(oppDeck.length + others.length - c.reshuffleDraw)) cands.push({ s: sc(refill ? 92 : 65), kind: 'cast', card, support });
             continue;
           }
           if (c.atkBuff) {
@@ -3254,6 +3262,7 @@
             if (card.enter && card.enter.draw && oppDeck.length) v += 22;
             if (card.enter && card.enter.summonRace && oppDeck.some(x => getCardType(x) === 'normal' && (x.tags || []).includes('type_unit') && (x.tags || []).includes(card.enter.summonRace) && cardAtk(x) <= card.enter.maxAtk) && oppSlot()) v += 34;
           }
+          if (card.enter && (card.enter.draw || card.enter.summonRace) && !deckOk(oppDeck.length - (card.enter.draw || 1))) v -= 80;   // 山札が危ないときは、登場時に山札を減らすユニットを後回しにする
           cands.push({ s: sc(v), kind: 'unit', card, slot });
         }
       }
