@@ -1652,3 +1652,6 @@ select.friend-search option{background:#0b1933;color:#fff}
 .pack-promo-buy.maint { filter: brightness(0.4) saturate(0.4); cursor: not-allowed; }
 .pack-maint-note { flex-basis: 100%; text-align: center; color: #c0264f; font-weight: 800; font-size: 1.05rem; letter-spacing: 0.08em; }
 .pack-promo-foot { flex-wrap: wrap; }
+
+/* 長い文章の窓は、中をスクロール(スワイプ)できる */
+.dialog-message { max-height: 62vh; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; padding: 0 6px; }

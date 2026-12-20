@@ -2028,13 +2028,13 @@ function renderPackList() {
 // 排出率の説明文
 function packRatesText(pack) {
   const R = PACK_RULES;
-  const line = (rates) => RARITIES.filter(k => rates[k] > 0).map(k => k + ' ' + rates[k] + '%').join(' / ');
-  return '第' + pack.number + '弾 排出率\n1パック ' + R.size + '枚入り(同じカードが重なることもあります)\n\n' +
-    '1〜' + (R.rareSlot - 1) + '枚目・' + R.size + '枚目\n' + line(R.normal) + '\n\n' +
-    R.rareSlot + '枚目(レア枠)\n' + line(R.rare) + '\n\n' +
-    '開けるたびに ' + R.godChance + '% で、ゴッドパックに!\n全部の枠が ' + line(R.god) + '\n\n' +
-    'レアリティ: エーススペック・アニマ=UR / それ以外はコスト 0〜3=C、4〜5=R、6〜8=SR、9以上=SSR\n' +
-    '※ その弾に入っていないレアリティが出たときは、1つ下のレアリティから選びます。';
+  const cards = packCards(pack.number).slice().sort((x, y) => x.number - y.number);
+  const out = ['第' + pack.number + '弾 排出率'];
+  ['UR', 'SSR', 'SR', 'R', 'C'].forEach(k => {
+    const names = cards.filter(c => cardRarity(c) === k).map(c => c.name);
+    out.push('\n' + k + ' ' + R.normal[k] + '%\n' + (names.length ? names.join('、') : '(収録なし)'));
+  });
+  return out.join('\n');
 }
 
 // パック(ボックスは、そのパックを10個)を買って、バッグに入れる
