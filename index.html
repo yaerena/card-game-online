@@ -382,17 +382,23 @@
   </div>
  </section>
  <section class="mypage-overlay hidden" id="cpuScreen" aria-modal="true" role="dialog" aria-labelledby="cpuTitle">
-  <div class="mypage-card mission-card cpu-card">
+  <div class="mypage-card room-card cpu-room">
    <button class="close-mypage" id="closeCpu" type="button" aria-label="閉じる">×</button>
-   <div class="cpu-eyebrow">VS COMPUTER</div>
    <h2 id="cpuTitle">CPU戦</h2>
-   <div class="field-label">強さを選ぶ</div>
-   <div class="cpu-levels" id="cpuLevels"></div>
-   <div class="field-label">相手のデッキを選ぶ</div>
-   <div class="cpu-deck-list" id="cpuDecks"></div>
-   <p class="field-help" id="cpuReward"></p>
-   <div class="mail-actions">
-    <button type="button" class="cpu-start" id="cpuStart">対戦開始</button>
+   <div class="room-view">
+    <div class="room-col">
+     <div class="room-block"><div class="room-block-title">強さ</div>
+      <div class="cpu-lv-row" id="cpuLevels"></div></div>
+     <div class="room-block"><div class="room-block-title">相手のデッキ</div>
+      <div class="cpu-deck-col" id="cpuDecks"></div></div>
+     <p class="field-help" id="cpuReward"></p>
+     <button type="button" class="cpu-start" id="cpuStart">対戦開始</button>
+     <p class="room-deck" id="cpuMessage"></p>
+    </div>
+    <div class="room-col">
+     <div class="room-block"><div class="room-block-title">自分の編成</div>
+      <div class="cpu-deck-col" id="cpuMyDecks"></div></div>
+    </div>
    </div>
   </div>
  </section>

@@ -217,9 +217,11 @@ const SLEEVES = [
 // ===== CPU戦 =====
 // 強さ(reward: 勝ったときにもらえる夢晶石)
 const CPU_LEVELS = [
-  { id: 'easy', name: 'かんたん', en: 'EASY', stars: 1, reward: 50, desc: 'ときどき別の手を選ぶ、ゆったりした相手。はじめての対戦に。' },
-  { id: 'normal', name: 'ふつう', en: 'NORMAL', stars: 2, reward: 100, desc: 'カードの能力を読んで、順番を考えて動く。' },
-  { id: 'hard', name: 'むずかしい', en: 'HARD', stars: 3, reward: 300, desc: 'サーチ・ドロー・マナ加速を組み合わせて、スタンバイラインも使いこなす。' }
+  { id: 'one', name: 'Lv.1', no: 1, reward: 50 },
+  { id: 'two', name: 'Lv.2', no: 2, reward: 80 },
+  { id: 'three', name: 'Lv.3', no: 3, reward: 120 },
+  { id: 'four', name: 'Lv.4', no: 4, reward: 200 },
+  { id: 'five', name: 'Lv.5', no: 5, reward: 300 }
 ];
 // CPUが使うデッキ(cards: { カードid: 枚数 }。通常50枚 + エーススペック1枚 + アニマ1枚 = 52枚)
 // 新しいデッキは、この一覧に足すと、CPU戦の相手の選択肢とランダムに加わります。

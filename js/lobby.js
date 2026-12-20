@@ -2474,55 +2474,75 @@ function setBadge(name, on) {
 }
 
 // ===== CPU戦 =====
-let cpuLevel = 'normal', cpuDeck = 'random';
-function renderCpuChoices() {
+let cpuLevel = 'three', cpuDeck = 'random';
+let cpuMyDeckId = null;
+async function renderCpuChoices() {
   const mkEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-  // 強さ: 大きなタイルに、名前・星・説明・報酬を載せる
+  // 強さ: Lv.1〜5 のボタン
   const lv = $('cpuLevels'); lv.textContent = '';
   CPU_LEVELS.forEach(l => {
-    const b = mkEl('button', 'cpu-level lv-' + l.id + (l.id === cpuLevel ? ' active' : ''));
+    const b = mkEl('button', 'cpu-lv' + (l.id === cpuLevel ? ' active' : ''), l.name);
     b.type = 'button';
-    b.append(mkEl('span', 'cl-en', l.en), mkEl('span', 'cl-name', l.name));
-    const stars = mkEl('span', 'cl-stars');
-    for (let i = 1; i <= 3; i++) stars.appendChild(mkEl('i', i <= l.stars ? 'on' : '', '★'));
-    b.append(stars, mkEl('span', 'cl-desc', l.desc));
-    const rw = mkEl('span', 'cl-reward');
-    rw.innerHTML = cpuDone[l.id] ? '<b class="cl-done">本日獲得済み</b>' : '<img class="gem-icon" src="images/gem.png" alt=""> ' + l.reward;
-    b.appendChild(rw);
+    if (cpuDone[l.id]) b.appendChild(mkEl('small', '', '獲得済'));
     b.addEventListener('click', () => { cpuLevel = l.id; renderCpuChoices(); });
     lv.appendChild(b);
   });
-  // 相手のデッキ: エースの絵を飾ったタイル
+  // 相手のデッキ
   const dk = $('cpuDecks'); dk.textContent = '';
-  [{ id: 'random', name: 'ランダム', desc: 'おまかせ(むずかしいは、コンボデッキ)' }].concat(CPU_DECKS).forEach(d => {
-    const b = mkEl('button', 'cpu-deck' + (d.id === cpuDeck ? ' active' : ''));
+  [{ id: 'random', name: 'ランダム' }].concat(CPU_DECKS).forEach(d => {
+    const b = mkEl('button', 'cpu-pick' + (d.id === cpuDeck ? ' active' : ''), d.name);
     b.type = 'button';
-    const art = mkEl('span', 'cd-art');
-    const ace = d.cards && CARDS.find(c => d.cards[c.id] && getCardType(c) === 'ace');
-    if (ace && ace.image) art.style.backgroundImage = 'url("' + ace.image + '")';
-    else art.textContent = d.id === 'random' ? '?' : (ace ? ace.name.slice(0, 2) : '');
-    const txt = mkEl('span', 'cd-text');
-    txt.append(mkEl('span', 'cd-name', d.name), mkEl('span', 'cd-desc', d.desc || ''));
-    b.append(art, txt);
     b.addEventListener('click', () => { cpuDeck = d.id; renderCpuChoices(); });
     dk.appendChild(b);
   });
   const cur = CPU_LEVELS.find(l => l.id === cpuLevel);
-  $('cpuReward').textContent = cpuDone[cpuLevel] ? '「' + cur.name + '」の報酬は、今日はもう受け取りました(1日1回)。' : '勝つと、夢晶石を' + cur.reward + '個もらえます(1日1回)。';
+  $('cpuReward').textContent = cpuDone[cpuLevel] ? cur.name + ' の報酬は、今日はもう受け取りました(1日1回)。' : cur.name + ' に勝つと、夢晶石を' + cur.reward + '個もらえます(1日1回)。';
+  await renderCpuMyDecks();
+}
+// 右側: 自分の編成を選ぶ(選んだ編成で対戦する)
+async function renderCpuMyDecks() {
+  const box = $('cpuMyDecks');
+  await loadDeckList();
+  if (cpuMyDeckId === null && window.getCurrentDeckId) cpuMyDeckId = await window.getCurrentDeckId();
+  box.textContent = '';
+  if (!deckList.length) { box.textContent = '編成がありません。'; return; }
+  deckList.forEach(d => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cpu-pick cpu-mydeck' + (String(d.id) === String(cpuMyDeckId) ? ' active' : '');
+    const art = document.createElement('span');
+    art.className = 'cd-art';
+    const name = document.createElement('span');
+    name.textContent = d.name;
+    b.append(art, name);
+    b.addEventListener('click', async () => {
+      cpuMyDeckId = d.id;
+      if (window.setCurrentDeckId) await window.setCurrentDeckId(d.id);
+      renderCpuMyDecks();
+    });
+    box.appendChild(b);
+    if (window.getDeck) window.getDeck(d.id).then(ids => {   // 編成のエーススペックの絵を飾る
+      const ace = (ids || []).map(id => CARDS.find(c => c.id === id)).find(c => c && getCardType(c) === 'ace');
+      if (ace && ace.image) art.style.backgroundImage = 'url("' + ace.image + '")';
+      else art.textContent = ace ? ace.name.slice(0, 1) : '';
+    });
+  });
 }
 let cpuDone = {};
 async function openCpuScreen() {
-  cpuDone = {};
-  renderCpuChoices(); $('cpuScreen').classList.remove('hidden');
+  cpuDone = {}; cpuMyDeckId = null;
+  $('cpuMessage').textContent = '';
+  $('cpuScreen').classList.remove('hidden');
+  renderCpuChoices();
   if (window.getCpuRewardsToday) { cpuDone = await window.getCpuRewardsToday(); renderCpuChoices(); }
 }
 $('closeCpu').addEventListener('click', () => $('cpuScreen').classList.add('hidden'));
 $('cpuStart').addEventListener('click', async () => {
-  const deckId = await window.getCurrentDeckId();
+  const deckId = cpuMyDeckId !== null ? cpuMyDeckId : await window.getCurrentDeckId();
   const myIds = deckId === null ? [] : await window.getDeck(deckId);
   $('cpuScreen').classList.add('hidden');
   await loadDeckList();
-  const sleeve = ((deckList.find(d => d.id === String(deckId)) || {}).sleeve) || null;   // 現在の編成に設定されたスリーブ
+  const sleeve = ((deckList.find(d => d.id === String(deckId)) || {}).sleeve) || null;   // 選んだ編成に設定されたスリーブ
   if (window.startCpuBattle) window.startCpuBattle({ level: cpuLevel, cpuDeck, myIds, sleeve });
 });
 

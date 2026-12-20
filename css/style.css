@@ -1687,3 +1687,17 @@ select.friend-search option{background:#0b1933;color:#fff}
 .cpu-deck .cd-desc { font-size: .78rem; color: #c9d8ee; line-height: 1.4; }
 .cpu-start { display: block; margin: 6px auto 0; padding: 12px 60px; border: 2px solid #f4d99a; border-radius: 99px; background: linear-gradient(180deg, #4a5ccc, #27338a); color: #fff; font: inherit; font-size: 1.2rem; font-weight: 900; letter-spacing: .3em; cursor: pointer; box-shadow: 0 0 18px #6f86ff66; }
 .cpu-start:hover { filter: brightness(1.15); }
+
+/* ===== CPU戦(ルームマッチ風) ===== */
+.cpu-room { width: min(980px, 95vw); }
+.cpu-lv-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.cpu-lv { position: relative; padding: 14px 4px; border: 2px solid #a9c9ed; border-radius: 12px; background: rgba(169,201,237,.14); color: #fff; font: inherit; font-weight: 900; font-size: 1.1rem; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.cpu-lv small { font-size: .6rem; font-weight: 700; color: #9fb4d4; }
+.cpu-lv:hover { background: rgba(169,201,237,.3); }
+.cpu-lv.active { border-color: #f4d99a; background: rgba(244,217,154,.25); box-shadow: 0 0 14px #f4d99a66; }
+.cpu-deck-col { display: flex; flex-direction: column; gap: 8px; }
+.cpu-pick { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 2px solid #a9c9ed; border-radius: 12px; background: rgba(169,201,237,.14); color: #fff; font: inherit; font-weight: 800; text-align: left; cursor: pointer; }
+.cpu-pick:hover { background: rgba(169,201,237,.3); }
+.cpu-pick.active { border-color: #f4d99a; background: rgba(244,217,154,.22); box-shadow: 0 0 12px #f4d99a55; }
+.cpu-pick .cd-art { flex: 0 0 38px; height: 53px; border-radius: 5px; border: 1.5px solid #c9b27a; background: #2b2f66 center / cover no-repeat; display: flex; align-items: center; justify-content: center; color: #f4d99a; }
+.cpu-room .cpu-start { margin: 10px 0 0; width: 100%; padding: 14px; letter-spacing: .3em; }

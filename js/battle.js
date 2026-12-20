@@ -3056,7 +3056,9 @@
   //   ・アニマは、エースがいればオリジンにして、いなければユニットとして出す  ・チェーンは、余ったマナでセットしておく
   //   ・アタックは、倒せるユニットがいればそれを、危ないときはライフを選ぶ
   // CPUの強さ: 1=かんたん(思いつきで動く) / 2=ふつう(カードを読んで順番を考える) / 3=むずかしい(サーチ・ドロー・マナ加速・スタンバイなどを組み合わせて、コンボを狙う)
-  const cpuTier = () => !cpuGame ? 0 : ({ easy: 1, normal: 2, hard: 3 }[cpuGame.level] || 1);
+  const cpuLevelNo = () => !cpuGame ? 0 : ({ one: 1, two: 2, three: 3, four: 4, five: 5 }[cpuGame.level] || 1);
+  // Lv.1〜2=1(思いつきで動く) / Lv.3=2(カードを読んで考える) / Lv.4〜5=3(コンボを狙う。Lv.4は、ときどき最善手を外す)
+  const cpuTier = () => { const n = cpuLevelNo(); return n === 0 ? 0 : n <= 2 ? 1 : n === 3 ? 2 : 3; };
   const oppUnitsAll = () => ['attack', 'standby'].flatMap(z => oppField[z]).filter(Boolean);
   const oppAce = () => oppUnitsAll().find(e => getCardType(e.card) === 'ace') || null;
   const oppAceBase = (c) => oppUnitsAll().some(e => e.card.id === c.id);
@@ -3157,7 +3159,7 @@
       const free = oppFree().length;
       const ace = oppAce();
       const cands = [];
-      const sc = (v) => (smart ? v : noisy ? v * (0.6 + Math.random() * 0.8) : rnd());
+      const sc = (v) => (smart ? (cpuLevelNo() === 4 ? v * (0.82 + Math.random() * 0.36) : v) : noisy ? v * (0.6 + Math.random() * 0.8) : rnd());
       const readyAttackers = () => oppField.attack.filter(e => e && !e.rested && !e.sick);
       // このカードを使った残りのマナで、手札からどれだけ使えるか(多いほど、マナを無駄にしない)
       const fillBonus = (cost) => {
@@ -3404,6 +3406,7 @@
     for (const i of order) {            // アタックできるのは、アタックラインのユニットだけ
       const entry = oppField.attack[i];
       if (!entry || entry.rested || entry.sick) continue;
+      if (cpuLevelNo() === 1 && Math.random() < 0.35) continue;   // Lv.1は、ときどきアタックしない
       const box = document.getElementById('oppAttack');
       const el = box.children[i];
       // こちらの挑発・守護: 挑発がいればそのユニットだけ、守護がいればライフ以外(ユニット)を攻撃する
@@ -3503,8 +3506,8 @@
   // CPU戦: cfg = { level, cpuDeck('random'か、CPU_DECKS の id), myIds(自分の編成のカードid) }
   window.startCpuBattle = (cfg) => {
     clearShattered();
-    const level = CPU_LEVELS.find(l => l.id === cfg.level) || CPU_LEVELS[1];
-    const decks = cfg.cpuDeck === 'random' ? CPU_DECKS.filter(d => cfg.level === 'hard' ? d.hardOnly : !d.hardOnly) : CPU_DECKS.filter(d => d.id === cfg.cpuDeck);   // ランダム: むずかしいは、コンボデッキ
+    const level = CPU_LEVELS.find(l => l.id === cfg.level) || CPU_LEVELS[2];
+    const decks = cfg.cpuDeck === 'random' ? CPU_DECKS.filter(d => ['four', 'five'].includes(cfg.level) ? d.hardOnly : !d.hardOnly) : CPU_DECKS.filter(d => d.id === cfg.cpuDeck);   // ランダム: むずかしいは、コンボデッキ
     const deck = (decks.length ? decks : CPU_DECKS)[Math.floor(Math.random() * (decks.length || CPU_DECKS.length))];
     const oppIds = [];
     Object.keys(deck.cards).forEach(id => { for (let i = 0; i < deck.cards[id]; i++) oppIds.push(id); });
