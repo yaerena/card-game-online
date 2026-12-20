@@ -2032,7 +2032,7 @@ function packRatesText(pack) {
   const out = ['第' + pack.number + '弾 排出率'];
   ['UR', 'SSR', 'SR', 'R', 'C'].forEach(k => {
     const names = cards.filter(c => cardRarity(c) === k).map(c => c.name);
-    out.push('\n' + k + ' ' + R.normal[k] + '%\n' + (names.length ? names.join('、') : '(収録なし)'));
+    out.push('\n' + k + ' ' + R.normal[k] + '%\n' + (names.length ? names.map(n => '・' + n).join('\n') : '(収録なし)'));
   });
   return out.join('\n');
 }
