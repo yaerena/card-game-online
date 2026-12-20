@@ -1,167 +1,151 @@
 /* ============================================================
-   スマホ用の追加スタイル
-   - style.css(PC用)のあとに読み込む。PCの広い画面には当たらない条件だけで書いてある
-   - 条件の考え方
-       (max-height:520px)  = 横持ちのスマホ(高さが足りない)
-       (max-width:600px)   = 縦持ちのスマホ
-       (hover:none)and(pointer:coarse) = 指で触る端末
+   スマホ用の追加スタイル(style.css のあとに読み込む)
+   - js/mobile.js が <html data-display="phone"> を付けたときだけ効く(PC表示には影響しない)
+   - スマホ表示は横向き専用。縦向きのときは #rotateGuard の案内を全画面で出す
    ============================================================ */
 
-/* ---------- 指で触る端末の共通 ---------- */
-@media (hover: none) and (pointer: coarse) {
-  html { -webkit-text-size-adjust: 100%; }
-  /* ダブルタップで拡大されないようにする */
-  .menu-btn, .deck-edit-save, .dialog-btn, .shop-tab, .shop-category, .tag-chip,
-  .friend-row-btn, .friend-tab, .smith-tab, .deck-add-btn, .zukan-item {
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-  }
-  /* 指で触ったあとにホバーで浮いたままにならないようにする */
-  .menu-btn:hover, .mission-claim:hover:not(:disabled) { transform: none; filter: none; }
-  /* バトル画面: スマホのブラウザは、アドレスバーを除いた高さ(dvh)で枠をおさめる */
-  .battle-stage { width: min(100vw, calc(100dvh * 16 / 9)); }
+/* ---------- 横向きにしてくださいの案内 ---------- */
+#rotateGuard { display: none; position: fixed; inset: 0; z-index: 9999; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; background: rgba(5, 12, 28, 0.97); color: #f4d99a; text-align: center; }
+#rotateGuard p { margin: 0; font-size: 1.15rem; font-weight: 800; }
+#rotateGuard .rg-icon { font-size: 3.4rem; line-height: 1; animation: rg-spin 2.4s ease-in-out infinite; }
+#rotateGuard button { padding: 10px 20px; border: 2px solid #f4d99a; border-radius: 10px; background: linear-gradient(180deg, #2a4d8f, #1a2f5c); color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+#rotateGuard button[hidden] { display: none; }
+#rotateGuard .rg-sub { border-color: #a9c9ed; background: rgba(169, 201, 237, 0.18); color: #cfe1ff; font-size: 0.85rem; font-weight: 700; }
+@keyframes rg-spin { 0%, 25% { transform: rotate(0deg); } 65%, 100% { transform: rotate(90deg); } }
+@media (orientation: portrait) {
+  html[data-display="phone"] #rotateGuard { display: flex; }
 }
 
-/* ---------- バトル画面は横持ち専用: 縦のときは案内を出す ---------- */
-@media (orientation: portrait) and (max-width: 900px) {
-  #battleScreen:not(.hidden)::after {
-    content: "スマホを横向きにして\Aバトルをお楽しみください";
-    white-space: pre-line;
-    position: absolute;
-    inset: 0;
-    z-index: 500;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
-    background: rgba(5, 12, 28, 0.94);
-    color: #f4d99a;
-    font-size: 1.15rem;
-    font-weight: 800;
-    line-height: 1.8;
-    text-align: center;
-  }
-}
+/* ---------- スマホ表示(横向き前提): 全体を小さめに ---------- */
+html[data-display="phone"] { -webkit-text-size-adjust: 100%; }
+html[data-display="phone"] .menu-btn,
+html[data-display="phone"] .deck-edit-save,
+html[data-display="phone"] .dialog-btn,
+html[data-display="phone"] .shop-tab,
+html[data-display="phone"] .shop-category,
+html[data-display="phone"] .tag-chip,
+html[data-display="phone"] .friend-row-btn,
+html[data-display="phone"] .zukan-item { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+html[data-display="phone"] .menu-btn:hover { transform: none; filter: none; }
 
-/* ---------- 横持ち・縦持ちどちらでも、画面が狭いとき(余白や文字を小さめにする) ---------- */
-@media (max-height: 520px), (max-width: 600px) {
-  /* 重なって出る窓 */
-  .mypage-overlay { padding: 8px; }
-  .mypage-card { max-height: 94vh; max-height: 94dvh; padding: 14px 18px; border-radius: 14px; }
-  .mypage-card h2 { margin: 0 0 10px; font-size: 1.15rem; }
-  .close-mypage { top: 4px; right: 8px; }
-  .mypage-preview { margin-bottom: 10px; padding: 8px; }
-  .large-avatar { width: 48px; height: 48px; font-size: 22px; }
-  .avatar-option { height: 40px; font-size: 1.3rem; }
-  .mission-card { max-height: 94vh; max-height: 94dvh; }
-  .mission-item { padding: 10px; }
-  .card-filter-box { max-height: 94vh; max-height: 94dvh; padding: 16px 18px; gap: 10px; border-radius: 16px; }
-  .card-filter-body { min-height: 100px; }
-  .dialog-box { gap: 12px; }
-  .dialog-btn { min-width: 100px; padding: 8px 14px; }
-  .room-card { max-height: 96vh; max-height: 96dvh; padding: 14px 18px; }
-  .room-slot { min-height: 140px; }
-  .room-list { max-height: 50vh; }
-  .friend-tab { min-width: 0; flex: 1; padding: 8px 12px; }
+/* ロビー */
+html[data-display="phone"] { --logo-w: 60px; }
+html[data-display="phone"] .lobby { min-height: 100vh; min-height: 100dvh; }
+html[data-display="phone"] .lobby-logo { left: 10px; top: 2px; }
+html[data-display="phone"] .topbar { height: 52px; padding: 5px 12px; }
+html[data-display="phone"] .avatar { width: 36px; height: 36px; font-size: 17px; }
+html[data-display="phone"] .profile { gap: 8px; }
+html[data-display="phone"] .profile-button { padding: 3px 12px 3px 5px; }
+html[data-display="phone"] .player-name { font-size: 0.85rem; }
+html[data-display="phone"] .currency { min-width: 80px; padding: 3px 10px; }
+html[data-display="phone"] .gem-icon { width: 20px; height: 20px; }
+html[data-display="phone"] .gem-count { font-size: 0.85rem; }
+html[data-display="phone"] .mail-btn { width: 32px; height: 32px; }
+html[data-display="phone"] .right-panel { top: calc(50% + 26px); right: 14px; transform: translateY(-50%); gap: 6px; width: min(44%, 400px); }
+html[data-display="phone"] .menu-btn { min-height: 40px; padding: 4px 12px; font-size: 0.95rem; letter-spacing: 0.04em; border-radius: 10px; }
+html[data-display="phone"] .small-row { gap: 6px; }
+html[data-display="phone"] .small-row .menu-btn { min-height: 36px; font-size: 0.8rem; padding: 4px 6px; }
+html[data-display="phone"] .back { min-height: 36px; }
+html[data-display="phone"] .menu-title { font-size: 0.95rem; margin: 0; }
+html[data-display="phone"] .welcome { display: none; }
+html[data-display="phone"] .test-btn { left: 10px; bottom: 8px; }
 
-  /* デッキ一覧 */
-  #deckScreen { padding: 10px 16px; }
-  #deckScreen h2 { font-size: 20px; }
-  .deck-screen-head { margin-bottom: 10px; }
-  .deck-add-btn { padding: 6px 14px; }
-  .deck-list { max-width: none; margin-right: 0; }
-  #deckScreen .deck-list { padding-bottom: 56px; }
-  .deck-item { gap: 12px; padding: 6px 12px; }
-  .deck-cover { width: 44px; }
-  .deck-name { margin-left: 10px; font-size: 16px; }
-  .deck-buttons { gap: 8px; }
-  .deck-buttons button { padding: 8px 14px; font-size: 14px; }
-  #backToLobby { right: 16px; bottom: 10px; padding: 8px 20px; font-size: 14px; }
+/* 重なって出る窓 */
+html[data-display="phone"] .mypage-overlay { padding: 6px; }
+html[data-display="phone"] .mypage-card { max-height: 94vh; max-height: 94dvh; padding: 12px 18px; border-radius: 12px; }
+html[data-display="phone"] .mypage-card h2 { margin: 0 0 8px; font-size: 1.1rem; }
+html[data-display="phone"] .close-mypage { top: 2px; right: 8px; font-size: 1.5rem; }
+html[data-display="phone"] .mypage-preview { margin-bottom: 8px; padding: 6px; }
+html[data-display="phone"] .large-avatar { width: 44px; height: 44px; font-size: 20px; }
+html[data-display="phone"] .name-input { height: 38px; }
+html[data-display="phone"] .field-label { margin: 10px 0 6px; }
+html[data-display="phone"] .avatar-option { height: 38px; font-size: 1.2rem; }
+html[data-display="phone"] .mypage-actions button { min-height: 38px; }
+html[data-display="phone"] .google-link-btn { min-height: 38px; }
+html[data-display="phone"] .mission-card { max-height: 94vh; max-height: 94dvh; }
+html[data-display="phone"] .mission-item { padding: 8px; }
+html[data-display="phone"] .card-filter-box { max-height: 94vh; max-height: 94dvh; padding: 14px 18px; gap: 8px; border-radius: 14px; }
+html[data-display="phone"] .card-filter-body { min-height: 90px; }
+html[data-display="phone"] .dialog-box { gap: 10px; }
+html[data-display="phone"] .dialog-btn { min-width: 90px; padding: 7px 12px; }
+html[data-display="phone"] .room-card { max-height: 96vh; max-height: 96dvh; padding: 12px 18px; }
+html[data-display="phone"] .room-slot { min-height: 120px; }
+html[data-display="phone"] .room-list { max-height: 50vh; }
+html[data-display="phone"] .friend-tab { min-width: 0; flex: 1; padding: 6px 12px; }
+html[data-display="phone"] .tut-coach { top: 36px; padding: 6px 12px; }
+html[data-display="phone"] .tut-coach-text { font-size: 12px; }
 
-  /* デッキ編集・図鑑・ショップ・バッグ */
-  #deckEditScreen, #zukanScreen, #shopScreen, #bagScreen { padding: 10px 14px; }
-  .deck-edit-layout { grid-template-columns: minmax(200px, 40%) 1fr; gap: 12px; }
-  .deck-edit-left { padding: 10px; gap: 10px; }
-  .deck-top-row { gap: 8px; }
-  .deck-title { font-size: 1rem; margin-left: 0; }
-  .deck-grid { gap: 8px 6px; }
-  .deck-slot.special { width: 64px; flex: 0 0 64px; }
-  .deck-edit-right { gap: 8px; }
-  .deck-edit-search-row { gap: 8px; }
-  .card-search { padding: 7px 14px; }
-  .card-filter-btn { width: 38px; height: 38px; font-size: 1.3rem; }
-  .zukan-list,
-  .deck-edit-card-list.zukan-list { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 12px 8px; padding: 10px; }
-  .deck-edit-footer { gap: 10px; }
-  .deck-edit-save { padding: 7px 18px; }
-  .zoom-card { height: min(58vh, 126vw); }
-  .zoom-wrap { gap: 6px; }
-  .zoom-name { font-size: 1.1rem; }
-  .zoom-hint, .zoom-text { font-size: 0.78rem; }
-  .shop-layout { gap: 8px; }
-  .shop-tabs { flex-wrap: wrap; gap: 8px; padding-bottom: 8px; }
-  .shop-tab { min-width: 0; padding: 6px 14px; font-size: 0.85rem; }
-  .shop-categories { flex: 0 0 110px; }
-  .shop-category { padding: 10px 6px; font-size: 0.85rem; }
-  .shop-page { gap: 10px; }
-  .pack-list { flex: 0 0 190px; padding: 8px; gap: 8px; }
-  .pack-button.has-icon { height: 64px; }
-  .pb-title { font-size: 1.1rem; }
-  .pb-pack { width: 60px; top: 12px; }
-  .shop-grid { gap: 10px; padding: 10px; }
-  .shop-item { width: 110px; padding: 6px; }
-  .shop-item-image { height: 110px; }
-  .shop-item-image.sleeve-image { height: 130px; }
-  .bag-title { font-size: 1rem; }
-  .pp-banner { margin: 8px 8px 0; }
-  .pp-title { font-size: 1.9rem; }
-  .pp-kind { font-size: 1.1rem; }
-  .pp-eyebrow { font-size: 0.65rem; }
-  .pp-desc { margin-top: 6px; font-size: 0.75rem; line-height: 1.6; }
-  .pp-pill { margin-top: 6px; padding: 4px 12px; font-size: 0.75rem; }
-  .pp-count { margin-top: 6px; padding-top: 6px; font-size: 0.7rem; }
-  .pack-promo-foot { padding: 8px; }
+/* デッキ一覧 */
+html[data-display="phone"] #deckScreen { padding: 8px 16px; }
+html[data-display="phone"] #deckScreen h2 { font-size: 18px; }
+html[data-display="phone"] .deck-screen-head { margin-bottom: 8px; }
+html[data-display="phone"] .deck-add-btn { padding: 5px 12px; }
+html[data-display="phone"] .deck-list { max-width: none; margin-right: 0; }
+html[data-display="phone"] #deckScreen .deck-list { padding-bottom: 50px; }
+html[data-display="phone"] .deck-item { gap: 10px; padding: 5px 12px; }
+html[data-display="phone"] .deck-cover { width: 40px; }
+html[data-display="phone"] .deck-name { margin-left: 8px; font-size: 15px; }
+html[data-display="phone"] .deck-buttons { gap: 8px; }
+html[data-display="phone"] .deck-buttons button { padding: 6px 12px; font-size: 13px; }
+html[data-display="phone"] #backToLobby { right: 16px; bottom: 8px; padding: 6px 18px; font-size: 13px; }
 
-  /* チュートリアルの案内 */
-  .tut-coach { top: 40px; padding: 8px 12px; }
-  .tut-coach-text { font-size: 13px; }
-}
+/* デッキ編集・図鑑・ショップ・バッグ */
+html[data-display="phone"] #deckEditScreen,
+html[data-display="phone"] #zukanScreen,
+html[data-display="phone"] #shopScreen,
+html[data-display="phone"] #bagScreen { padding: 8px 14px; }
+html[data-display="phone"] .deck-edit-layout { grid-template-columns: minmax(200px, 40%) 1fr; gap: 12px; }
+html[data-display="phone"] .deck-edit-left { padding: 8px; gap: 8px; }
+html[data-display="phone"] .deck-top-row { gap: 8px; }
+html[data-display="phone"] .deck-title { font-size: 0.95rem; margin-left: 0; }
+html[data-display="phone"] .deck-grid { gap: 8px 6px; }
+html[data-display="phone"] .deck-slot.special { width: 60px; flex: 0 0 60px; }
+html[data-display="phone"] .deck-edit-right { gap: 6px; }
+html[data-display="phone"] .deck-edit-search-row { gap: 8px; }
+html[data-display="phone"] .card-search { padding: 6px 14px; }
+html[data-display="phone"] .card-filter-btn { width: 34px; height: 34px; font-size: 1.2rem; }
+html[data-display="phone"] .zukan-list,
+html[data-display="phone"] .deck-edit-card-list.zukan-list { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 10px 8px; padding: 8px; }
+html[data-display="phone"] .deck-edit-footer { gap: 10px; }
+html[data-display="phone"] .deck-edit-save { padding: 6px 16px; }
+html[data-display="phone"] .zoom-card { height: min(56vh, 126vw); }
+html[data-display="phone"] .zoom-wrap { gap: 4px; }
+html[data-display="phone"] .zoom-name { font-size: 1rem; }
+html[data-display="phone"] .zoom-hint,
+html[data-display="phone"] .zoom-text { font-size: 0.75rem; }
+html[data-display="phone"] .shop-layout { gap: 6px; }
+html[data-display="phone"] .shop-tabs { flex-wrap: wrap; gap: 6px; padding-bottom: 6px; }
+html[data-display="phone"] .shop-tab { min-width: 0; padding: 5px 12px; font-size: 0.8rem; }
+html[data-display="phone"] .shop-categories { flex: 0 0 104px; }
+html[data-display="phone"] .shop-category { padding: 8px 4px; font-size: 0.8rem; }
+html[data-display="phone"] .shop-page { gap: 10px; }
+html[data-display="phone"] .pack-list { flex: 0 0 180px; padding: 8px; gap: 8px; }
+html[data-display="phone"] .pack-button.has-icon { height: 58px; }
+html[data-display="phone"] .pb-title { font-size: 1rem; }
+html[data-display="phone"] .pb-pack { width: 54px; top: 10px; }
+html[data-display="phone"] .shop-grid { gap: 8px; padding: 8px; }
+html[data-display="phone"] .shop-item { width: 100px; padding: 5px; }
+html[data-display="phone"] .shop-item-image { height: 100px; }
+html[data-display="phone"] .shop-item-image.sleeve-image { height: 120px; }
+html[data-display="phone"] .bag-title { font-size: 0.95rem; }
+html[data-display="phone"] .pp-banner { margin: 6px 6px 0; }
+html[data-display="phone"] .pp-title { font-size: 1.7rem; }
+html[data-display="phone"] .pp-kind { font-size: 1rem; }
+html[data-display="phone"] .pp-eyebrow { font-size: 0.6rem; }
+html[data-display="phone"] .pp-desc { margin-top: 4px; font-size: 0.7rem; line-height: 1.5; }
+html[data-display="phone"] .pp-pill { margin-top: 4px; padding: 3px 10px; font-size: 0.7rem; }
+html[data-display="phone"] .pp-count { margin-top: 4px; padding-top: 4px; font-size: 0.65rem; }
+html[data-display="phone"] .pack-promo-foot { padding: 6px; }
 
-/* ---------- 横持ちのスマホ(高さが足りない)のロビーとバトル ---------- */
-@media (max-height: 520px) {
-  :root { --logo-w: 64px; }
-  .lobby-logo { left: 10px; top: 2px; }
-  .topbar { height: 56px; padding: 6px 12px; }
-  .avatar { width: 38px; height: 38px; font-size: 18px; }
-  .profile { gap: 8px; }
-  .profile-button { padding: 3px 12px 3px 5px; }
-  .player-name { font-size: 0.9rem; }
-  .currency { min-width: 84px; padding: 3px 10px; }
-  .gem-icon { width: 22px; height: 22px; }
-  .mail-btn { width: 34px; height: 34px; }
-  .right-panel { top: calc(50% + 28px); transform: translateY(-50%); gap: 8px; width: min(44%, 420px); }
-  .menu-btn { min-height: 46px; padding: 6px 14px; font-size: 1rem; border-radius: 12px; }
-  .small-row { gap: 8px; }
-  .small-row .menu-btn { min-height: 42px; font-size: 0.85rem; }
-  .back { min-height: 40px; }
-  .welcome { display: none; }
-  .test-btn { left: 10px; bottom: 8px; }
+/* 鍛冶屋 */
+html[data-display="phone"] .smith-head { padding: 6px 16px; }
+html[data-display="phone"] .smith-head h2 { font-size: 1.2rem; }
+html[data-display="phone"] .smith-back { padding: 5px 16px; font-size: 0.85rem; }
+html[data-display="phone"] .smith-nav { gap: 8px; padding: 6px 12px; }
+html[data-display="phone"] .smith-tab { padding: 8px 6px; font-size: 0.9rem; }
 
-  /* バトル画面の開発用ボタン・戻るボタンを小さくして、盤面をふさがないようにする */
-  .battle-dev { left: 6px; top: 6px; gap: 4px; flex-wrap: wrap; max-width: 60%; }
-  .battle-dev .menu-btn { min-height: 0; padding: 3px 8px; font-size: 10px; border-radius: 6px; }
-  .battle-exit { right: 6px; top: 6px; min-height: 0; padding: 3px 10px; font-size: 11px; }
-}
-
-/* ---------- 縦持ちのスマホ: 画面を上下に並べ替える ---------- */
-@media (max-width: 600px) and (orientation: portrait) {
-  .deck-edit-layout { grid-template-columns: 1fr; grid-template-rows: minmax(0, 42%) minmax(0, 1fr); }
-  .deck-item { flex-wrap: wrap; }
-  .shop-page { flex-direction: column; }
-  .shop-categories { flex: 0 0 auto; flex-direction: row; align-self: stretch; }
-  .shop-category { width: auto; flex: 1; padding: 8px 4px; }
-  .shop-category + .shop-category { margin-top: 0; margin-left: -2px; }
-  .pack-list { flex: 0 0 auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; }
-  .pack-button { flex: 0 0 210px; }
-  .mission-item { flex-wrap: wrap; }
-}
+/* バトル画面: 枠はアドレスバーを除いた高さにおさめる。開発用ボタンと戻るボタンは小さく */
+html[data-display="phone"] .battle-stage { width: min(100vw, calc(100vh * 16 / 9)); width: min(100vw, calc(100dvh * 16 / 9)); }
+html[data-display="phone"] .battle-dev { left: 6px; top: 6px; gap: 4px; flex-wrap: wrap; max-width: 60%; }
+html[data-display="phone"] .battle-dev .menu-btn { min-height: 0; padding: 3px 8px; font-size: 10px; border-radius: 6px; }
+html[data-display="phone"] .battle-exit { right: 6px; top: 6px; min-height: 0; padding: 3px 10px; font-size: 11px; }
