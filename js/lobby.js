@@ -2476,21 +2476,39 @@ function setBadge(name, on) {
 // ===== CPU戦 =====
 let cpuLevel = 'normal', cpuDeck = 'random';
 function renderCpuChoices() {
-  const mk = (box, items, current, onPick) => {
-    box.textContent = '';
-    items.forEach(it => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'cpu-choice' + (it.id === current ? ' active' : '');
-      b.textContent = it.name;
-      b.addEventListener('click', () => { onPick(it.id); renderCpuChoices(); });
-      box.appendChild(b);
-    });
-  };
-  mk($('cpuLevels'), CPU_LEVELS, cpuLevel, id => { cpuLevel = id; });
-  mk($('cpuDecks'), [{ id: 'random', name: 'ランダム' }].concat(CPU_DECKS), cpuDeck, id => { cpuDeck = id; });
-  const lv = CPU_LEVELS.find(l => l.id === cpuLevel);
-  $('cpuReward').textContent = cpuDone[cpuLevel] ? '「' + lv.name + '」の報酬は、今日はもう受け取りました(1日1回)。' : '勝つと、夢晶石を' + lv.reward + '個もらえます(1日1回)。';
+  const mkEl = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  // 強さ: 大きなタイルに、名前・星・説明・報酬を載せる
+  const lv = $('cpuLevels'); lv.textContent = '';
+  CPU_LEVELS.forEach(l => {
+    const b = mkEl('button', 'cpu-level lv-' + l.id + (l.id === cpuLevel ? ' active' : ''));
+    b.type = 'button';
+    b.append(mkEl('span', 'cl-en', l.en), mkEl('span', 'cl-name', l.name));
+    const stars = mkEl('span', 'cl-stars');
+    for (let i = 1; i <= 3; i++) stars.appendChild(mkEl('i', i <= l.stars ? 'on' : '', '★'));
+    b.append(stars, mkEl('span', 'cl-desc', l.desc));
+    const rw = mkEl('span', 'cl-reward');
+    rw.innerHTML = cpuDone[l.id] ? '<b class="cl-done">本日獲得済み</b>' : '<img class="gem-icon" src="images/gem.png" alt=""> ' + l.reward;
+    b.appendChild(rw);
+    b.addEventListener('click', () => { cpuLevel = l.id; renderCpuChoices(); });
+    lv.appendChild(b);
+  });
+  // 相手のデッキ: エースの絵を飾ったタイル
+  const dk = $('cpuDecks'); dk.textContent = '';
+  [{ id: 'random', name: 'ランダム', desc: 'おまかせ(むずかしいは、コンボデッキ)' }].concat(CPU_DECKS).forEach(d => {
+    const b = mkEl('button', 'cpu-deck' + (d.id === cpuDeck ? ' active' : ''));
+    b.type = 'button';
+    const art = mkEl('span', 'cd-art');
+    const ace = d.cards && CARDS.find(c => d.cards[c.id] && getCardType(c) === 'ace');
+    if (ace && ace.image) art.style.backgroundImage = 'url("' + ace.image + '")';
+    else art.textContent = d.id === 'random' ? '?' : (ace ? ace.name.slice(0, 2) : '');
+    const txt = mkEl('span', 'cd-text');
+    txt.append(mkEl('span', 'cd-name', d.name), mkEl('span', 'cd-desc', d.desc || ''));
+    b.append(art, txt);
+    b.addEventListener('click', () => { cpuDeck = d.id; renderCpuChoices(); });
+    dk.appendChild(b);
+  });
+  const cur = CPU_LEVELS.find(l => l.id === cpuLevel);
+  $('cpuReward').textContent = cpuDone[cpuLevel] ? '「' + cur.name + '」の報酬は、今日はもう受け取りました(1日1回)。' : '勝つと、夢晶石を' + cur.reward + '個もらえます(1日1回)。';
 }
 let cpuDone = {};
 async function openCpuScreen() {

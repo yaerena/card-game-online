@@ -217,16 +217,16 @@ const SLEEVES = [
 // ===== CPU戦 =====
 // 強さ(reward: 勝ったときにもらえる夢晶石)
 const CPU_LEVELS = [
-  { id: 'easy', name: 'かんたん', reward: 50 },
-  { id: 'normal', name: 'ふつう', reward: 100 },
-  { id: 'hard', name: 'むずかしい', reward: 300 }
+  { id: 'easy', name: 'かんたん', en: 'EASY', stars: 1, reward: 50, desc: 'ときどき別の手を選ぶ、ゆったりした相手。はじめての対戦に。' },
+  { id: 'normal', name: 'ふつう', en: 'NORMAL', stars: 2, reward: 100, desc: 'カードの能力を読んで、順番を考えて動く。' },
+  { id: 'hard', name: 'むずかしい', en: 'HARD', stars: 3, reward: 300, desc: 'サーチ・ドロー・マナ加速を組み合わせて、スタンバイラインも使いこなす。' }
 ];
 // CPUが使うデッキ(cards: { カードid: 枚数 }。通常50枚 + エーススペック1枚 + アニマ1枚 = 52枚)
 // 新しいデッキは、この一覧に足すと、CPU戦の相手の選択肢とランダムに加わります。
 const CPU_DECKS = [
-  { id: 'cpu_starter', name: 'スターターデッキ', cards: SHOP_ITEMS.find(i => i.id === 'starter_deck').cards },
+  { id: 'cpu_starter', name: 'スターターデッキ', desc: 'ユニットを並べて攻める、基本のデッキ。', cards: SHOP_ITEMS.find(i => i.id === 'starter_deck').cards },
   // サーチ・ドロー・マナ加速・手札の入れ替えを組み合わせる、むずかしいCPU用のデッキ(「ランダム」で、むずかしいを選ぶと、このデッキになる)
-  { id: 'cpu_combo', name: 'コンボデッキ', hardOnly: true, cards: {
+  { id: 'cpu_combo', name: 'コンボデッキ', desc: 'サーチやマナ加速で手札を整える、技巧派のデッキ。', hardOnly: true, cards: {
     card_001: 4, card_002: 4, card_003: 4, card_004: 4, card_005: 4, card_006: 4, card_007: 4,
     card_008: 1, card_009: 1,
     card_010: 3, card_013: 4, card_014: 2, card_016: 2, card_021: 2, card_022: 3, card_015: 2, card_029: 4 } }

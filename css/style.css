@@ -1658,3 +1658,32 @@ select.friend-search option{background:#0b1933;color:#fff}
 
 .dialog-message.left { text-align: left; }
 .dialog-message.left { width: 100%; box-sizing: border-box; padding: 0 14px; }
+
+/* ===== CPU戦の選択画面 ===== */
+.cpu-card { width: min(920px, 94vw); max-width: none; background: radial-gradient(120% 100% at 50% 0%, #26306e, #101634 70%); border: 1px solid #c9b27a; }
+.cpu-eyebrow { text-align: center; letter-spacing: 0.4em; font-size: 0.78rem; color: #f4d99a; opacity: 0.9; }
+.cpu-card h2 { text-align: center; font-size: 2rem; margin: 2px 0 12px; letter-spacing: 0.2em; }
+.cpu-levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 8px 0 18px; }
+.cpu-level { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 12px 14px; border: 2px solid rgba(169,201,237,.35); border-radius: 14px; background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.02)); color: #fff; font: inherit; cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s; }
+.cpu-level:hover { transform: translateY(-3px); }
+.cpu-level .cl-en { font-size: .72rem; letter-spacing: .3em; color: #a9c9ed; }
+.cpu-level .cl-name { font-size: 1.5rem; font-weight: 900; letter-spacing: .1em; }
+.cpu-level .cl-stars { font-size: 1.3rem; letter-spacing: .15em; color: #4a557f; }
+.cpu-level .cl-stars i { font-style: normal; }
+.cpu-level .cl-stars i.on { color: #f4d99a; text-shadow: 0 0 8px #f4d99a99; }
+.cpu-level .cl-desc { font-size: .8rem; line-height: 1.5; color: #d6e3f7; text-align: center; min-height: 3.6em; }
+.cpu-level .cl-reward { margin-top: 4px; padding: 3px 14px; border-radius: 99px; background: rgba(0,0,0,.35); font-weight: 800; color: #f4d99a; display: inline-flex; align-items: center; gap: 4px; }
+.cpu-level .cl-done { color: #9ab; font-size: .8rem; }
+.cpu-level.lv-easy.active { border-color: #7fd6a2; box-shadow: 0 0 18px #7fd6a280, inset 0 0 20px #7fd6a222; }
+.cpu-level.lv-normal.active { border-color: #7fb6ff; box-shadow: 0 0 18px #7fb6ff80, inset 0 0 20px #7fb6ff22; }
+.cpu-level.lv-hard.active { border-color: #ff8a8a; box-shadow: 0 0 20px #ff6b6b90, inset 0 0 22px #ff6b6b22; }
+.cpu-level.active { transform: translateY(-3px); background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.05)); }
+.cpu-deck-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin: 8px 0 14px; }
+.cpu-deck { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 2px solid rgba(169,201,237,.35); border-radius: 12px; background: rgba(255,255,255,.05); color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.cpu-deck.active { border-color: #f4d99a; background: rgba(244,217,154,.16); box-shadow: 0 0 14px #f4d99a55; }
+.cpu-deck .cd-art { flex: 0 0 56px; height: 78px; border-radius: 6px; border: 1.5px solid #c9b27a; background: #2b2f66 center / cover no-repeat; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; font-weight: 900; color: #f4d99a; }
+.cpu-deck .cd-text { display: flex; flex-direction: column; gap: 4px; }
+.cpu-deck .cd-name { font-weight: 800; font-size: 1.05rem; }
+.cpu-deck .cd-desc { font-size: .78rem; color: #c9d8ee; line-height: 1.4; }
+.cpu-start { display: block; margin: 6px auto 0; padding: 12px 60px; border: 2px solid #f4d99a; border-radius: 99px; background: linear-gradient(180deg, #4a5ccc, #27338a); color: #fff; font: inherit; font-size: 1.2rem; font-weight: 900; letter-spacing: .3em; cursor: pointer; box-shadow: 0 0 18px #6f86ff66; }
+.cpu-start:hover { filter: brightness(1.15); }
