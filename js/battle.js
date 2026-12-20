@@ -3052,6 +3052,47 @@
     });
   }
 
+
+  // ===== CPUのライン移動(ふつう以上) =====
+  // スタンドフェイズに1枚だけ、アタックライン⇔スタンバイラインを移動する(移動先にカードがあれば入れ替え)。
+  // 強いユニットは前へ(アタックできる)、倒されそうなユニット・エースは後ろへ(守る)、挑発・守護は前へ(ライフを守る)
+  async function cpuMoveLine(pause) {
+    const foes = ['attack', 'standby'].flatMap(z => field[z]).filter(Boolean);
+    const foeMax = Math.max(0, ...field.attack.filter(Boolean).map(entryAtk));       // 相手がこれからアタックしてくる、いちばん強いATK
+    const threatened = (e) => entryHp(e) <= foeMax;
+    const worth = (e, zone) => {
+      if (!e) return 0;
+      const c = e.card, ace = getCardType(c) === 'ace';
+      let v = 0;
+      if (zone === 'attack') {
+        if (!e.rested && !e.sick) v += entryAtk(e) * 0.12;                              // 前にいれば、アタックできる
+        if (hasKw(c, 'effect_taunt')) v += 40;                                          // 挑発は、前にいて、はじめて働く
+        if (hasKw(c, 'effect_guard')) v += 40;                                          // 守護も、前にいて、はじめて働く
+        if (threatened(e)) v -= cpuValue(c) * (ace ? 0.14 : 0.07);                      // 倒されるなら、前は危ない
+      } else if (threatened(e) || ace) v += 10;                                         // 後ろなら安全
+      return v;
+    };
+    const moves = [];
+    ['attack', 'standby'].forEach(fz => oppField[fz].forEach((e, fi) => {
+      if (!e || e.moveLock) return;
+      const tz = fz === 'attack' ? 'standby' : 'attack';
+      oppField[tz].forEach((o, ti) => {
+        if (o && o.moveLock) return;
+        const before = worth(e, fz) + worth(o, tz);
+        const after = worth(e, tz) + worth(o, fz);
+        moves.push({ fz, fi, tz, ti, e, o, delta: after - before });
+      });
+    }));
+    moves.sort((a, b) => b.delta - a.delta);
+    const best = moves[0];
+    if (!best || best.delta < (cpuLevelNo() === 3 ? 40 : 15)) return;
+    oppField[best.tz][best.ti] = best.e;
+    oppField[best.fz][best.fi] = best.o || null;
+    renderOppField();
+    flashNote('相手が ' + best.e.card.name + ' を' + (best.tz === 'attack' ? 'アタック' : 'スタンバイ') + 'ラインへ移動しました');
+    await pause(1000);
+  }
+
   // ===== CPUの頭脳(ふつう・むずかしい) =====
   // ふつう: 使えるカードの中から、思いつきで選んで使う。 むずかしい: カードのデータ(能力・コスト・進化前・武器種など)を読んで、順番を考えて使う。
   //   ・ドロー・サポートを先に使って手札を増やしてから、残りのマナで出す  ・エースの進化前ユニットを出して、同じターンに進化できるならそこまで組む
@@ -3260,8 +3301,8 @@
           const myAce = oppHandCards.find(a => a.evolveFrom === card.id && !(a.sealed > 0));
           if (myAce && !oppAceBase(card)) v += free >= cost + cardCost(myAce) ? 150 : 40;   // 進化前ユニット: 同じターンに進化まで繋げられるなら最優先
           if (hasKw(card, 'effect_taunt') && ['attack', 'standby'].flatMap(z => field[z]).filter(Boolean).length >= 2) v += 10;
-          if (expert) {   // 手札のほかのカードも、マナを残さず出せる順番を選ぶ。登場時にドロー・山札から召喚できるユニットは先に出す
-            v += fillBonus(cost);
+          if (smart) v += fillBonus(cost);   // 手札のほかのカードも、マナを残さず出せる順番を選ぶ(Lv.3以上)
+          if (expert) {   // 登場時にドロー・山札から召喚できるユニットは先に出す
             if (card.enter && card.enter.draw && oppDeck.length) v += 22;
             if (card.enter && card.enter.summonRace && oppDeck.some(x => getCardType(x) === 'normal' && (x.tags || []).includes('type_unit') && (x.tags || []).includes(card.enter.summonRace) && cardAtk(x) <= card.enter.maxAtk) && oppSlot()) v += 34;
           }
@@ -3384,6 +3425,8 @@
       renderEther(undefined, oppEther - 1);
       await pause(800);
     }
+
+    if (cpuGame && !TUT.on && cpuTier() >= 2) await cpuMoveLine(pause);   // ふつう以上: スタンドフェイズに、ラインを1枚だけ移動する
 
     // メインフェイズ: 払えるコストのカードを召喚する
     turn.oppPhase = 'main'; updatePhaseUI();
