@@ -1105,10 +1105,10 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
   position: absolute; inset: 0; border-radius: 50%; backface-visibility: hidden;
   display: flex; align-items: center; justify-content: center;
   font-size: 5.4cqw; font-weight: 900; color: #5a3b00;
-  background: radial-gradient(circle at 35% 30%, #fff1b8, #e0b445 55%, #a67816);
-  border: 0.5cqw solid #c9962b; box-shadow: 0 0 2cqw rgba(244, 217, 154, 0.5);
+  background: url('../images/コイン表.png') center / contain no-repeat;
+  filter: drop-shadow(0 0 1.6cqw rgba(244, 217, 154, 0.5));
 }
-.bf-coin-face.tails { transform: rotateX(180deg); background: radial-gradient(circle at 35% 30%, #e8eefc, #a9b8d6 55%, #6f7f9f); border-color: #8392b2; color: #26324f; }
+.bf-coin-face.tails { transform: rotateX(180deg); background-image: url('../images/コイン裏.png'); }
 .bf-coin-label { font-size: 2.6cqw; font-weight: 900; color: #f4d99a; text-shadow: 0 0.2cqw 0.4cqw #000; }
 .bf-slot.filled.facedown {
   background: var(--card-back-bg);

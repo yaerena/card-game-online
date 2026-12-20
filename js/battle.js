@@ -1654,11 +1654,10 @@
     o.textContent = '';
     const wrap = document.createElement('div');
     wrap.className = 'bf-coin-wrap';
-    wrap.innerHTML = '<div class="bf-coin"><div class="bf-coin-face">表</div><div class="bf-coin-face tails">裏</div></div>';
+    wrap.innerHTML = '<div class="bf-coin"><div class="bf-coin-face"></div><div class="bf-coin-face tails"></div></div>';
     const label = document.createElement('div');
     label.className = 'bf-coin-label';
     label.style.visibility = 'hidden';
-    label.textContent = heads ? '表' : '裏';
     o.append(wrap, label);
     o.classList.remove('hidden');
     const coin = wrap.firstElementChild;
