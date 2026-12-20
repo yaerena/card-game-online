@@ -1701,3 +1701,7 @@ select.friend-search option{background:#0b1933;color:#fff}
 .cpu-pick.active { border-color: #f4d99a; background: rgba(244,217,154,.22); box-shadow: 0 0 12px #f4d99a55; }
 .cpu-pick .cd-art { flex: 0 0 38px; height: 53px; border-radius: 5px; border: 1.5px solid #c9b27a; background: #2b2f66 center / cover no-repeat; display: flex; align-items: center; justify-content: center; color: #f4d99a; }
 .cpu-room .cpu-start { margin: 10px 0 0; width: 100%; padding: 14px; letter-spacing: .3em; }
+
+#cpuMyDecks { max-height: 330px; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; padding-right: 4px; }
+.cpu-picker-list { max-height: 55vh; overflow-y: auto; touch-action: pan-y; margin-top: 12px; padding-right: 4px; }
+.cpu-pick.disabled { filter: brightness(.45); cursor: not-allowed; }

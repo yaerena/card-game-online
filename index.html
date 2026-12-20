@@ -402,6 +402,18 @@
    </div>
   </div>
  </section>
+ <section class="mypage-overlay hidden" id="cpuDeckPicker" aria-modal="true" role="dialog" aria-labelledby="cpuDeckPickerTitle" style="z-index:260">
+  <div class="mypage-card mission-card">
+   <button class="close-mypage" id="closeCpuDeckPicker" type="button" aria-label="閉じる">×</button>
+   <h2 id="cpuDeckPickerTitle">相手のデッキ</h2>
+   <div class="friend-tabs" role="tablist">
+    <button type="button" class="friend-tab active" data-cpu-tab="cpu" role="tab">CPUデッキ</button>
+    <button type="button" class="friend-tab" data-cpu-tab="my" role="tab">マイデッキ</button>
+   </div>
+   <div class="cpu-deck-col cpu-picker-list" id="cpuPickerList"></div>
+   <p class="mypage-message" id="cpuPickerMessage"></p>
+  </div>
+ </section>
  <section class="mypage-overlay hidden" id="tutTypes" aria-modal="true" role="dialog" aria-labelledby="tutTypesTitle">
   <div class="mypage-card mission-card tut-types-card">
    <h2 id="tutTypesTitle">カードの種類</h2>

@@ -3511,6 +3511,7 @@
     const deck = (decks.length ? decks : CPU_DECKS)[Math.floor(Math.random() * (decks.length || CPU_DECKS.length))];
     const oppIds = [];
     Object.keys(deck.cards).forEach(id => { for (let i = 0; i < deck.cards[id]; i++) oppIds.push(id); });
+    if (cfg.oppIds && cfg.oppIds.length) { oppIds.length = 0; cfg.oppIds.forEach(id => oppIds.push(id)); }   // 貸し出された編成
     openBattle();
     applySleeve(cfg.sleeve);
     startGame({ cpu: { level: level.id, levelName: level.name, reward: level.reward, myIds: cfg.myIds, oppIds, cfg } });
