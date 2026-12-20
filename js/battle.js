@@ -2868,7 +2868,7 @@
     o.appendChild(banner);
     o.classList.remove('hidden');
     const cpu = cpuGame;
-    if (cpu && win && window.claimCpuReward) {
+    if (cpu && win && cpu.reward > 0 && window.claimCpuReward) {
       const got = await window.claimCpuReward(cpu.level, cpu.reward);
       const note = document.createElement('div');
       note.className = 'bf-ask-note';

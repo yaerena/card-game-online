@@ -2483,7 +2483,7 @@ async function renderCpuChoices() {
   CPU_LEVELS.forEach(l => {
     const b = mkEl('button', 'cpu-lv' + (l.id === cpuLevel ? ' active' : ''), l.name);
     b.type = 'button';
-    if (cpuDone[l.id]) b.appendChild(mkEl('small', '', '獲得済'));
+    if (l.reward > 0 && cpuDone[l.id]) b.appendChild(mkEl('small', '', '獲得済'));
     b.addEventListener('click', () => { cpuLevel = l.id; renderCpuChoices(); });
     lv.appendChild(b);
   });
@@ -2496,7 +2496,7 @@ async function renderCpuChoices() {
     dk.appendChild(b);
   });
   const cur = CPU_LEVELS.find(l => l.id === cpuLevel);
-  $('cpuReward').textContent = cpuDone[cpuLevel] ? cur.name + ' の報酬は、今日はもう受け取りました(1日1回)。' : cur.name + ' に勝つと、夢晶石を' + cur.reward + '個もらえます(1日1回)。';
+  $('cpuReward').textContent = cur.reward === 0 ? cur.name + ' は、勝っても報酬はありません。' : cpuDone[cpuLevel] ? cur.name + ' の報酬は、今日はもう受け取りました(1日1回)。' : cur.name + ' に勝つと、夢晶石を' + cur.reward + '個もらえます(1日1回)。';
   await renderCpuMyDecks();
 }
 // 右側: 自分の編成を選ぶ(選んだ編成で対戦する)
