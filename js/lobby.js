@@ -2791,13 +2791,37 @@ function onRoomUpdate(room) {
   }
   if (room.status === 'waiting') roomShownPlaying = false;
 }
-// 2人がそろったとき。対人バトルの通信はこれから作る(いまは、開始の合図まで)
+// 2人がそろったとき: 自分の編成を持って、対人バトルを始める。バトルが終わったら、ルームの待機枠を空にして、ルームの画面に戻る
 function onRoomBattleStart(room, me) {
   const s = room.slots || {};
-  const inSlot = s[0] && s[0].uid === me || s[1] && s[1].uid === me;
-  if (window.startRoomBattle && inSlot) { window.startRoomBattle(room, me); return; }
-  if (inSlot) roomMsg('2人がそろいました! (対人バトルの通信は、まだ準備中です。待機枠を空けます)');
-  if (room.creatorUid === me) setTimeout(() => { if (roomCur && roomCur.id === room.id) window.roomSetStatus(room.id, 'waiting'); }, 3500);
+  const mySlot = [0, 1].find(i => s[i] && s[i].uid === me);
+  if (mySlot === undefined) return;   // 待機枠にいない人(見ているだけ)は、始まらない
+  launchRoomBattle(room, me, mySlot);
+}
+async function launchRoomBattle(room, me, mySlot) {
+  const check = await checkCurrentDeckReady();
+  if (!check.ok || !room.battleId) {
+    roomMsg(check.ok ? '対戦を始められませんでした。もう一度、枠に入りなおしてください。' : check.message);
+    if (window.roomLeaveSlot) await window.roomLeaveSlot(room.id, mySlot);
+    return;
+  }
+  const deckId = await window.getCurrentDeckId();
+  const myIds = await window.getDeck(deckId);
+  await loadDeckList();
+  const sleeve = ((deckList.find(d => d.id === String(deckId)) || {}).sleeve) || null;
+  const s = room.slots || {};
+  const opp = s[1 - mySlot];
+  $('roomScreen').classList.add('hidden');
+  window.startPvpBattle({
+    roomId: room.id, battleId: room.battleId, mySlot, host: room.creatorUid === me,
+    myName: (s[mySlot] && s[mySlot].name) || 'プレイヤー', oppName: (opp && opp.name) || '相手',
+    myIds, sleeve,
+    onClose: () => {   // バトルを閉じた: ルームに戻る。ホストが待機枠を空ける
+      if (!roomCur) return;
+      if (room.creatorUid === me && window.roomSetStatus) window.roomSetStatus(room.id, 'waiting');
+      openRoomScreen();
+    }
+  });
 }
 function renderRoomInside(room, me) {
   const host = room.creatorUid === me;

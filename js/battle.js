@@ -116,6 +116,7 @@
   const draggedFrom = { cardId: null, card: null };   // いまドラッグしているカード(同名が複数あっても、ドラッグした1枚だけを扱う)
 
   function renderHand() {
+    pvpTouch();
     const hand = document.getElementById('bfHand');
     hand.textContent = '';
     const mid = (handCards.length - 1) / 2;
@@ -461,6 +462,7 @@
   let chainSet = null, oppChainSet = null;
   const isChainCard = (card) => (card.tags || []).includes('type_spell') && (card.tags || []).includes('effect_chain');
   function renderChain(justSet) {
+    pvpTouch();
     [['bfChainSlot', chainSet, true], ['oppChainSlot', oppChainSet, false]].forEach(([id, card, own]) => {
       const slot = document.getElementById(id);
       slot.textContent = '';
@@ -1052,6 +1054,7 @@
   }
 
   function renderField(justSummoned) {
+    pvpTouch();
     [['attack', 'bfAttack'], ['standby', 'bfStandby']].forEach(([zone, boxId]) => {
       const box = document.getElementById(boxId);
       box.textContent = '';
@@ -1092,6 +1095,7 @@
   const PILE_STEP = 0.16;  // 1枚ぶんの厚み(cqw)
   const PILE_TILT = 42;    // 手前に傾ける角度
   function renderPile(container, count, topCard) {
+    if (container && container.id === 'bfGravePile') pvpTouch();
     container.textContent = '';
     if (/GravePile$/.test(container.id)) {   // 墓地: スペルゾーンやアニマゾーンと同じ、平らに置いたカード(いちばん上だけが表向きで見える)
       container.style.height = PILE_H + 'cqw';
@@ -1147,6 +1151,7 @@
 
   // ライフ: 裏向きのカードを少しずつずらして並べる
   function renderLife(count, boxId, countId) {
+    if (boxId === 'bfLife') pvpTouch();
     const box = document.getElementById(boxId);
     box.textContent = '';
     for (let i = 0; i < count; i++) {
@@ -1201,6 +1206,7 @@
     zone.appendChild(row);
   }
   function renderMana() {
+    pvpTouch();
     renderManaZone(document.getElementById('bfMana'), manaCards, !gameActive, true, gameActive ? tapMana : null);
   }
 
@@ -1239,6 +1245,7 @@
   }
 
   // アニマゾーン: アニマのカードを1枚置く。faceDown=true の間は、ゲーム開始まで裏向きで置いておく
+  let pvp = null;       // 対人バトルのとき { net, host, oppName, myIds, oppIds, inbox, waiters, ... }
   let cpuGame = null;   // CPU戦のとき { level, myIds, oppIds, reward }
   let myAnimaCard = null, oppAnimaCard = null;   // CPU戦では、それぞれのデッキのアニマ
   const animaOf = (n) => { const c = n === 0 ? myAnimaCard : oppAnimaCard; if (c) return c; const l = CARDS.filter(c => getCardType(c) === 'anima'); return l[Math.min(n, l.length - 1)]; };
@@ -1265,6 +1272,7 @@
     zone.onclick = () => openCardZoom(card, { reveal: true, noFlip: true }); // アニマは解放まで裏を見せない
   }
   function renderAnima(faceDown) {
+    pvpTouch();
     fillAnimaSlot(document.getElementById('bfAnima'), animaOf(0), !!faceDown);
   }
 
@@ -1362,6 +1370,7 @@
   let busy = false; // 演出中は、次の演出を始めない
 
   function updateDeck() {
+    pvpTouch();
     renderPile(document.getElementById('bfDeckPile'), deckCount);
     document.getElementById('bfDeck').textContent = '残り' + deckCount + '枚';
   }
@@ -1867,10 +1876,167 @@
     if (run === runId) closeBattle();
   }
 
+  // ===== 対人バトル(ルームマッチ) =====
+  // しくみ: それぞれの画面で、自分の側を動かす。相手の側は、相手が送ってくる「盤面の写し(snap)」を表示する。
+  //   ・自分の盤面が変わると、公開してよい情報(場・マナ・枚数・墓地の一番上など)だけを、相手へ送る。手札と山札・ライフの中身は送らない
+  //   ・ターンの進み(phase / endTurn)、アタック(attack → attackGo → attackHit → attackDone)は、順番に届くメッセージでやり取りする
+  //   ・勝敗は、負けたほうが gameEnd を送って決める
+  const cardPack = (c) => {   // カードは、番号と、元のカードから変わっている項目だけを送る
+    const base = CARDS.find(x => x.id === c.id);
+    if (!base) return c;
+    const d = { id: c.id };
+    Object.keys(c).forEach(k => { if (k !== 'id' && JSON.stringify(c[k]) !== JSON.stringify(base[k])) d[k] = c[k]; });
+    return d;
+  };
+  const cardUnpack = (d) => Object.assign({}, CARDS.find(x => x.id === d.id), d);
+  function mySnap() {
+    const ent = (e) => e && { c: cardPack(e.card), r: e.rested ? 1 : 0, s: e.sick ? 1 : 0, d: e.damage || 0, w: (e.weapons || []).map(cardPack), u: (e.under || []).map(cardPack), ml: e.moveLock ? 1 : 0, ab: e.atkBoost || 0, tb: e.atkTurnBoost || 0 };
+    return {
+      h: handCards.length, dk: ownDeck.length, lf: ownLife.length,
+      mn: manaCards.map(m => ({ c: cardPack(m.card), t: m.tapped ? 1 : 0, l: m.locked ? 1 : 0, q: m.quick ? 1 : 0 })),
+      et: ether, ah: animaHome ? 1 : 0, g: ownGrave.length ? cardPack(ownGrave[ownGrave.length - 1]) : null, gn: ownGrave.length, ch: chainSet ? 1 : 0,
+      f: { attack: field.attack.map(ent), standby: field.standby.map(ent) }
+    };
+  }
+  function pvpTouch() {   // 盤面が変わったら、少し待ってから(まとめて)相手へ送る
+    if (!pvp || pvp.touchT || pvp.over) return;
+    pvp.touchT = setTimeout(() => { pvp.touchT = null; if (pvp && !pvp.over) pvp.net.send({ t: 'snap', s: mySnap() }); }, 40);
+  }
+  function pvpSend(d) {   // 盤面の写しが送りそびれていたら、先に送ってから、このメッセージを送る(順番を守る)
+    if (!pvp || pvp.over) return;
+    if (pvp.touchT) { clearTimeout(pvp.touchT); pvp.touchT = null; pvp.net.send({ t: 'snap', s: mySnap() }); }
+    pvp.net.send(d);
+  }
+  function pvpFlushWaiters() {
+    if (!pvp) return;
+    pvp.waiters = pvp.waiters.filter(w => {
+      const i = pvp.inbox.findIndex(w.pred);
+      if (i < 0) return true;
+      w.resolve(pvp.inbox.splice(i, 1)[0]);
+      return false;
+    });
+  }
+  const pvpWait = (pred) => new Promise(resolve => { pvp.waiters.push({ pred, resolve }); pvpFlushWaiters(); });
+  function pvpOnMsg(d) {
+    if (!pvp) return;
+    if (d.t === 'snap') { pvp.lastSnap = d.s; applyOppSnap(d.s); return; }
+    if (d.t === 'gameEnd') { if (!matchOver && gameActive) endGame(!!d.youWin, true); return; }
+    if (d.t === 'oppLost') { if (animaHome && ether < ETHER_MAX) { ether++; renderEther(ether - 1); } return; }   // 相手のユニットが破壊された: こちらのエーテルが溜まる
+    pvp.inbox.push(d);
+    pvpFlushWaiters();
+  }
+  function applyOppSnap(s) {
+    const un = (e) => e && { card: cardUnpack(e.c), rested: !!e.r, sick: !!e.s, damage: e.d, weapons: e.w.map(cardUnpack), under: e.u.map(cardUnpack), moveLock: !!e.ml, atkBoost: e.ab, atkTurnBoost: e.tb };
+    const fkey = JSON.stringify(s.f);
+    if (fkey !== pvp.fkey) {
+      pvp.fkey = fkey;
+      let jsz = null;
+      const next = { attack: s.f.attack.map(un), standby: s.f.standby.map(un) };
+      ['attack', 'standby'].forEach(z => next[z].forEach((e, i) => { const p = oppField[z][i]; if (e && !(p && p.card.id === e.card.id)) jsz = { zone: z, index: i }; }));
+      oppField.attack = next.attack; oppField.standby = next.standby;
+      renderOppField(jsz);
+    }
+    const mkey = JSON.stringify(s.mn);
+    if (mkey !== pvp.mkey) {
+      pvp.mkey = mkey;
+      oppMana = s.mn.map(m => ({ card: cardUnpack(m.c), tapped: !!m.t, locked: !!m.l, quick: !!m.q }));
+      renderOppMana();
+    }
+    if (s.h !== oppHandCards.length) { oppHandCards = new Array(s.h).fill(null).map(() => ({ hidden: true })); oppHandN = s.h; renderOppHand(s.h); }
+    if (s.lf !== oppLife.length) { oppLife = new Array(s.lf).fill(null).map(() => ({})); oppLifeN = s.lf; renderLife(s.lf, 'oppLife', null); }
+    if (s.et !== oppEther || !!s.ah !== oppAnimaHome) { oppEther = s.et; oppAnimaHome = !!s.ah; renderEther(); }
+    if (pvp.revealed && pvp.lastAh !== s.ah) { pvp.lastAh = s.ah; fillAnimaSlot(document.getElementById('oppAnima'), s.ah ? animaOf(1) : null, false); }
+    if (s.gn !== oppGrave.length) { oppGrave = new Array(s.gn).fill(null).map(() => ({})); renderPile(document.getElementById('oppGravePile'), OPP_PILE_LOOK, s.g ? cardUnpack(s.g) : undefined); }
+    const had = !!oppChainSet;
+    if (!!s.ch !== had) { oppChainSet = s.ch ? { hidden: true, name: '?' } : null; renderChain(s.ch ? 'oppChainSlot' : undefined); }
+  }
+  // 部屋を出る・バトルを閉じる
+  function pvpClose() {
+    if (!pvp) return;
+    const p = pvp;
+    pvp = null;
+    p.over = true;
+    if (p.touchT) clearTimeout(p.touchT);
+    setTimeout(() => { try { p.net.close(); } catch (e) { /* 閉じるだけ */ } }, 3000);   // 最後のメッセージが届くまで、少し待つ
+    screen.classList.remove('pvp-mode');
+    if (p.onClose) p.onClose();
+  }
+  window.startPvpBattle = (cfg) => {
+    openBattle();
+    screen.classList.add('pvp-mode');
+    applySleeve(cfg.sleeve);
+    pvp = { host: cfg.host, mySlot: cfg.mySlot, myName: cfg.myName, oppName: cfg.oppName, myIds: cfg.myIds, oppIds: null, inbox: [], waiters: [], over: false, touchT: null, onClose: cfg.onClose, revealed: false };
+    pvp.net = window.netOpen(cfg.roomId, cfg.battleId, pvpOnMsg, () => {   // 相手とのつながりが切れた
+      if (!pvp || pvp.over || matchOver) return;
+      if (gameActive) { showBanner('相手との接続が切れました', 1800).then(() => { if (!matchOver) endGame(true, true); }); }
+      else { flashNote('相手との接続が切れました'); closeBattle(); }
+    });
+    startGame({ pvp: true });
+  };
+  // 相手のターン: 相手が送ってくるフェイズの合図と、アタックを、順番に受けて表示する
+  async function remoteTurnFlow(S) {
+    turn.my = false; turn.phase = null; turn.oppPhase = null;
+    updateDevButtons();
+    await S(showBanner('相手のターン', 1300));
+    for (;;) {
+      const m = await S(pvpWait(x => x.t === 'phase' || x.t === 'attack' || x.t === 'endTurn'));
+      if (m.t === 'phase') { turn.oppPhase = m.p; updatePhaseUI(); await S(phaseCutIn(m.p, true)); }
+      else if (m.t === 'attack') await S(handleRemoteAttack(S, m));
+      else { turn.oppPhase = null; updatePhaseUI(); return; }
+    }
+  }
+  // 相手のアタックを受ける(こちらが守る側)。チェーンを発動するか聞き、ライフかユニットへの攻撃を解決して、結果を返す
+  async function handleRemoteAttack(S, m) {
+    const run = runId;
+    const label = m.k === 'life' ? 'ライフ' : '「' + (field[m.tz][m.ti] ? field[m.tz][m.ti].card.name : '?') + '」';
+    if (chainSet) await S(offerChain(S, m.name, label));
+    pvpSend({ t: 'attackGo' });
+    const atkEl = document.getElementById(m.fz === 'attack' ? 'oppAttack' : 'oppStandby').children[m.fi];
+    const targetEl = m.k === 'life' ? document.getElementById('bfLife').closest('.bf-life') : fieldEl('own', field[m.tz][m.ti]);
+    const hit = await S(pvpWait(x => x.t === 'attackHit'));
+    if (atkEl && targetEl) await S(lunge(atkEl, targetEl));
+    if (hit.cancel) { pvpSend({ t: 'attackDone', cancel: true }); return; }
+    if (m.k === 'life') {
+      if (ownLife.length === 0) { pvpSend({ t: 'attackDone' }); endGame(false); return; }
+      await S(damageLife('own', m.hit, run));
+      pvpSend({ t: 'attackDone' });
+    } else {
+      const def = field[m.tz][m.ti];
+      if (!def) { pvpSend({ t: 'attackDone', destroyed: false, defAtk: 0 }); return; }
+      const defAtk = entryAtk(def);
+      const destroyed = await S(dealDamage('own', def, m.atk, 260));
+      if (!destroyed) flashNote('耐えた! 反撃で ' + defAtk + ' ダメージ');
+      pvpSend({ t: 'attackDone', destroyed, defAtk });
+    }
+  }
+  // こちらのアタック(攻撃する側)。相手のチェーン・ライフ/ユニットへの結果を待って、反撃のダメージを受ける
+  async function pvpAttack(el, entry, target) {
+    const run = runId;
+    const zone = field.attack.includes(entry) ? 'attack' : 'standby';
+    const isLife = target.id === 'oppLifePanel';
+    let tz = null, ti = null;
+    if (!isLife) { tz = target.parentElement.id === 'oppAttack' ? 'attack' : 'standby'; ti = Array.from(target.parentElement.children).indexOf(target); }
+    pvpSend({ t: 'attack', k: isLife ? 'life' : 'unit', fz: zone, fi: field[zone].indexOf(entry), tz, ti, name: entry.card.name, atk: entryAtk(entry), hit: entryHit(entry) });
+    await pvpWait(x => x.t === 'attackGo');
+    if (run !== runId) return;
+    if (!field[zone].includes(entry) || entry.rested) { pvpSend({ t: 'attackHit', cancel: true }); await pvpWait(x => x.t === 'attackDone'); return; }   // チェーンでアタックが止まった
+    await lunge(el, target);
+    if (run !== runId) return;
+    entry.rested = true; el.classList.add('rested'); renderField();
+    pvpSend({ t: 'attackHit' });
+    const done = await pvpWait(x => x.t === 'attackDone');
+    if (run !== runId || done.cancel) return;
+    if (!isLife) {
+      if (done.destroyed) { flashNote('受けたユニットを破壊しました'); if (animaHome && ether < ETHER_MAX) { ether++; renderEther(ether - 1); } }
+      else if (done.defAtk > 0 && field[zone].includes(entry)) { if (await dealDamage('own', entry, done.defAtk)) flashNote('反撃を受けて、攻撃したユニットが破壊されました'); }
+    }
+  }
+
   async function startGame(opts) {
     clearShattered();
     const tut = !!(opts && opts.tutorial === true);
     cpuGame = (opts && opts.cpu) || null;
+    if (!(opts && opts.pvp)) pvpClose();   // 対人バトルから、ほかのバトルへ移るときは、通信を閉じる
     if (busy) return;
     const run = ++runId;
     const S = async (p) => { const v = await p; if (run !== runId) throw CANCEL; return v; };
@@ -1878,7 +2044,19 @@
     gameActive = true; matchOver = false;
     hideOverlay();
     TUT.on = tut; TUT.allow = new Set(); TUT.zoneOnly = null; TUT.gate = tut ? new Promise(r => { TUT.open = r; }) : null; screen.classList.toggle('tutorial-mode', tut); if (!tut) tutStop();
-    const iAmFirst = tut ? true : Math.random() < 0.5;   // コインを投げる前に、先攻/後攻はもう決まっている
+    let iAmFirst = tut ? true : Math.random() < 0.5;   // コインを投げる前に、先攻/後攻はもう決まっている
+    if (pvp) {   // 対人: お互いの編成を教え合い、先攻/後攻はホストが決める
+      try {
+        showWait('相手を待っています…');
+        pvp.net.send({ t: 'hello', ids: pvp.myIds, name: pvp.myName });
+        const hello = await Promise.race([S(pvpWait(x => x.t === 'hello')), new Promise(r => setTimeout(() => r(null), 30000))]);
+        if (!hello) { hideOverlay(); await showBanner('相手が応答しませんでした', 1800); busy = false; closeBattle(); return; }
+        pvp.oppIds = hello.ids; if (hello.name) pvp.oppName = hello.name;
+        if (pvp.host) { iAmFirst = Math.random() < 0.5; pvp.net.send({ t: 'first', hostFirst: iAmFirst }); }
+        else { const f = await S(pvpWait(x => x.t === 'first')); iAmFirst = !f.hostFirst; }
+        hideOverlay();
+      } catch (e) { if (e !== CANCEL) throw e; return; }
+    }
 
     // 盤面を空にして、お互いのアニマを裏向きで置く
     handCards = [];
@@ -1909,12 +2087,18 @@
     myAnimaCard = null; oppAnimaCard = null;
     ownDeck = tut ? buildTutorialDeck(true) : buildTestDeck();
     oppDeck = tut ? buildTutorialDeck(false) : buildTestDeck();
-    if (cpuGame) {
+    if (pvp) {
+      const mine = deckFromIds(pvp.myIds), theirs = deckFromIds(pvp.oppIds);
+      ownDeck = mine.deck; myAnimaCard = mine.anima;
+      oppDeck = []; oppAnimaCard = theirs.anima;
+      fillAnimaSlot(document.getElementById('oppAnima'), animaOf(1), true);
+    } else if (cpuGame) {
       const mine = deckFromIds(cpuGame.myIds), theirs = deckFromIds(cpuGame.oppIds);
       ownDeck = mine.deck; myAnimaCard = mine.anima;
       oppDeck = theirs.deck; oppAnimaCard = theirs.anima;
       fillAnimaSlot(document.getElementById('oppAnima'), animaOf(1), true);
     }
+    if (pvp) { pvp.fkey = pvp.mkey = null; if (pvp.lastSnap) applyOppSnap(pvp.lastSnap); }   // 手続きの途中で届いていた相手の盤面は、リセットのあとで、もう一度反映する
     deckCount = ownDeck.length;
     updateDeck();
     updateDevButtons();
@@ -1951,6 +2135,7 @@
         ownDeck = shuffled(ownDeck);
         await drawOwn(5);
       }
+      if (pvp) pvpSend({ t: 'ready' });
       showWait('相手の準備を待っています…');
     };
 
@@ -1959,6 +2144,7 @@
       for (let i = 0; i < n; i++) { oppHandCards.push(oppDeck.shift()); oppHandN = oppHandCards.length; renderOppHand(oppHandN); await S(sleep(570)); }
     };
     const flowOpp = async () => {
+      if (pvp) { await S(pvpWait(x => x.t === 'ready')); return; }   // 対人: 相手の準備は、相手の画面で進む(盤面の写しが届く)
       await S(shuffleAnim('oppDeckPile', -1));
       if (!tut) oppDeck = shuffled(oppDeck);
       for (let i = 1; i <= LIFE_COUNT; i++) { oppLife.push(oppDeck.shift()); oppLifeN = i; renderLife(i, 'oppLife', null); await S(sleep(110)); }
@@ -1987,6 +2173,7 @@
         revealAnima(document.getElementById('bfAnima'), animaOf(0)),
         revealAnima(document.getElementById('oppAnima'), animaOf(1))
       ]));
+      if (pvp) { pvp.revealed = true; pvp.lastAh = 1; }
     } catch (e) {
       if (e !== CANCEL) throw e;
       return;                                           // 途中で画面を閉じた/やり直した
@@ -2004,10 +2191,11 @@
   // ===== ターンの流れ: スタンド → メイン → アタック → エンド =====
   // いま作ってあるのはスタンドフェイズだけ。メイン以降は、フェイズを進めるだけの状態
   function renderEther(poppedIndex, oppPoppedIndex) {
+    pvpTouch();
     [['bfEther', ether, false], ['oppEther', oppEther, true]].forEach(([id, lit, opp]) => {
       const box = document.getElementById(id);
       box.textContent = '';
-      if ((!opp && !animaHome) || (opp && cpuGame && !oppAnimaHome)) return;   // アニマがアニマゾーンにいないあいだは、エーテルは消えて、溜まらない
+      if ((!opp && !animaHome) || (opp && (cpuGame || pvp) && !oppAnimaHome)) return;   // アニマがアニマゾーンにいないあいだは、エーテルは消えて、溜まらない
       // 縦型のゲージ。5つの区切りが、溜まるごとに1つずつ点く(自分は下から、相手は相手から見て下から=画面の上から)
       for (let i = 0; i < ETHER_MAX; i++) {
         const seg = document.createElement('span');
@@ -2322,6 +2510,7 @@
     if (!canAttack(entry)) return;
     attacking = true;
     const run = runId;
+    if (pvp) { try { await pvpAttack(el, entry, target); } finally { attacking = false; updatePhaseUI(); } return; }
     if (gameActive && cpuGame && oppChainSet) { await oppChainReact(); if (run !== runId) { attacking = false; return; } }   // CPUがセットしていたチェーンを、こちらのアタックに合わせて発動する
     await lunge(el, target);
     if (run !== runId) { attacking = false; return; }
@@ -2385,6 +2574,7 @@
   function cardToGrave(side, card) {
     if (side === 'own') {
       ownGrave.push(card);
+      pvpTouch();
       renderPile(document.getElementById('bfGravePile'), ownGrave.length, card);
       document.getElementById('bfGrave').textContent = ownGrave.length;
     } else {
@@ -2856,9 +3046,10 @@
     layer.remove();
   }
   // 勝敗: 直接攻撃が通った側の勝ち
-  async function endGame(win) {
+  async function endGame(win, fromRemote) {
     if (matchOver) return;
     matchOver = true;
+    if (pvp && !fromRemote) pvpSend({ t: 'gameEnd', youWin: win });   // 相手に、勝敗を伝える
     runId++;                                              // 動いている流れを止める
     blockPicker = null;
     turn.my = false; turn.phase = null; turn.oppPhase = null; nextResolve = null;
@@ -2882,7 +3073,7 @@
     await sleep(900);
     const buttons = document.createElement('div');
     buttons.className = 'bf-ask-buttons';
-    [[cpu ? 'もう一度' : 'もう一度(テスト)', () => { hideOverlay(); if (cpu) window.startCpuBattle(cpu.cfg); else startGame(); }], ['ロビーへ戻る', () => closeBattle()]].forEach(([label, fn]) => {
+    [[cpu ? 'もう一度' : 'もう一度(テスト)', () => { hideOverlay(); if (cpu) window.startCpuBattle(cpu.cfg); else startGame(); }], ['ロビーへ戻る', () => closeBattle()]].filter(b => !pvp || b[0] === 'ロビーへ戻る').forEach(([label, fn]) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'menu-btn back';
@@ -2987,6 +3178,7 @@
     await S(showBanner('あなたのターン', 1300));
     refreshOwnAnima();
     turn.my = true; turn.phase = 'stand'; turn.drew = false; turn.noDraw = noDraw; turn.placed = false; turn.moved = false; turn.supportUsed = false;
+    pvpSend({ t: 'phase', p: 'stand' });
     await S(phaseCutIn('stand', false));
         if (!TUT.on && !ownDeck.length) {   // 山札がない状態で自分のスタンドフェイズが来たら、ライブラリーアウト。その時点で負け
               const libOut = !TUT.on && !ownDeck.length;   // 山札がない状態で自分のスタンドフェイズが来た
@@ -3013,6 +3205,7 @@
     for (const phase of ['main', 'attack', 'end']) {
       turn.phase = phase;
       updateDevButtons();
+      pvpSend({ t: 'phase', p: phase });
       await S(phaseCutIn(phase, false));
       tutEvent('phase:' + phase);
       await S(waitNext());
@@ -3024,6 +3217,7 @@
     tickSeals();   // エンドフェイズを宣言するたび、封印が1ターン進む
     turn.my = false; turn.phase = null;
     updateDevButtons();
+    pvpSend({ t: 'endTurn' });
   }
   // ===== 相手のターン(相手は、この画面の中で自動で動く) =====
   // 相手の動き: スタンド(スタンド・ドロー・マナを置く・たまにエーテル)→ メイン(払えるカードを召喚)→
@@ -3115,7 +3309,7 @@
   const oppSlot = () => ['attack', 'standby'].map(z => ({ zone: z, index: oppField[z].indexOf(null) })).find(s => s.index >= 0) || null;
   const oppEntry = (card, rested) => ({ card, rested: !!rested, sick: !hasKw(card, 'effect_haste'), damage: 0, weapons: [], under: [] });
   function refreshOppAnima() {
-    if (!cpuGame) return;
+    if (!cpuGame && !pvp) return;
     fillAnimaSlot(document.getElementById('oppAnima'), oppAnimaHome ? animaOf(1) : null, true);
     renderEther();
   }
@@ -3505,7 +3699,7 @@
     let myTurn = iAmFirst, myNo = 0, oppNo = 0;
     for (;;) {
       if (myTurn) { myNo++; await myTurnFlow(S, iAmFirst && myNo === 1); }   // 先攻1ターン目だけ、ドローできない
-      else { oppNo++; await oppTurnFlow(S, !iAmFirst && oppNo === 1); }
+      else { oppNo++; if (pvp) await remoteTurnFlow(S); else await oppTurnFlow(S, !iAmFirst && oppNo === 1); }
       myTurn = !myTurn;
     }
   }
@@ -3520,6 +3714,7 @@
   function closePauseSafe() { ['bfPauseModal', 'bfDeckModal'].forEach(id => { const e = document.getElementById(id); if (e) e.classList.add('hidden'); }); }
   function openBattle() {
     clearShattered();
+    screen.classList.remove('pvp-mode');
     screen.classList.remove('cpu-mode'); closePauseSafe();
     applySleeve(null);
     tutStop(); TUT.on = false; screen.classList.remove('tutorial-mode');
@@ -3551,6 +3746,7 @@
   }
 
   function closeBattle() {
+    pvpClose();
     clearShattered();
     screen.classList.remove('cpu-mode'); closePauseSafe();
     tutStop(); TUT.on = false; screen.classList.remove('tutorial-mode');
@@ -3583,13 +3779,13 @@
   // 対戦中のメニュー(歯車): デッキ確認 / 続ける / 降参
   const $b = (id) => document.getElementById(id);
   const closePause = () => { $b('bfPauseModal').classList.add('hidden'); $b('bfDeckModal').classList.add('hidden'); };
-  $b('bfGear').addEventListener('click', () => { if (cpuGame && gameActive && !matchOver) $b('bfPauseModal').classList.remove('hidden'); });
+  $b('bfGear').addEventListener('click', () => { if ((cpuGame || pvp) && gameActive && !matchOver) $b('bfPauseModal').classList.remove('hidden'); });
   $b('bfPauseClose').addEventListener('click', closePause);
   $b('bfPauseModal').addEventListener('click', (event) => { if (event.target.id === 'bfPauseModal') closePause(); });
   $b('bfDeckClose').addEventListener('click', () => $b('bfDeckModal').classList.add('hidden'));
   $b('bfPauseDeck').addEventListener('click', () => {
     // 編成画面の左側と同じ見た目で、自分のデッキの中身を見るだけ(変更はできない)
-    const cards = ((cpuGame && cpuGame.myIds) || []).map(id => CARDS.find(c => c.id === id)).filter(Boolean);
+    const cards = ((cpuGame && cpuGame.myIds) || (pvp && pvp.myIds) || []).map(id => CARDS.find(c => c.id === id)).filter(Boolean);
     const ace = cards.find(c => getCardType(c) === 'ace'), anima = cards.find(c => getCardType(c) === 'anima');
     const normals = cards.filter(c => getCardType(c) === 'normal').sort((a, b) => a.number - b.number);
     const slot = (card, label, special) => {
@@ -3624,7 +3820,7 @@
     $b('bfDeckModal').classList.remove('hidden');
   });
   $b('bfPauseSurrender').addEventListener('click', async () => {
-    if (!cpuGame || !gameActive || matchOver) return;
+    if ((!cpuGame && !pvp) || !gameActive || matchOver) return;
     const ok = await askDialog('降参しますか?\n負けになります。', '降参する', 'やめる');
     if (!ok || !gameActive || matchOver) return;
     closePause();
@@ -3651,7 +3847,7 @@
     zoomWasOpen = !document.getElementById('cardZoom').classList.contains('hidden');
   }, true);
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || screen.classList.contains('hidden') || zoomWasOpen) return;
+    if (event.key !== 'Escape' || screen.classList.contains('hidden') || zoomWasOpen || pvp) return;
     if (!document.getElementById('graveModal').classList.contains('hidden')) closeGrave();
     else closeBattle();
   });

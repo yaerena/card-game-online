@@ -1,6 +1,6 @@
   import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
   import { getAuth } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-  import { getDatabase, ref, set, get, update, remove, onValue, push, runTransaction, onDisconnect } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+  import { getDatabase, ref, set, get, update, remove, onValue, push, runTransaction, onDisconnect, onChildAdded } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
   import { signInAnonymously, GoogleAuthProvider, linkWithPopup, signInWithPopup, signInWithCredential, signOut, getAdditionalUserInfo } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
   
   const firebaseConfig = {
@@ -189,10 +189,38 @@ window.roomLeave = async function(id, isHost) {
 // 作った人だけ: 状態を変える('playing' にする / 'waiting' に戻して待機枠を空ける)
 window.roomSetStatus = async function(id, status) {
   try {
-    if (status === 'waiting') await update(roomRef(id), { status: 'waiting', slots: null });
-    else await update(roomRef(id), { status });
+    if (status === 'waiting') await update(roomRef(id), { status: 'waiting', slots: null, battleId: null });
+    else await update(roomRef(id), { status, battleId: status === 'playing' ? Date.now().toString(36) + Math.random().toString(36).slice(2, 6) : null });
     return true;
   } catch (error) { console.error(error); return false; }
+};
+
+// ===== 対人バトルの通信 =====
+// battles/{roomId}/{battleId}/m/{順番どおりのキー} = { from: uid, d: JSON文字列 }  …… 送った順に、相手へ届く
+// battles/{roomId}/{battleId}/gone/{uid} = true  …… つながりが切れた人(onDisconnect で自動で書かれる)
+// netOpen(roomId, battleId, onMessage(d), onGone()) → { send(d), close() }。自分が送ったものは onMessage に来ない
+window.netOpen = function(roomId, battleId, onMessage, onGone) {
+  const base = ref(database, 'battles/' + roomId + '/' + battleId);
+  const me = currentUser.uid;
+  const goneRef = ref(database, 'battles/' + roomId + '/' + battleId + '/gone/' + me);
+  onDisconnect(goneRef).set(true);
+  const offMsg = onChildAdded(ref(database, 'battles/' + roomId + '/' + battleId + '/m'), (snap) => {
+    const v = snap.val();
+    if (!v || v.from === me) return;
+    try { onMessage(JSON.parse(v.d)); } catch (error) { console.error('対戦メッセージのエラー:', error); }
+  });
+  const offGone = onValue(ref(database, 'battles/' + roomId + '/' + battleId + '/gone'), (snap) => {
+    const v = snap.val() || {};
+    if (Object.keys(v).some(uid => uid !== me)) onGone();
+  });
+  return {
+    send(d) { push(ref(database, 'battles/' + roomId + '/' + battleId + '/m'), { from: me, d: JSON.stringify(d) }).catch(console.error); },
+    close() {
+      offMsg(); offGone();
+      onDisconnect(goneRef).cancel().catch(() => null);
+      remove(base).catch(() => null);
+    }
+  };
 };
 
 // ===== 所持石の管理 =====
