@@ -367,7 +367,8 @@
     }
     if (c.lockOpp) {
       if (unit && ['attack', 'standby'].some(z => oppField[z].includes(unit))) {
-        unit.moveLock = true;
+        if (pvp) { const z = oppField.attack.includes(unit) ? 'attack' : 'standby'; pvpSend({ t: 'cmd', n: 'lock', zone: z, index: oppField[z].indexOf(unit) }); }
+        else unit.moveLock = true;
         renderOppField();
         flashNote('相手の ' + unit.card.name + ' は、次の相手のターン終了まで移動できません');
         await wait(600);
@@ -422,8 +423,7 @@
     await playCast(card, card.tags.includes('type_support') ? 'サポート' : 'スペル', sleep, ctx);
   }
   // 発動の演出と効果(手札からの発動も、チェーンの発動も同じ)。発動したカードは墓地へ行く
-  async function playCast(card, kind, wait, ctx, side) {
-    side = side || 'own';
+  async function castVisual(card, kind) {
     const stage = document.getElementById('battleStage');
     const cast = document.createElement('div');
     cast.className = 'bf-cast';
@@ -442,6 +442,11 @@
       { transform: 'translate(-50%, -50%) scale(1.15)', opacity: 0 }
     ], { duration: 1100 }).finished.catch(() => null);
     cast.remove();
+  }
+  async function playCast(card, kind, wait, ctx, side) {
+    side = side || 'own';
+    if (pvp && side === 'own') pvpSend({ t: 'cue', k: 'cast', kind, c: cardPack(card) });   // 相手にも、発動を見せる
+    await castVisual(card, kind);
     const graveLater = !!(card.onCast && card.onCast.graveToMana);   // 魔力回収の護符は、マナにカードを置いたあとで墓地へ送る
     if (!graveLater && !(card.onCast && card.onCast.quickCharge)) cardToGrave(side, card);   // クイックチャージは、墓地ではなくマナゾーンへ
     flashNote((side === 'own' ? '' : '相手が ') + card.name + ' を発動しました');
@@ -527,7 +532,8 @@
     flashNote(old.card.name + ' が ' + card.name + ' に進化しました');
   }
   // エーススペック登場の演出: 暗転 → 光の筋が回る → 大きなカードが叩きつけられ、画面が揺れて閃光 → 名前が出て、盤面へ
-  async function aceCutin(card, label) {
+  async function aceCutin(card, label, remote) {
+    if (pvp && !remote) pvpSend({ t: 'cue', k: 'ace', label, c: cardPack(card) });
     const stage = document.getElementById('battleStage');
     const fx = document.createElement('div');
     fx.className = 'bf-ace-fx';
@@ -1921,9 +1927,25 @@
     if (!pvp) return;
     if (d.t === 'snap') { pvp.lastSnap = d.s; applyOppSnap(d.s); return; }
     if (d.t === 'gameEnd') { if (!matchOver && gameActive) endGame(!!d.youWin, true); return; }
+    if (d.t === 'cue') { pvp.cueP = (pvp.cueP || Promise.resolve()).then(() => playCue(d)).catch(() => null); return; }
+    if (d.t === 'cmd') { runCmd(d); return; }
     if (d.t === 'oppLost') { if (animaHome && ether < ETHER_MAX) { ether++; renderEther(ether - 1); } return; }   // 相手のユニットが破壊された: こちらのエーテルが溜まる
     pvp.inbox.push(d);
     pvpFlushWaiters();
+  }
+  // 相手の演出(スペルの発動・エーススペックの登場など): 届いた順に、1つずつ見せる
+  async function playCue(d) {
+    if (!pvp) return;
+    if (d.k === 'cast') await castVisual(cardUnpack(d.c), '相手の' + d.kind);
+    else if (d.k === 'ace') await aceCutin(cardUnpack(d.c), d.label, true);
+    else if (d.k === 'banner') await showBanner(d.text, 1400);
+  }
+  // 相手の効果で、こちらの盤面を変える命令(相手が選んだ対象に、効果をかける)
+  function runCmd(d) {
+    if (d.n === 'lock') {
+      const e = field[d.zone] && field[d.zone][d.index];
+      if (e) { e.moveLock = true; renderField(); flashNote('「' + e.card.name + '」は、次のターン終了まで移動できません'); }
+    }
   }
   function applyOppSnap(s) {
     const un = (e) => e && { card: cardUnpack(e.c), rested: !!e.r, sick: !!e.s, damage: e.d, weapons: e.w.map(cardUnpack), under: e.u.map(cardUnpack), moveLock: !!e.ml, atkBoost: e.ab, atkTurnBoost: e.tb };
@@ -2604,6 +2626,7 @@
       if (run !== undefined && run !== runId) return;
       if (choice === 'activate') {
         cardToGrave(side, card);
+        if (pvp && side === 'own') pvpSend({ t: 'cue', k: 'banner', text: '相手がトリガー発動: ' + card.name });
         await showBanner((side === 'own' ? '' : '相手が') + 'トリガー発動: ' + card.name, 1400);
         if (run !== undefined && run !== runId) return;
         await castEffect(side, card, sleep);   // 手札から発動したときと同じ効果
@@ -3213,6 +3236,7 @@
     // ターン終了時: 闘志の角笛のATK上昇が消える。クイックチャージのマナは墓地へ
     ['attack', 'standby'].forEach(z => field[z].forEach(e => { if (e) e.atkTurnBoost = 0; }));
     for (let i = manaCards.length - 1; i >= 0; i--) if (manaCards[i].quick) cardToGrave('own', manaCards.splice(i, 1)[0].card);
+    if (pvp) ['attack', 'standby'].forEach(z => field[z].forEach(e => { if (e) e.moveLock = false; }));   // 対人: かけられた移動禁止は、自分のターン終了で解ける
     renderField(); renderMana();
     tickSeals();   // エンドフェイズを宣言するたび、封印が1ターン進む
     turn.my = false; turn.phase = null;
