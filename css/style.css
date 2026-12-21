@@ -1727,3 +1727,10 @@ select.friend-search option{background:#0b1933;color:#fff}
 .bf-deckview { position: relative; width: min(62%, 900px); height: 86%; display: flex; flex-direction: column; border: 2px solid #c9b27a; border-radius: 12px; background: linear-gradient(#0e1d3a, #08142b); padding: 14px; box-sizing: border-box; }
 .bf-deckview .deck-edit-left { flex: 1; margin-top: 26px; }
 .bf-deckview .deck-slot-frame { cursor: pointer; }
+/* 歯車メニューは、左上に小さく展開する */
+#bfPauseModal { align-items: flex-start; justify-content: flex-start; background: transparent; }
+#bfPauseModal .bf-pause-card { position: absolute; left: 16px; top: 68px; width: 210px; gap: 10px; padding: 34px 16px 16px; transform-origin: top left; animation: bfPauseOpen 0.16s ease-out; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
+#bfPauseModal .bf-pause-title { display: none; }
+#bfPauseModal .menu-btn { padding: 10px 12px; font-size: 0.95rem; }
+#bfPauseModal .bf-pause-x { width: 26px; height: 26px; right: 8px; top: 6px; font-size: 0.85rem; }
+@keyframes bfPauseOpen { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
