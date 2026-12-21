@@ -288,6 +288,22 @@
    <button type="button" class="menu-btn back" id="devDestroy">破壊モード</button>
   </div>
   <button type="button" class="menu-btn back battle-exit" id="exitBattle">‹　ロビーへ戻る</button>
+  <button type="button" class="bf-gear" id="bfGear" aria-label="メニュー">⚙</button>
+  <div class="bf-modal hidden" id="bfPauseModal" role="dialog" aria-label="メニュー">
+   <div class="bf-pause-card">
+    <button type="button" id="bfPauseClose" class="bf-modal-close bf-pause-x" aria-label="閉じる">×</button>
+    <div class="bf-pause-title">メニュー</div>
+    <button type="button" class="menu-btn primary" id="bfPauseDeck">デッキ確認</button>
+    <button type="button" class="menu-btn primary" id="bfPauseContinue">続ける</button>
+    <button type="button" class="menu-btn back" id="bfPauseSurrender">降参</button>
+   </div>
+  </div>
+  <div class="bf-modal hidden" id="bfDeckModal" role="dialog" aria-label="デッキ確認">
+   <div class="bf-deckview">
+    <button type="button" id="bfDeckClose" class="bf-modal-close bf-pause-x" aria-label="閉じる">×</button>
+    <div class="deck-edit-left" id="bfDeckArea"></div>
+   </div>
+  </div>
  </section>
 
  <nav class="right-panel hidden" id="battleMenu" aria-label="対戦メニュー">

@@ -1160,6 +1160,7 @@
 
   // マナゾーン: 表向きで重ねて置く。使用済み(横向き)/未使用(縦向き)はクリックで切り替え(テスト用)
   let manaCards = [];
+  let matchOver = false;   // 勝敗がついたあとは true(メニューを開かせない)
   let gameActive = false; // 「ゲーム開始の流れ」を動かしている間は true(墓地などの仮データを出さない)
   const MANA_PER_ROW = 6;
   // マナゾーンを描く。toggle=true: クリックで使用済み/未使用を切り替え(自分側のテスト用)、false: クリックで拡大
@@ -1874,7 +1875,7 @@
     const run = ++runId;
     const S = async (p) => { const v = await p; if (run !== runId) throw CANCEL; return v; };
     busy = true;
-    gameActive = true;
+    gameActive = true; matchOver = false;
     hideOverlay();
     TUT.on = tut; TUT.allow = new Set(); TUT.zoneOnly = null; TUT.gate = tut ? new Promise(r => { TUT.open = r; }) : null; screen.classList.toggle('tutorial-mode', tut); if (!tut) tutStop();
     const iAmFirst = tut ? true : Math.random() < 0.5;   // コインを投げる前に、先攻/後攻はもう決まっている
@@ -2856,6 +2857,8 @@
   }
   // 勝敗: 直接攻撃が通った側の勝ち
   async function endGame(win) {
+    if (matchOver) return;
+    matchOver = true;
     runId++;                                              // 動いている流れを止める
     blockPicker = null;
     turn.my = false; turn.phase = null; turn.oppPhase = null; nextResolve = null;
@@ -3514,8 +3517,10 @@
     if (s) stage.style.setProperty('--card-back-bg', 'url("' + new URL(s.image, document.baseURI).href + '") center/100% 100% no-repeat');   // CSS の中の url は CSS ファイルからの位置になるので、絶対の場所にする
     else stage.style.removeProperty('--card-back-bg');
   }
+  function closePauseSafe() { ['bfPauseModal', 'bfDeckModal'].forEach(id => { const e = document.getElementById(id); if (e) e.classList.add('hidden'); }); }
   function openBattle() {
     clearShattered();
+    screen.classList.remove('cpu-mode'); closePauseSafe();
     applySleeve(null);
     tutStop(); TUT.on = false; screen.classList.remove('tutorial-mode');
     runId++;
@@ -3547,6 +3552,7 @@
 
   function closeBattle() {
     clearShattered();
+    screen.classList.remove('cpu-mode'); closePauseSafe();
     tutStop(); TUT.on = false; screen.classList.remove('tutorial-mode');
     runId++;               // 動いている開始の流れがあれば止める
     nextResolve = null;
@@ -3568,11 +3574,62 @@
     Object.keys(deck.cards).forEach(id => { for (let i = 0; i < deck.cards[id]; i++) oppIds.push(id); });
     if (cfg.oppIds && cfg.oppIds.length) { oppIds.length = 0; cfg.oppIds.forEach(id => oppIds.push(id)); }   // 貸し出された編成
     openBattle();
+    screen.classList.add('cpu-mode');
     applySleeve(cfg.sleeve);
     startGame({ cpu: { level: level.id, levelName: level.name, reward: level.reward, myIds: cfg.myIds, oppIds, cfg } });
   };
   document.getElementById('testBattleButton').addEventListener('click', openBattle);
   document.getElementById('exitBattle').addEventListener('click', closeBattle);
+  // 対戦中のメニュー(歯車): デッキ確認 / 続ける / 降参
+  const $b = (id) => document.getElementById(id);
+  const closePause = () => { $b('bfPauseModal').classList.add('hidden'); $b('bfDeckModal').classList.add('hidden'); };
+  $b('bfGear').addEventListener('click', () => { if (cpuGame && gameActive && !matchOver) $b('bfPauseModal').classList.remove('hidden'); });
+  $b('bfPauseClose').addEventListener('click', closePause);
+  $b('bfPauseContinue').addEventListener('click', closePause);
+  $b('bfPauseModal').addEventListener('click', (event) => { if (event.target.id === 'bfPauseModal') closePause(); });
+  $b('bfDeckClose').addEventListener('click', () => $b('bfDeckModal').classList.add('hidden'));
+  $b('bfPauseDeck').addEventListener('click', () => {
+    // 編成画面の左側と同じ見た目で、自分のデッキの中身を見るだけ(変更はできない)
+    const cards = ((cpuGame && cpuGame.myIds) || []).map(id => CARDS.find(c => c.id === id)).filter(Boolean);
+    const ace = cards.find(c => getCardType(c) === 'ace'), anima = cards.find(c => getCardType(c) === 'anima');
+    const normals = cards.filter(c => getCardType(c) === 'normal').sort((a, b) => a.number - b.number);
+    const slot = (card, label, special) => {
+      const s = document.createElement('div');
+      s.className = 'deck-slot' + (special ? ' special' : '') + (card ? ' filled' : '');
+      const f = document.createElement('div');
+      f.className = 'deck-slot-frame';
+      f.textContent = card ? card.number : label;
+      if (card) { paintCard(f, card); f.addEventListener('click', () => openCardZoom(card)); }
+      const n = document.createElement('div');
+      n.className = 'deck-slot-name';
+      n.textContent = card ? card.name : '';
+      s.append(f, n);
+      return s;
+    };
+    const area = $b('bfDeckArea');
+    area.textContent = '';
+    const top = document.createElement('div');
+    top.className = 'deck-top-row';
+    const title = document.createElement('div');
+    title.className = 'deck-title';
+    title.textContent = 'デッキ確認';
+    const count = document.createElement('small');
+    count.textContent = cards.length + '枚';
+    title.appendChild(count);
+    top.append(slot(ace, 'エース\nスペック', true), slot(anima, 'アニマ', true), title);
+    const grid = document.createElement('div');
+    grid.className = 'deck-grid';
+    normals.forEach(c => grid.appendChild(slot(c, '通常', false)));
+    area.append(top, grid);
+    $b('bfDeckModal').classList.remove('hidden');
+  });
+  $b('bfPauseSurrender').addEventListener('click', async () => {
+    if (!cpuGame || !gameActive || matchOver) return;
+    const ok = await askDialog('降参しますか?\n負けになります。', '降参する', 'やめる');
+    if (!ok || !gameActive || matchOver) return;
+    closePause();
+    endGame(false);
+  });
   document.getElementById('devShuffle').addEventListener('click', shuffleDeck);
   document.getElementById('bfDeckZone').addEventListener('click', drawCard);   // ドローできるときは、山札に触れると1枚引く
   document.getElementById('devStart').addEventListener('click', () => startGame());

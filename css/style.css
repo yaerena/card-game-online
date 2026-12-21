@@ -1715,3 +1715,15 @@ select.friend-search option{background:#0b1933;color:#fff}
 .deck-item.drop-before::before, .deck-item.drop-after::after { content: ''; position: absolute; left: 0; right: 0; height: 4px; border-radius: 2px; background: #f4d99a; box-shadow: 0 0 10px #f4d99a; }
 .deck-item.drop-before::before { top: -8px; }
 .deck-item.drop-after::after { bottom: -8px; }
+
+/* 対戦中のメニュー(歯車) */
+.bf-gear { position: absolute; left: 16px; top: 16px; z-index: 6; width: 44px; height: 44px; border: 1px solid #c9b27a; border-radius: 50%; background: rgba(14, 29, 58, 0.9); color: #f4d99a; font-size: 1.5rem; line-height: 1; cursor: pointer; display: none; }
+.bf-gear:hover { filter: brightness(1.25); }
+.cpu-mode .bf-gear { display: block; }
+.cpu-mode .battle-dev, .cpu-mode .battle-exit { display: none; }
+.bf-pause-card { position: relative; width: 320px; display: flex; flex-direction: column; gap: 14px; padding: 28px 32px 30px; border: 2px solid #c9b27a; border-radius: 12px; background: linear-gradient(#0e1d3a, #08142b); }
+.bf-pause-title { text-align: center; font-size: 1.2rem; font-weight: 800; margin-bottom: 4px; }
+.bf-pause-x { position: absolute; right: 10px; top: 10px; }
+.bf-deckview { position: relative; width: min(62%, 900px); height: 86%; display: flex; flex-direction: column; border: 2px solid #c9b27a; border-radius: 12px; background: linear-gradient(#0e1d3a, #08142b); padding: 14px; box-sizing: border-box; }
+.bf-deckview .deck-edit-left { flex: 1; margin-top: 26px; }
+.bf-deckview .deck-slot-frame { cursor: pointer; }
