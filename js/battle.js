@@ -3598,6 +3598,7 @@
       const f = document.createElement('div');
       f.className = 'deck-slot-frame';
       f.textContent = card ? card.number : label;
+      if (card && card.image) { f.textContent = ''; applyCardArt(f, card, true); }   // 絵があるカードは、絵を表示する
       if (card) { paintCard(f, card); f.addEventListener('click', () => openCardZoom(card)); }
       const n = document.createElement('div');
       n.className = 'deck-slot-name';
