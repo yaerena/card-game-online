@@ -1740,3 +1740,13 @@ select.friend-search option{background:#0b1933;color:#fff}
 /* 歯車は、ボタンの枠なしの歯車マークだけにする */
 .bf-gear { width: 48px; height: 48px; border: none; border-radius: 0; background: none; font-size: 2.6rem; color: #f4d99a; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); padding: 0; transition: transform 0.25s, filter 0.15s; }
 .bf-gear:hover { transform: rotate(60deg); filter: brightness(1.3); }
+
+/* 図鑑: エーススペックの「設定」 */
+.zoom-lore { width: min(30rem, 90vw); max-height: 34vh; overflow-y: auto; padding: 12px 16px; border: 1px solid #c9b27a; border-radius: 10px; background: rgba(8, 20, 43, 0.92); color: #dfe9fb; cursor: default; }
+.zoom-lore.hidden { display: none; }
+.zoom-lore-rows > div { display: flex; gap: 12px; padding: 5px 0; border-bottom: 1px solid rgba(201, 178, 122, 0.25); font-size: 0.92rem; }
+.zoom-lore-rows > div > span:first-child { flex: 0 0 8.5em; color: #f4d99a; font-weight: 700; }
+.zoom-lore-story { margin: 10px 0 0; line-height: 1.7; font-size: 0.92rem; white-space: pre-wrap; }
+/* 設定パネルは、カードの右横に出す(縦にはみ出さない) */
+.zoom-wrap { position: relative; }
+.zoom-lore { position: absolute; left: calc(100% + 28px); top: 0; width: 24rem; max-height: 78vh; }

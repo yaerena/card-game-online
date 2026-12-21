@@ -1064,7 +1064,7 @@ function renderZukan() {
       name.className = 'zukan-name';
       name.textContent = getDisplayName(card);
       item.append(face, name);
-      item.addEventListener('click', () => openCardZoom(card));
+      item.addEventListener('click', () => openCardZoom(card, { zukan: true }));
       list.appendChild(item);
     });
 }
@@ -1112,6 +1112,17 @@ function openCardZoom(card, opts = {}) {
     tabsBox.appendChild(b);
   });
   const owned = opts.reveal || isCardOwned(card);
+  const lore = $('zoomLore');
+  lore.classList.add('hidden'); lore.textContent = '';
+  if (opts.zukan && owned && getCardType(card) === 'ace') {   // 図鑑のエーススペックだけ、「設定」で詳細を見られる
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'zoom-tab';
+    b.textContent = '設定';
+    b.addEventListener('click', (event) => { event.stopPropagation(); b.classList.toggle('active'); lore.classList.toggle('hidden', !b.classList.contains('active')); });
+    tabsBox.appendChild(b);
+    renderAceLore(lore, card);
+  }
   const flippable = owned && !!card.back && !opts.noFlip;
   const zoomCard = $('zoomCard');
   zoomedCard = card;
@@ -1125,6 +1136,37 @@ function openCardZoom(card, opts = {}) {
   $('zoomHint').textContent = '';
   updateCardZoomView(false);
   $('cardZoom').classList.remove('hidden');
+}
+
+// エーススペックの「設定」: カードのデータから作る項目と、card.lore(読み物の設定: story など)を並べる
+function renderAceLore(box, card) {
+  const labelOf = (id) => { for (const g of TAG_GROUPS) { const t = g.tags.find(t => t.id === id); if (t) return t.label; } return id; };
+  const from = card.evolveFrom ? CARDS.find(c => c.id === card.evolveFrom) : null;
+  const rows = [
+    ['種族', (card.tags || []).filter(t => t.startsWith('race_')).map(labelOf).join(' / ') || 'なし'],
+    ['コスト', String(card.cost)],
+    ['ATK / HP', card.atk + ' / ' + card.hp],
+    ['ヒット', card.hit ? String(card.hit) : '1'],
+    ['進化前のユニット', from ? from.name : 'なし'],
+    ['武器種', card.weaponType || 'なし']
+  ].concat((card.lore && card.lore.profile) || []);
+  const dl = document.createElement('div');
+  dl.className = 'zoom-lore-rows';
+  rows.forEach(([k, v]) => {
+    const r = document.createElement('div');
+    const a = document.createElement('span'), b = document.createElement('span');
+    a.textContent = k; b.textContent = v;
+    r.append(a, b);
+    dl.appendChild(r);
+  });
+  box.appendChild(dl);
+  if (card.lore && card.lore.story) {
+    const s = document.createElement('p');
+    s.className = 'zoom-lore-story';
+    s.textContent = card.lore.story;
+    box.appendChild(s);
+  }
+  box.addEventListener('click', (event) => event.stopPropagation());
 }
 
 // アニマの拡大表示を押したら、表と裏を切り替える
