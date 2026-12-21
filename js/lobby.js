@@ -1142,14 +1142,14 @@ function openCardZoom(card, opts = {}) {
 function renderAceLore(box, card) {
   const labelOf = (id) => { for (const g of TAG_GROUPS) { const t = g.tags.find(t => t.id === id); if (t) return t.label; } return id; };
   const from = card.evolveFrom ? CARDS.find(c => c.id === card.evolveFrom) : null;
-  const rows = [
+  const rows = (card.lore && card.lore.blessing ? [['天恵', '「' + card.lore.blessing + '」']] : []).concat([
     ['種族', (card.tags || []).filter(t => t.startsWith('race_')).map(labelOf).join(' / ') || 'なし'],
     ['コスト', String(card.cost)],
     ['ATK / HP', card.atk + ' / ' + card.hp],
     ['ヒット', card.hit ? String(card.hit) : '1'],
     ['進化前のユニット', from ? from.name : 'なし'],
     ['武器種', card.weaponType || 'なし']
-  ].concat((card.lore && card.lore.profile) || []);
+  ]).concat((card.lore && card.lore.profile) || []);
   const dl = document.createElement('div');
   dl.className = 'zoom-lore-rows';
   rows.forEach(([k, v]) => {
