@@ -3585,7 +3585,6 @@
   const closePause = () => { $b('bfPauseModal').classList.add('hidden'); $b('bfDeckModal').classList.add('hidden'); };
   $b('bfGear').addEventListener('click', () => { if (cpuGame && gameActive && !matchOver) $b('bfPauseModal').classList.remove('hidden'); });
   $b('bfPauseClose').addEventListener('click', closePause);
-  $b('bfPauseContinue').addEventListener('click', closePause);
   $b('bfPauseModal').addEventListener('click', (event) => { if (event.target.id === 'bfPauseModal') closePause(); });
   $b('bfDeckClose').addEventListener('click', () => $b('bfDeckModal').classList.add('hidden'));
   $b('bfPauseDeck').addEventListener('click', () => {
