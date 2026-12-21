@@ -300,6 +300,11 @@
       const picked = await centerPick(shown, { title: '「' + card.name + '」: 山札のコスト' + e.maxCost + '以下の' + typeName, note: '手札に加える1枚を選んでください(相手に公開されます)。', cancelLabel: false });
       if (run !== runId) return;
       flashNote('相手に「' + picked.card.name + '」を公開しました');
+      if (pvp) pvpSend({ t: 'cue', k: 'cast', kind: '公開', c: cardPack(picked.card) });
+      shown.forEach(x => { if (x.fly) x.fly.style.visibility = 'hidden'; });   // 並んだ候補は、公開の表示のあいだだけ隠す
+      await castVisual(picked.card, '公開');                    // スペルの発動と同じように、公開するカードを画面の中央に出す
+      shown.forEach(x => { if (x.fly) x.fly.style.visibility = ''; });
+      if (run !== runId) return;
       const i = ownDeck.indexOf(picked.card); if (!testPlay && i >= 0) ownDeck.splice(i, 1);
       await Promise.all([centerToHand(picked), ...shown.filter(x => x !== picked).map((x, k) => centerToRect(x, deckTopRect(), 650, k * 40))]);
       if (run !== runId) return;
@@ -1048,6 +1053,7 @@
         oppDeck = shuffled(oppDeck);
         oppHandCards.push(t); oppHandN = oppHandCards.length; renderOppHand(oppHandN);
         flashNote('相手が「' + t.name + '」を公開して、手札に加えました');
+        await castVisual(t, '相手が公開');
         await wait(900);
       } else flashNote('相手の ' + card.name + ' の効果: 山札に対象がありませんでした');
     }
