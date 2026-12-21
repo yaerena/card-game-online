@@ -3639,7 +3639,7 @@
     nextResolve = null;
     go();
   });
-  document.querySelector('.bf-grave').addEventListener('click', openGrave);
+  document.getElementById('bfGravePile').closest('.bf-grave').addEventListener('click', openGrave);   // 見られるのは自分の墓地だけ(相手の墓地は見られない)
   document.getElementById('closeGrave').addEventListener('click', closeGrave);
   document.getElementById('graveModal').addEventListener('click', (event) => {
     if (event.target.id === 'graveModal') closeGrave();
