@@ -1986,7 +1986,11 @@
     if (pvp.revealed && pvp.lastAh !== s.ah) { pvp.lastAh = s.ah; fillAnimaSlot(document.getElementById('oppAnima'), s.ah ? animaOf(1) : null, false); }
     if (s.gn !== oppGrave.length) { oppGrave = new Array(s.gn).fill(null).map(() => ({})); renderPile(document.getElementById('oppGravePile'), OPP_PILE_LOOK, s.g ? cardUnpack(s.g) : undefined); }
     const had = !!oppChainSet;
-    if (!!s.ch !== had) { oppChainSet = s.ch ? { hidden: true, name: '?' } : null; renderChain(s.ch ? 'oppChainSlot' : undefined); }
+    if (s.ch && !had) { oppChainSet = { hidden: true, name: '?' }; renderChain('oppChainSlot'); }
+    else if (!s.ch && had) {   // 相手がチェーンを発動したときは、発動の演出が終わるまで、セットしたカードを置いたまま見せる
+      const run = pvp;
+      (pvp.cueP || Promise.resolve()).then(() => sleep(300)).then(() => { if (pvp === run && pvp.lastSnap && !pvp.lastSnap.ch && oppChainSet) { oppChainSet = null; renderChain(); } });
+    }
   }
   // 部屋を出る・バトルを閉じる
   function pvpClose() {
@@ -3426,9 +3430,9 @@
     const card = oppChainSet;
     if (!card) return;
     if (cpuTier() === 1 && Math.random() < 0.4) return;
+    await showBanner('相手のチェーン!', 900);   // 発動を知らせるあいだも、セットしたカードは置いたまま見せる
     oppChainSet = null;
     renderChain();
-    await showBanner('相手のチェーン!', 900);
     await playCast(card, 'チェーン', sleep, null, 'opp');
   }
   // メインフェイズの動き。1つずつ「いまいちばん良い行動」を選んで実行し、できる行動がなくなるまで繰り返す
