@@ -393,6 +393,28 @@ window.getCpuRewardsToday = async function() {
   } catch (error) { console.error(error); return {}; }
 };
 
+// ===== エーススペックの設定を読んだ報酬 =====
+// players/{uid}/loreClaimed/{カードID} = true …… 受け取り済み。1枚につき1回だけ。'given' / 'already' / null(失敗)
+window.getLoreClaimed = async function() {
+  if (!currentUser) return {};
+  try { return (await get(ref(database, 'players/' + currentUser.uid + '/loreClaimed'))).val() || {}; }
+  catch (error) { console.error(error); return {}; }
+};
+window.claimLoreReward = async function(cardId, amount) {
+  if (!currentUser || !Number.isInteger(amount) || amount <= 0 || !/^[a-z0-9_]+$/.test(cardId)) return null;
+  const r0 = ref(database, 'players/' + currentUser.uid + '/loreClaimed/' + cardId);
+  try {
+    let took = false;
+    const r = await runTransaction(r0, (cur) => { took = false; if (cur) return; took = true; return true; });
+    if (!r.committed || !took) return 'already';
+    if ((await addGems(amount)) === null) { await remove(r0); return null; }
+    return 'given';
+  } catch (error) {
+    console.error('設定の報酬エラー:', error);
+    return null;
+  }
+};
+
 // ===== 鍛冶屋 =====
 // players/{uid}/smith = { owned:{設備ID:個数}, placed:{スペースID:設備ID} }
 window.getSmith = async function() {

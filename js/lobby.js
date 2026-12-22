@@ -1142,6 +1142,7 @@ function renderZukan() {
       name.className = 'zukan-name';
       name.textContent = getDisplayName(card);
       item.append(face, name);
+      addLoreDot(item, card);
       item.addEventListener('click', () => openCardZoom(card, { zukan: true }));
       list.appendChild(item);
     });
@@ -1152,6 +1153,7 @@ async function openZukan() {
   renderZukan();
   $('zukanScreen').classList.remove('hidden');
   await refreshOwnedCards();
+  await refreshLoreBadge();
   renderZukan();
 }
 
@@ -1193,13 +1195,9 @@ function openCardZoom(card, opts = {}) {
   const lore = $('zoomLore');
   lore.classList.add('hidden'); lore.textContent = '';
   if (opts.zukan && owned && getCardType(card) === 'ace') {   // 図鑑のエーススペックだけ、「設定」で詳細を見られる
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'zoom-tab';
-    b.textContent = '設定';
-    b.addEventListener('click', (event) => { event.stopPropagation(); b.classList.toggle('active'); lore.classList.toggle('hidden', !b.classList.contains('active')); });
-    tabsBox.appendChild(b);
     renderAceLore(lore, card);
+    lore.classList.remove('hidden');   // 開いたらすぐ、右に出す
+    claimLore(card);
   }
   const flippable = owned && !!card.back && !opts.noFlip;
   const zoomCard = $('zoomCard');
@@ -1214,6 +1212,35 @@ function openCardZoom(card, opts = {}) {
   $('zoomHint').textContent = '';
   updateCardZoomView(false);
   $('cardZoom').classList.remove('hidden');
+}
+
+// エーススペックの設定を初めて開いたときの報酬(夢晶石)。受け取り済みかどうかは、Firebase に記録する
+let loreClaimed = {}, loreBusy = false;
+const loreRewardOf = (card) => (card.lore && card.lore.reward) || 0;
+const loreUnclaimed = (card) => loreRewardOf(card) > 0 && isCardOwned(card) && !loreClaimed[card.id];
+async function refreshLoreBadge() {
+  if (window.getLoreClaimed && window.firebaseAuthReady) loreClaimed = await window.getLoreClaimed();
+  setBadge('図鑑', CARDS.some(loreUnclaimed));
+}
+async function claimLore(card) {
+  if (!loreUnclaimed(card) || loreBusy || !window.claimLoreReward) return;
+  loreBusy = true;
+  try {
+    const r = await window.claimLoreReward(card.id, loreRewardOf(card));
+    if (r === 'given' || r === 'already') {
+      loreClaimed[card.id] = true;
+      setBadge('図鑑', CARDS.some(loreUnclaimed));
+      if (!$('zukanScreen').classList.contains('hidden')) renderZukan();
+      if (r === 'given') noticeDialog('「' + card.name + '」の設定を読んで、夢晶石を' + loreRewardOf(card) + '個受け取りました!');
+    }
+  } finally { loreBusy = false; }
+}
+// 受け取っていない報酬のある図鑑のカードに付ける、赤い丸
+function addLoreDot(cell, card) {
+  if (!loreUnclaimed(card)) return;
+  const dot = document.createElement('span');
+  dot.className = 'notify-dot';
+  cell.appendChild(dot);
 }
 
 // エーススペックの「設定」: カードのデータから作る項目と、card.lore(読み物の設定: story など)を並べる
@@ -1602,7 +1629,8 @@ function renderBagCards(box) {
     n.textContent = '×' + ownedCardCounts[card.id];
     face.appendChild(n);
     cell.append(face, name);
-    cell.addEventListener('click', () => openCardZoom(card));
+    addLoreDot(cell, card);
+    cell.addEventListener('click', () => openCardZoom(card, { zukan: true }));
     list.appendChild(cell);
   });
   box.appendChild(list);
@@ -2641,6 +2669,7 @@ function setBadge(name, on) {
     if (!window.firebaseAuthReady || !window.watchNotifications) return;
     clearInterval(timer);
     window.watchNotifications(({ mail, requests }) => { setBadge('メール', mail > 0); setBadge('フレンド', requests > 0); });
+    refreshOwnedCards().then(refreshLoreBadge);   // 受け取っていない設定の報酬があれば、図鑑に赤い丸
   }, 500);
 }
 

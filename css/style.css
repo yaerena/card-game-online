@@ -1759,3 +1759,5 @@ select.friend-search option{background:#0b1933;color:#fff}
 .card-sort-btn:hover { filter: brightness(1.2); }
 .card-sort-btn::before { content: '⇅ '; }
 .bag-sort-row { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+.zukan-item { position: relative; }
+#zukanList .notify-dot, .zukan-list .notify-dot { top: 4px; right: 4px; width: 16px; height: 16px; }
