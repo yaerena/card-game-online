@@ -1274,7 +1274,12 @@ background:linear-gradient(180deg,rgba(4,15,37,.38),rgba(4,15,37,.16));border-bo
 
 /* テストプレイ: 引くカードの選択、破壊モード */
 .bf-picker { max-width: 70cqw; }
-.bf-picker-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.8cqw; margin-bottom: 1.2cqw; }
+.bf-picker-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.8cqw; margin-bottom: 1.2cqw; align-content: start; }
+/* カードが増えても画面からはみ出さないように、一覧の部分だけ縦にスクロールできる(スライドバー付き) */
+.bf-picker .bf-picker-grid { max-height: 34cqw; overflow-y: auto; overscroll-behavior: contain; padding: 0.3cqw 1cqw 0.3cqw 0.3cqw; scrollbar-width: thin; scrollbar-color: #c9b27a rgba(255, 255, 255, 0.12); }
+.bf-picker .bf-picker-grid::-webkit-scrollbar { width: 0.9cqw; }
+.bf-picker .bf-picker-grid::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.12); border-radius: 0.5cqw; }
+.bf-picker .bf-picker-grid::-webkit-scrollbar-thumb { background: #c9b27a; border-radius: 0.5cqw; }
 .bf-picker-card { background: rgba(40, 60, 120, 0.8); border: 1px solid #c9b27a; border-radius: 0.6cqw; color: #fff; padding: 0.7cqw 1cqw; cursor: pointer; display: flex; flex-direction: column; gap: 0.1cqw; }
 .bf-picker-card b { font-size: 1.8cqw; color: #f4d99a; }
 .bf-picker-card span { font-size: 1cqw; }
