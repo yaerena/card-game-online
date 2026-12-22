@@ -276,7 +276,7 @@ function cardRarity(card) {
 }
 // 排出率(%)。slots 枚入り。rareSlot 枚目だけレア枠。毎回 godChance の確率でゴッドパック(全部の枠が god の確率になる)
 const PACK_RULES = {
-  size: 8, price: 300, boxPacks: 10,
+  size: 8, price: 300, boxPacks: 20, boxPrice: 6000,   // boxPacks: ボックス1つに入るパックの数 / boxPrice: ボックスの値段(夢晶石)
   rareSlot: 7,
   normal: { C: 50, R: 30, SR: 15, SSR: 4, UR: 1 },
   rare: { C: 0, R: 0, SR: 85, SSR: 10, UR: 5 },

@@ -1896,7 +1896,7 @@ async function openPackFor(pack) {
   }
   renderBag();
 }
-// ボックスを開ける: パック10個ぶんを、一気に開封する(中のカードは、そのまま手に入る)
+// ボックスを開ける: パックをまとめて(PACK_RULES.boxPacks 個ぶん)一気に開封する(中のカードは、そのまま手に入る)
 async function openBoxFor(pack) {
   if (shopBusy) return;
   if (PACK_MAINTENANCE) { await noticeDialog(PACK_MAINTENANCE_TEXT); return; }
@@ -2007,12 +2007,14 @@ function playBoxAnimation(pack, rolls) {
       '<polygon points="175,62 825,62 885,392 118,392" fill="none" stroke="#f1eaff" stroke-width="5" stroke-linejoin="round"/></svg>';
     const lieOf = (layer) => 'translateY(' + (20 - layer * 2.5) + 'px) perspective(1200px) rotateX(52deg)';   // 寝かせた状態(全体が見える)
     const minis = [];
-    for (let k = 0; k < 10; k++) {
+    const batches = Math.ceil(rolls.length / 5);   // 5パックずつ取り出す。箱の中は、パックが重なった山が2つ(左右)
+    const perSide = Math.ceil(rolls.length / 2);
+    for (let k = 0; k < rolls.length; k++) {
       const im = document.createElement('img');
       im.className = 'ba-mini';
       im.src = pack.packImage; im.draggable = false; im.alt = '';
-      const layer = k % 5;   // 5パックが重なった山が2つ。上から見えるのは、それぞれ一番上の1パック
-      im.style.left = ((k < 5 ? 11.5 : 50) + layer * 0.2) + '%';
+      const layer = k % perSide;   // 上から見えるのは、それぞれ一番上の1パック
+      im.style.left = ((k < perSide ? 11.5 : 50) + layer * 0.2) + '%';
       im.style.width = '38.5%';   // 箱に立てて入れたパックの山(奥に重なっているので、見えるのは手前の1パック)
       im.style.bottom = (38 + layer * 0.5) + '%';
       im.style.zIndex = layer;
@@ -2048,7 +2050,7 @@ function playBoxAnimation(pack, rolls) {
     const park = 'translate(-540px, 320px) scale(0.42)';   // 箱を置いておく左下
     const spot = (i) => ({ x: (i - 2) * 1.5, y: (i - 2) * -1.5 });      // 5パックを、1つに見えるように重ねて中央に集める
 
-    for (let half = 0; half < 2; half++) {
+    for (let half = 0; half < batches; half++) {   // half: 何回目の5パックか(0から)
       skipStage = false;
       const group = rolls.slice(half * 5, half * 5 + 5);
       if (!group.length) break;
@@ -2098,7 +2100,8 @@ function playBoxAnimation(pack, rolls) {
         return w;
       });
       // 箱の中の手前の列(2回目は奥の列)から、5パックを取り出す。箱の中のパックの位置から飛び出す
-      const mine = minis.slice(half * 5, half * 5 + 5);
+      const mineFrom = (half % 2) * perSide + Math.floor(half / 2) * 5;   // 偶数回目は左の山、奇数回目は右の山から、下の5パックずつ
+      const mine = minis.slice(mineFrom, mineFrom + group.length);
       const vc = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
       const starts = mine.map(m => { const r = m.getBoundingClientRect(); return { x: r.left + r.width / 2 - vc.x, y: r.top + r.height / 2 - vc.y, k: r.width / 110 }; });
       mine.forEach(m => { m.style.visibility = 'hidden'; });
@@ -2169,7 +2172,7 @@ function playBoxAnimation(pack, rolls) {
           d.remove();
           if (k < ids.length - 1) { oaFillFront(nextEl, CARDS.find(c => c.id === ids[k + 1])); nextEl.classList.add('show'); } else nextEl.classList.remove('show');
           const lastOfStage = pi === 0 && k === ids.length - 1;
-          hint.textContent = lastOfStage ? (half === 0 ? 'クリックで、次の5パックへ' : 'クリックで、結果を見る') : (k === ids.length - 1 ? 'クリックで、次のパックへ' : 'クリックで右へ(スライドはずらした向きへ)めくる');
+          hint.textContent = lastOfStage ? (half < batches - 1 ? 'クリックで、次の5パックへ' : 'クリックで、結果を見る') : (k === ids.length - 1 ? 'クリックで、次のパックへ' : 'クリックで右へ(スライドはずらした向きへ)めくる');
           exitDir = 1;
           await new Promise(res => { waiter = res; });
           if (skipStage) break;
@@ -2248,7 +2251,7 @@ function packRatesText(pack) {
   return out.join('\n');
 }
 
-// パック(ボックスは、そのパックを10個)を買って、バッグに入れる
+// パック(ボックスは、そのパックをまとめたもの)を買って、バッグに入れる
 async function buyPack(pack, count, price) {
   if (shopBusy) return;
   if (PACK_MAINTENANCE) { await noticeDialog(PACK_MAINTENANCE_TEXT); return; }
@@ -2300,7 +2303,7 @@ function renderPackDetail(pack) {
   banner.appendChild(mk('div', 'pp-ribbon', 'YOUR STORY BEGINS HERE'));
   const foot = mk('div', 'pack-promo-foot');
   const gemHtml = (n) => '<img class="gem-icon" src="images/gem.png" alt="">' + n;
-  [['パックを買う', PACK_RULES.price, 1], ['ボックスを買う', PACK_RULES.price * PACK_RULES.boxPacks, PACK_RULES.boxPacks]].forEach(([label, price, count]) => {
+  [['パックを買う', PACK_RULES.price, 1], ['ボックスを買う', PACK_RULES.boxPrice, PACK_RULES.boxPacks]].forEach(([label, price, count]) => {
     const b = mk('button', 'shop-buy pack-promo-buy');
     b.type = 'button';
     if (pack.selling) { b.append(document.createTextNode(label + ' ')); const g = document.createElement('span'); g.innerHTML = gemHtml(price); g.style.display = 'inline-flex'; g.style.alignItems = 'center'; g.style.gap = '4px'; b.appendChild(g); b.addEventListener('click', () => buyPack(pack, count, price)); }
