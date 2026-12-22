@@ -101,7 +101,7 @@ const CARDS = [
     text: '手札をすべて山札に戻して、シャッフルして、5枚ドローする。' },
   { id: 'card_012', number: 12, name: '勇者の結束',
     tags: ['type_spell', 'color_none', 'cost_6plus'],
-    cost: 7,
+    cost: 10,
     castRequires: { ace: true },
     onCast: { atkBuff: { amount: 2000, race: 'race_human', exceptType: 'type_ace' } },
     text: 'エーススペックが場にいるときしか使えない。エーススペック以外の場にいる人間ユニット1体のATKを、次の自分のターンまで+2000する。' },
