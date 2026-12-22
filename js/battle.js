@@ -1971,8 +1971,21 @@
       let jsz = null;
       const next = { attack: s.f.attack.map(un), standby: s.f.standby.map(un) };
       ['attack', 'standby'].forEach(z => next[z].forEach((e, i) => { const p = oppField[z][i]; if (e && !(p && p.card.id === e.card.id)) jsz = { zone: z, index: i }; }));
+      // 同じカードが別の場所に動いただけなら、ライン移動の演出にする
+      const froms = [];
+      ['attack', 'standby'].forEach(z => next[z].forEach((e, i) => {
+        if (!e) return;
+        const p = oppField[z][i];
+        if (p && p.card.id === e.card.id) return;
+        const fz = z === 'attack' ? 'standby' : 'attack';
+        const fi = oppField[fz].findIndex(q => q && q.card.id === e.card.id);
+        if (fi >= 0) froms.push({ z, i, from: lineCenter('opp', fz, fi) });
+      }));
+      const count = (f) => f.attack.concat(f.standby).filter(Boolean).length;
+      const isMove = froms.length > 0 && count(next) === count(oppField);
       oppField.attack = next.attack; oppField.standby = next.standby;
-      renderOppField(jsz);
+      if (isMove) { renderOppField(); froms.forEach(f => flyLine('opp', f.z, f.i, f.from)); }
+      else renderOppField(jsz);
     }
     const mkey = JSON.stringify(s.mn);
     if (mkey !== pvp.mkey) {
@@ -2458,32 +2471,34 @@
   const zoneOf = (entry) => field.attack.includes(entry) ? 'attack' : 'standby';
   // スタンドフェイズに、場のカード1枚だけ、アタックライン⇔スタンバイラインを移動できる。移動先にカードがあれば入れ替える。
   // 動くカードは少し浮いて、元の場所から移動先へ動き、召喚と同じように降りて着く(入れ替えは同時に動く)
+  // ライン移動の演出(自分・相手どちらにも使う): 移動前の場所から浮かび上がって、移動先へ動き、降りて着く
+  const lineBox = (side, z) => document.getElementById((side === 'opp' ? 'opp' : 'bf') + (z === 'attack' ? 'Attack' : 'Standby'));
+  const lineCenter = (side, z, i) => { const r = lineBox(side, z).children[i].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  function flyLine(side, z, i, from) {
+    const el = lineBox(side, z).children[i];
+    if (!el) return Promise.resolve();
+    const to = lineCenter(side, z, i);
+    const sign = getComputedStyle(el).rotate !== 'none' ? -1 : 1;   // 相手側は180度回してあるので、移動の向きが逆になる
+    const dx = (from.x - to.x) * sign, dy = ((from.y - to.y) / 0.87) * sign;   // 盤面が傾いているぶんの補正
+    const up = -3;
+    el.style.position = 'relative'; el.style.zIndex = 40;
+    return el.animate([
+      { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1)' },
+      { transform: 'translate(' + dx + 'px,calc(' + dy + 'px + ' + (up * sign) + 'cqw)) scale(1.25)', offset: 0.22, easing: 'ease-in-out' },
+      { transform: 'translate(0,' + (up * sign) + 'cqw) scale(1.25)', offset: 0.7, easing: 'cubic-bezier(0.3,0.7,0.3,1)' },
+      { transform: 'translate(0,0) scale(1)' }
+    ], { duration: 650 }).finished.catch(() => null).then(() => { el.style.zIndex = ''; });
+  }
   function moveField(fz, fi, tz, ti, force) {   // force: カードの効果による移動(フェイズや1ターン1回の制限を受けない)
     if ((!force && !canMove()) || !field[fz][fi]) return Promise.resolve();
     moving = true; if (!force) turn.moved = true;
-    const boxOf = (z) => document.getElementById(z === 'attack' ? 'bfAttack' : 'bfStandby');
-    const centerOf = (z, i) => { const r = boxOf(z).children[i].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
-    const a0 = centerOf(fz, fi), b0 = centerOf(tz, ti);
+    const a0 = lineCenter('own', fz, fi), b0 = lineCenter('own', tz, ti);
     const hadOther = !!field[tz][ti];
     const tmp = field[tz][ti]; field[tz][ti] = field[fz][fi]; field[fz][fi] = tmp || null;
     renderField();
     updatePhaseUI();
-    const fly = (z, i, from) => {
-      const el = boxOf(z).children[i];
-      const to = centerOf(z, i);
-      const dx = from.x - to.x, dy = (from.y - to.y) / 0.87;   // 盤面が傾いているぶんの補正
-      const sign = getComputedStyle(el).rotate !== 'none' ? -1 : 1;
-      const up = -3;
-      el.style.position = 'relative'; el.style.zIndex = 40;
-      return el.animate([
-        { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(1)' },
-        { transform: 'translate(' + dx + 'px,calc(' + dy + 'px + ' + (up * sign) + 'cqw)) scale(1.25)', offset: 0.22, easing: 'ease-in-out' },
-        { transform: 'translate(0,' + (up * sign) + 'cqw) scale(1.25)', offset: 0.7, easing: 'cubic-bezier(0.3,0.7,0.3,1)' },
-        { transform: 'translate(0,0) scale(1)' }
-      ], { duration: 650 }).finished.catch(() => null).then(() => { el.style.zIndex = ''; });
-    };
-    const jobs = [fly(tz, ti, a0)];
-    if (hadOther) jobs.push(fly(fz, fi, b0));
+    const jobs = [flyLine('own', tz, ti, a0)];
+    if (hadOther) jobs.push(flyLine('own', fz, fi, b0));
     return Promise.all(jobs).then(() => { moving = false; updatePhaseUI(); });
   }
   // アタックの演出: カードがその場で浮かび上がって光をため → 相手へレーザーのような光線を撃つ → 当たった所で光がはじける
@@ -3328,11 +3343,15 @@
     moves.sort((a, b) => b.delta - a.delta);
     const best = moves[0];
     if (!best || best.delta < (cpuLevelNo() === 3 ? 40 : 15)) return;
+    const a0 = lineCenter('opp', best.fz, best.fi), b0 = lineCenter('opp', best.tz, best.ti);
     oppField[best.tz][best.ti] = best.e;
     oppField[best.fz][best.fi] = best.o || null;
     renderOppField();
     flashNote('相手が ' + best.e.card.name + ' を' + (best.tz === 'attack' ? 'アタック' : 'スタンバイ') + 'ラインへ移動しました');
-    await pause(1000);
+    const jobs = [flyLine('opp', best.tz, best.ti, a0)];
+    if (best.o) jobs.push(flyLine('opp', best.fz, best.fi, b0));
+    await Promise.all(jobs);
+    await pause(400);
   }
 
   // ===== CPUの頭脳(ふつう・むずかしい) =====
