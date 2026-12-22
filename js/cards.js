@@ -309,11 +309,16 @@ function rollPack(number) {
 }
 
 // ===== デッキの決まり =====
-// 通常のカード50枚 + エーススペック1枚 + アニマ1枚 = 52枚。同名カードは4枚まで。
-// デッキは、途中(52枚未満)でも保存できる。ただし、52枚そろったデッキだけが、
+// 通常のカード50〜60枚 + エーススペック1枚 + アニマ1枚 = 52〜62枚。同名カードは4枚まで。
+// デッキは、途中(52枚未満)でも保存できる。ただし、52〜62枚そろったデッキだけが、
 // 「現在の編成」に選べて、マッチに行ける。
-const DECK_RULES = { normalCount: 50, aceCount: 1, animaCount: 1, maxCopies: 4 };
-const DECK_TOTAL = DECK_RULES.normalCount + DECK_RULES.aceCount + DECK_RULES.animaCount;
+//   normalMin / normalMax : 通常のカードの、最少・最多の枚数
+//   normalCount           : normalMax と同じ(lobby.js の、編集画面の枠の数・入れられる上限が、この名前を見ている)
+const DECK_RULES = { normalMin: 50, normalMax: 60, aceCount: 1, animaCount: 1, maxCopies: 4 };
+DECK_RULES.normalCount = DECK_RULES.normalMax;
+const DECK_MIN = DECK_RULES.normalMin + DECK_RULES.aceCount + DECK_RULES.animaCount;   // 合計の最少(52枚)
+const DECK_MAX = DECK_RULES.normalMax + DECK_RULES.aceCount + DECK_RULES.animaCount;   // 合計の最多(62枚)
+const DECK_TOTAL = DECK_MAX;   // lobby.js の「○/62枚」の表示が、この名前を見ている(最多の枚数)
 
 // デッキ(カードidの一覧)の中身を数える
 function getDeckStatus(cardIds) {
@@ -339,9 +344,37 @@ function getDeckStatus(cardIds) {
     evolveName: evolveCard ? evolveCard.name : '',
     total: ace + anima + normal,
     complete: unknown === 0 && copiesOk && evolveOk &&
-      ace === DECK_RULES.aceCount && anima === DECK_RULES.animaCount && normal === DECK_RULES.normalCount
+      ace === DECK_RULES.aceCount && anima === DECK_RULES.animaCount &&
+      normal >= DECK_RULES.normalMin && normal <= DECK_RULES.normalMax
   };
 }
+
+// マッチに行けるか: 現在の編成が52〜62枚そろっているかを調べる
+// (本来は lobby.js の checkCurrentDeckReady。大きいファイルなので、枚数が「ちょうど52枚」から「52〜62枚」に変わった分を、ここから後付けで差し替えている。
+//  lobby.js 側の checkCurrentDeckReady を直したときは、ここの差し替えを消すこと)
+// 結果は { ok: true } または { ok: false, message: 画面に出す文 }
+document.addEventListener('DOMContentLoaded', () => {
+  if (typeof checkCurrentDeckReady !== 'function' || typeof deckName !== 'function') return;
+  window.checkCurrentDeckReady = async function () {
+    const deckId = await window.getCurrentDeckId();
+    if (deckId === null) {
+      return { ok: false, message: 'ログイン処理中です。少し待ってから、もう一度お試しください。' };
+    }
+    const status = getDeckStatus(await window.getDeck(deckId));
+    if (status.complete) return { ok: true };
+    if (!status.evolveOk && status.total >= DECK_MIN && status.total <= DECK_MAX) {
+      return { ok: false, message: '現在の編成(' + deckName(deckId) + ')に、エーススペックの進化前ユニット「' + status.evolveName + '」が入っていません。' };
+    }
+    return {
+      ok: false,
+      message: '現在の編成(' + deckName(deckId) + ')が' + DECK_MIN + '〜' + DECK_MAX + '枚そろっていません。'
+        + '(通常 ' + status.normal + '/' + DECK_RULES.normalMin + '〜' + DECK_RULES.normalMax
+        + '、エーススペック ' + status.ace + '/' + DECK_RULES.aceCount
+        + '、アニマ ' + status.anima + '/' + DECK_RULES.animaCount + ')'
+        + '「編成」でデッキを完成させてください。'
+    };
+  };
+});
 
 // カードの種類を返す: 'ace'(エーススペック) / 'anima'(アニマ) / 'normal'(ユニット・スペル・サポート・ウェポン)
 function getCardType(card) {
