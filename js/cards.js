@@ -31,7 +31,7 @@ const TAG_GROUPS = [
 //   back   : アニマだけが持つ。裏(オリジン)の面の情報(name、weaponType、atkBonus、hitBonus、text)
 //   trigger : true にすると、ライフトリガーを持つ(ライフが減って手札に入るとき、無償で発動するか、手札に加えるかを選べる)。効果の中身は、これから実装
 //   castRequires : 使える条件(コストを払う前に確認する)。いまは { ace: true }(エーススペックが自分の場にいるときだけ使える)
-//   onCast : スペル・サポートの効果(戦闘で動く)。{ draw: 枚数 } か { graveToMana: true }(墓地から1枚を選んで、レスト状態でマナゾーンに置く)か { reshuffleDraw: 枚数 }(手札をすべて山札に戻してシャッフルし、その枚数ドロー)か { compass: { look: 枚数 } }(山札の上から見て、1枚を手札へ、残りを山札の一番下へ)か { atkBuff: { amount, race, exceptType } }(自分の場のユニット1体を選んで、次の自分のターンまでATKを上げる)。手札から発動したときと、トリガーで無償発動したときに動く
+//   onCast : スペル・サポートの効果(戦闘で動く)。{ draw: 枚数 } か { graveToMana: true }(墓地から1枚を選んで、レスト状態でマナゾーンに置く)か { reshuffleDraw: 枚数 }(手札をすべて山札に戻してシャッフルし、その枚数ドロー)か { compass: { look: 枚数 } }(山札の上から見て、1枚を手札へ、残りを山札の一番下へ)か { lookAdd: { look, race, max } }(山札の上から look 枚を見て、その種族のカードを max 枚まで手札に加え、残りを山札に戻してシャッフル)か { negateAttack: true }(チェーン専用: 相手のアタックを1度無効化する。アタックしたユニットはレストのまま)か { atkBuff: { amount, race, exceptType } }(自分の場のユニット1体を選んで、次の自分のターンまでATKを上げる)。手札から発動したときと、トリガーで無償発動したときに動く
 //   enter  : 登場時の効果(戦闘で動く)。{ draw: 枚数 }(ドロー)/ { heal: 回復量 }(自分の場のユニット1体を選んで回復。最大HPまで)/ { search: 'type_spell' など }(山札から、そのタグのカードを1枚選んで手札に加え、山札をシャッフル)/ { summonRace, ... }(山札の上から見て召喚)。自分も相手も、場に出たときに発動する
 //   onDestroy : 破壊されたときの効果(戦闘で動く)。いまは { toMana: true }(墓地へ行かず、レスト状態でマナゾーンに置かれる)だけ
 //   equipRace : ウェポンだけが持つ。装備できる種族のタグid(例: 'race_knight')。未設定なら制限なし
@@ -213,6 +213,20 @@ const CARDS = [
     tags: ['type_unit', 'color_white', 'race_human', 'race_adventurer', 'race_warrior', 'cost_6plus'],
     cost: 7, atk: 3000, hp: 4500, hit: 2,
     text: 'ヒット2:このカードがライフに攻撃したときライフを2減らす。' },
+  { id: 'card_037', number: 37, name: '受付嬢の招集',
+    tags: ['type_spell', 'color_white', 'cost_4'],
+    cost: 4,
+    onCast: { lookAdd: { look: 10, race: 'race_adventurer', max: 2 } },
+    text: '山札の上から10枚を見て、その中から種族「冒険者」のカードを2枚まで手札に加えてもよい。そのあと、山札をシャッフルする。' },
+  { id: 'card_038', number: 38, name: 'ヒール',
+    tags: ['type_spell', 'color_white', 'cost_2'],
+    cost: 2, heal: 500,
+    text: '自分の場のユニット1体のHPを500回復する(最大HPは超えない)。' },
+  { id: 'card_039', number: 39, name: '防護障壁',
+    tags: ['type_spell', 'color_white', 'effect_chain', 'cost_3'],
+    cost: 3,
+    onCast: { negateAttack: true },
+    text: 'チェーン。相手のアタックを1度無効化する。' },
   // ---- ウェポン ----
   { id: 'card_015', number: 15, name: 'ロングソード',
     tags: ['type_weapon', 'color_none', 'cost_2'],

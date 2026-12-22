@@ -478,6 +478,7 @@
       try { await castEffect('own', card, wait, ctx); }
       finally { if (run === runId) { busy = false; updateDevButtons(); } }
     }
+    if (kind === 'チェーン' && card.onCast && card.onCast.negateAttack) attackNegated = true;
     if (graveLater) cardToGrave(side, card);
   }
 
@@ -485,6 +486,7 @@
   // アニマの上のチェーンゾーンに、チェーンを持つスペルを裏向きで1枚だけセットできる。セットにも発動と同じコストを払う。
   // セット中のカードは、相手のアタックに対して、コストなしで発動できる。自分のカードは、クリックでいつでも見られる(相手には見えない)
   let chainSet = null, oppChainSet = null;
+  let attackNegated = false;   // チェーンで「アタックの無効化」が発動したとき true。アタックの処理が、発動の直前に false にして、直後に確かめる
   const isChainCard = (card) => (card.tags || []).includes('type_spell') && (card.tags || []).includes('effect_chain');
   function renderChain(justSet) {
     pvpTouch();
@@ -901,6 +903,41 @@
     deckCount += 1; updateDeck();
     if (e.shuffle) { if (!testPlay) ownDeck = shuffled(ownDeck); await shuffleAnim('bfDeckPile', 1); }   // 説明文どおり、いまは一番下のまま(シャッフルしない)
   }
+  // 受付嬢の招集: 山札の上から e.look 枚を見て、種族 e.race のカードを e.max 枚まで手札に加えてよい。残りは山札に戻してシャッフルする
+  //   対象がいなくても、見た10枚の画面は出す。(CPUは、この効果のカードをまだ使わない)
+  async function lookAddEffect(side, card, e) {
+    if (side !== 'own') return;
+    const run = runId;
+    const testPlay = !gameActive;   // ゲーム開始前のテストプレイは山札がないので、カード一覧からランダムに見る
+    const dc0 = deckCount;
+    if (testPlay ? dc0 < 1 : !ownDeck.length) { flashNote(card.name + ' の効果: 山札がないため、発動しません'); return; }
+    const look = testPlay
+      ? shuffled(CARDS.filter(c => getCardType(c) === 'normal')).slice(0, Math.min(e.look, dc0)).map(c => Object.assign({}, c))
+      : ownDeck.splice(0, e.look);   // 山札の上から取り出す(見終わったら戻す)
+    const isTarget = (c) => (c.tags || []).includes(e.race);
+    deckCount = Math.max(0, dc0 - look.length); updateDeck();
+    let rest = await centerDraw(look, deckTopRect(), isTarget);
+    if (run !== runId) return;
+    let taken = 0;
+    for (let n = 0; n < e.max; n++) {
+      if (handCards.length >= MAX_HAND) { flashNote('手札がいっぱいで、これ以上加えられません'); break; }
+      if (n > 0 && !rest.some(x => isTarget(x.card))) break;   // 1回目は、対象がいなくても画面を出して見せる
+      const picked = await centerPick(rest, { title: '「' + card.name + '」: 山札の上から ' + look.length + ' 枚', note: '手札に加える「冒険者」を選びます(あと ' + (e.max - n) + ' 枚まで)。', isTarget, cancelLabel: n === 0 ? '加えない' : 'ここまでにする' });
+      if (run !== runId) return;
+      if (!picked) break;
+      rest = rest.filter(x => x !== picked);
+      taken++;
+      await centerToHand(picked);
+      if (run !== runId) return;
+    }
+    await centerGatherTo(rest, deckTopRect());   // 選ばなかったカードは、山札へ戻って、シャッフルする
+    if (run !== runId) return;
+    if (testPlay) deckCount = Math.max(0, dc0 - taken);
+    else { rest.forEach(x => ownDeck.push(x.card)); ownDeck = shuffled(ownDeck); deckCount = ownDeck.length; }
+    updateDeck();
+    await shuffleAnim('bfDeckPile', 1);
+    flashNote(card.name + ' の効果: ' + (taken ? '冒険者を ' + taken + ' 枚手札に加えました' : '手札には加えませんでした') + '(山札をシャッフル)');
+  }
   // ---- カードを画面の中央に並べる演出(運命の羅針盤・エステリア・魔力回収の護符で共通) ----
   // 動かしているカードは .bf-fly(裏面と表面を持つ3Dのカード)。中央では表向きで見える。
   // ※ .bf-fly には filter や opacity を付けない(付けると3Dが平らになって、いつも裏面が見えてしまう)
@@ -1083,6 +1120,7 @@
   // card.onCast.atkBuff: { amount, race, exceptType } → 自分の場の、その種族で、その種類でない(例: エース以外の)ユニット1体のATKを、次の自分のターンまで上げる
   const buffTargets = (buff) => ['attack', 'standby'].flatMap(z => field[z]).filter(e => e && hasKw(e.card, buff.race) && !(e.card.tags || []).includes(buff.exceptType));
   function castBlockedReason(card) {
+    if (card.onCast && card.onCast.negateAttack) return 'チェーン専用です。チェーンゾーンにセットして使います';
     const rq = card.castRequires || {};
     if (rq.ace && !['attack', 'standby'].some(z => field[z].some(e => e && getCardType(e.card) === 'ace'))) return 'エーススペックが場にいないため、使えません';
     const buff = card.onCast && card.onCast.atkBuff;
@@ -1115,6 +1153,7 @@
     if (c.graveToMana) await graveToMana(side, card);
     if (c.reshuffleDraw) await reshuffleDraw(side, card, c.reshuffleDraw, wait);
     if (c.compass) await compassEffect(side, card, c.compass);
+    if (c.lookAdd) await lookAddEffect(side, card, c.lookAdd);
     if (side === 'own') await newSupportEffects(card, c, wait, ctx || {});
     else await oppSupportEffects(card, c, wait, ctx || {});
   }
@@ -2135,11 +2174,14 @@
   async function handleRemoteAttack(S, m) {
     const run = runId;
     const label = m.k === 'life' ? 'ライフ' : '「' + (field[m.tz][m.ti] ? field[m.tz][m.ti].card.name : '?') + '」';
+    attackNegated = false;
     if (chainSet) await S(offerChain(S, m.name, label));
-    pvpSend({ t: 'attackGo' });
+    const negated = attackNegated; attackNegated = false;   // チェーンでアタックを無効化したら、攻撃側にも伝える
+    pvpSend(negated ? { t: 'attackGo', negate: true } : { t: 'attackGo' });
     const atkEl = document.getElementById(m.fz === 'attack' ? 'oppAttack' : 'oppStandby').children[m.fi];
     const targetEl = m.k === 'life' ? document.getElementById('bfLife').closest('.bf-life') : fieldEl('own', field[m.tz][m.ti]);
     const hit = await S(pvpWait(x => x.t === 'attackHit'));
+    if (negated) { pvpSend({ t: 'attackDone', cancel: true }); return; }
     if (atkEl && targetEl) await S(lunge(atkEl, targetEl));
     if (hit.cancel) { pvpSend({ t: 'attackDone', cancel: true }); return; }
     if (m.k === 'life') {
@@ -2163,8 +2205,15 @@
     let tz = null, ti = null;
     if (!isLife) { tz = target.parentElement.id === 'oppAttack' ? 'attack' : 'standby'; ti = Array.from(target.parentElement.children).indexOf(target); }
     pvpSend({ t: 'attack', k: isLife ? 'life' : 'unit', fz: zone, fi: field[zone].indexOf(entry), tz, ti, name: entry.card.name, atk: entryAtk(entry), hit: entryHit(entry) });
-    await pvpWait(x => x.t === 'attackGo');
+    const go = await pvpWait(x => x.t === 'attackGo');
     if (run !== runId) return;
+    if (go.negate) {   // 相手のチェーンで、アタックが無効化された(ユニットはレストになる)
+      entry.rested = true; el.classList.add('rested'); renderField();
+      flashNote('相手のチェーンで、アタックが無効化されました');
+      pvpSend({ t: 'attackHit', cancel: true });
+      await pvpWait(x => x.t === 'attackDone');
+      return;
+    }
     if (!field[zone].includes(entry) || entry.rested) { pvpSend({ t: 'attackHit', cancel: true }); await pvpWait(x => x.t === 'attackDone'); return; }   // チェーンでアタックが止まった
     await lunge(el, target);
     if (run !== runId) return;
@@ -2659,7 +2708,18 @@
     attacking = true;
     const run = runId;
     if (pvp) { try { await pvpAttack(el, entry, target); } finally { attacking = false; updatePhaseUI(); } return; }
-    if (gameActive && cpuGame && oppChainSet) { await oppChainReact(); if (run !== runId) { attacking = false; return; } }   // CPUがセットしていたチェーンを、こちらのアタックに合わせて発動する
+    if (gameActive && cpuGame && oppChainSet) {   // CPUがセットしていたチェーンを、こちらのアタックに合わせて発動する
+      attackNegated = false;
+      await oppChainReact();
+      if (run !== runId) { attacking = false; return; }
+      if (attackNegated) {   // アタックの無効化: アタックしたユニットは、アタックしたあとのレスト状態になる
+        attackNegated = false;
+        entry.rested = true; el.classList.add('rested');
+        flashNote('相手のチェーンで、アタックが無効化されました');
+        attacking = false; updatePhaseUI();
+        return;
+      }
+    }
     await lunge(el, target);
     if (run !== runId) { attacking = false; return; }
     if (gameActive) { entry.rested = true; el.classList.add('rested'); }
@@ -3837,7 +3897,15 @@
       if (smart || (mid && Math.random() < 0.75)) { const pk = cpuPickAttack(entry); if (pk.skip) continue; unitTarget = pk.target; }
       else if (!unitTarget && (taunts.length || guarded)) continue;
       const targetEl = unitTarget ? fieldEl('own', unitTarget) : lifePanel;
+      attackNegated = false;
       if (chainSet && await offerChain(S, entry.card.name, unitTarget ? '「' + unitTarget.card.name + '」' : 'ライフ')) {
+        if (attackNegated) {   // アタックの無効化: アタックしたユニットは、アタックしたあとのレスト状態になる
+          attackNegated = false;
+          entry.rested = true; el.classList.add('rested');
+          flashNote('チェーンで、相手のアタックを無効化しました');
+          await pause(500);
+          continue;
+        }
         if (!oppField.attack.includes(entry)) continue;   // チェーンの効果でアタックしたユニットがいなくなったら、アタックは止まる
       }
       await S(lunge(el, targetEl));
