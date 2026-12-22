@@ -292,17 +292,23 @@ window.claimDailyMission = async function(id) {
   if (!currentUser || !(id in DAILY_REWARDS)) return null;
   try {
     const today = todayJst();
-    let result = null;
     const done = (d) => id === 'bonus' ? ['play', 'win', 'summon', 'cast'].every(k => (d.progress[k] || 0) >= DAILY_GOALS[k]) : (d.progress[id] || 0) >= DAILY_GOALS[id];
-    const r = await runTransaction(dailyRef(), (cur) => {
-      const d = dailyFresh(cur, today);
-      if (d.claimed[id]) { result = 'already'; return; }
-      if (!done(d)) { result = 'notyet'; return; }
-      d.claimed[id] = true;
-      result = 'given';
-      return d;
-    });
-    if (!r.committed || result !== 'given') return result || null;
+    let result = null, committed = false;
+    // 最初の1回は、端末に保存の無い状態(cur が null)で呼ばれることがある。ここで「未達成」と決めて中止すると、
+    // サーバーの本当の値で判定し直されない。そのため null のときは、何も変えずに返してサーバーの値で再実行させる
+    for (let attempt = 0; attempt < 3 && result === null; attempt++) {
+      const r = await runTransaction(dailyRef(), (cur) => {
+        if (cur === null) return dailyFresh(null, today);   // 判定は、サーバーの値が来てから
+        const d = dailyFresh(cur, today);
+        if (d.claimed[id]) { result = 'already'; return; }
+        if (!done(d)) { result = 'notyet'; return; }
+        d.claimed[id] = true;
+        result = 'given';
+        return d;
+      });
+      committed = r.committed;
+    }
+    if (result !== 'given' || !committed) return result;
     if ((await addGems(DAILY_REWARDS[id])) === null) {   // 渡せなかったら、印を戻してやり直せるようにする
       await runTransaction(dailyRef(), (cur) => {
         if (!cur || cur.date !== today) return cur;
