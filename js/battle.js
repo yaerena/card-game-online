@@ -391,7 +391,7 @@
         await wait(600);
       }
     }
-    if (c.quickCharge) {
+    if (c.quickCharge && manaCards.length < MANA_MAX) {
       manaCards.push({ card, tapped: false, locked: false, quick: true });   // スタンド状態で置かれる。そのターンの終了時に墓地へ
       renderMana();
       const last = document.querySelector('#bfMana .bf-mana-card:last-child');
@@ -468,7 +468,7 @@
     if (pvp && side === 'own') pvpSend({ t: 'cue', k: 'cast', kind, c: cardPack(card) });   // 相手にも、発動を見せる
     await castVisual(card, kind);
     const graveLater = !!(card.onCast && card.onCast.graveToMana);   // 魔力回収の護符は、マナにカードを置いたあとで墓地へ送る
-    if (!graveLater && !(card.onCast && card.onCast.quickCharge)) cardToGrave(side, card);   // クイックチャージは、墓地ではなくマナゾーンへ
+    if (!graveLater && !(card.onCast && card.onCast.quickCharge && (side === 'own' ? manaCards : oppMana).some(m => m.card === card))) cardToGrave(side, card);   // クイックチャージは、墓地ではなくマナゾーンへ
     flashNote((side === 'own' ? '' : '相手が ') + card.name + ' を発動しました');
     if (card.heal && side === 'own') await healFlow(card.heal);
     if (card.onCast && side !== 'own') await castEffect(side, card, wait, ctx);
@@ -1081,7 +1081,7 @@
         await wait(900);
       } else flashNote('相手の ' + card.name + ' の効果: 山札に対象がありませんでした');
     }
-    if (c.quickCharge) {
+    if (c.quickCharge && oppMana.length < MANA_MAX) {
       oppMana.push({ card, tapped: false, locked: false, quick: true });
       renderOppMana();
       flashNote('相手の ' + card.name + ' が、マナゾーンに置かれました');
@@ -1203,7 +1203,8 @@
   let manaCards = [];
   let matchOver = false;   // 勝敗がついたあとは true(メニューを開かせない)
   let gameActive = false; // 「ゲーム開始の流れ」を動かしている間は true(墓地などの仮データを出さない)
-  const MANA_PER_ROW = 6;
+  const MANA_PER_ROW = 8;   // 横に8枚で次の列へ
+  const MANA_MAX = 16;      // マナゾーンの上限(2列ぶん)
   // マナゾーンを描く。toggle=true: クリックで使用済み/未使用を切り替え(自分側のテスト用)、false: クリックで拡大
   function renderManaZone(zone, list, toggle, onCharge, onTap) {
     zone.textContent = '';
@@ -1214,7 +1215,7 @@
       el.type = 'button';
       el.className = 'bf-mana-card' + (mana.tapped ? ' tapped' : '') + (mana.locked ? ' locked' : '');
       // 横が詰まったら、2列目(手前側)に並べる
-      el.style.left = (1.6 + (i % MANA_PER_ROW) * 2.6) + 'cqw';
+      el.style.left = (1.2 + (i % MANA_PER_ROW) * 2.1) + 'cqw';
       el.style.top = (0.3 + Math.floor(i / MANA_PER_ROW) * 5.6) + 'cqw';
       el.textContent = mana.card.number;
       paintCard(el, mana.card);
@@ -1433,7 +1434,7 @@
   const canMove = () => !drawPending() && gameActive && turn.my && turn.phase === 'stand' && !turn.moved && !attacking && !moving && tutOk('move');
   let moving = false;
   const drawPending = () => needDraw() && deckCount >= 1 && handCards.length < MAX_HAND;   // スタンドフェイズは、まずドローしてから(ドローするまで、マナ・エーテル・ライン移動・次のフェイズに進めない)
-  const canPlaceMana = () => !drawPending() && handCards.length > 0 && (!gameActive || (turn.my && turn.phase === 'stand' && !turn.placed)) && tutOk('mana');
+  const canPlaceMana = () => !drawPending() && handCards.length > 0 && manaCards.length < MANA_MAX && (!gameActive || (turn.my && turn.phase === 'stand' && !turn.placed)) && tutOk('mana');
   const canEther = () => !drawPending() && animaHome && ether < ETHER_MAX && (!gameActive || (turn.my && turn.phase === 'stand')) && tutOk('ether');
   const PHASES = [['stand', 'スタンドフェイズ'], ['main', 'メインフェイズ'], ['attack', 'アタックフェイズ'], ['end', 'エンドフェイズ']];
   function updateDevButtons() {
@@ -2802,6 +2803,7 @@
   }
   // 破壊されたカードを、墓地ではなくマナゾーンへ、レスト状態で置く。次のスタンドフェイズでスタンドに戻る
   function sendToMana(side, card) {
+    if ((side === 'own' ? manaCards : oppMana).length >= MANA_MAX) { cardToGrave(side, card); flashNote('マナゾーンがいっぱいなので、' + card.name + ' は墓地へ置かれました'); return; }
     if (side === 'own') { manaCards.push({ card, tapped: true, locked: false }); renderMana(); }
     else { oppMana.push({ card, tapped: true, locked: false }); renderOppMana(); }
     flashNote((side === 'own' ? '' : '相手の') + card.name + ' は、マナゾーンに置かれました');
@@ -3689,7 +3691,7 @@
     const smart = brain && cpuTier() >= 2;
     const expert = brain && cpuTier() === 3;                            // むずかしい: コンボを考えて動く
     const mid = brain && cpuTier() === 1;                               // かんたん: 考えるが、ときどきうっかりする
-    if (oppHandCards.length && (TUT.on || smart || Math.random() < 0.8)) {              // 手札から1枚、マナへ
+    if (oppHandCards.length && oppMana.length < MANA_MAX && (TUT.on || smart || Math.random() < 0.8)) {              // 手札から1枚、マナへ
       const pick = smart || (mid && Math.random() < 0.7) ? cpuPickMana() : null;
       if (smart && !pick) { /* 置けるカードがない */ }
       else {
