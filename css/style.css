@@ -1753,3 +1753,9 @@ select.friend-search option{background:#0b1933;color:#fff}
 /* 設定パネルは、カードの右横に出す(縦にはみ出さない) */
 .zoom-wrap { position: relative; }
 .zoom-lore { position: absolute; left: calc(100% + 28px); top: 0; width: 24rem; max-height: 78vh; }
+
+/* 並び替えボタン */
+.card-sort-btn { flex: 0 0 auto; min-width: 8.5em; height: 48px; padding: 0 12px; border: 1px solid #c9b27a; border-radius: 8px; background: linear-gradient(180deg, #1f3f7a, #132850); color: #f4d99a; font-weight: 700; cursor: pointer; }
+.card-sort-btn:hover { filter: brightness(1.2); }
+.card-sort-btn::before { content: '⇅ '; }
+.bag-sort-row { display: flex; justify-content: flex-end; margin-bottom: 10px; }

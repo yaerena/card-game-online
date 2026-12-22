@@ -849,12 +849,36 @@ function countInDeck(cardId) {
 
 // 右: 持っているカードを、カード番号の早い順に表示する(検索欄の文字とタグでしぼりこむ)
 //   カードを1回押すと拡大表示、ドラッグして左の枠に落とすとデッキに入る
+// カードの並び替え(バッグ・図鑑・編成画面の右で、同じ並びの種類を使う)。ボタンを押すたびに、次の種類へ切り替わる
+const SORT_MODES = [['number', '番号順'], ['cost', 'コスト順'], ['type', '種類順'], ['rarity', 'レアリティ順'], ['atk', 'ATK順'], ['hp', 'HP順']];
+const cardSortMode = { deck: 'number', zukan: 'number', bag: 'number' };
+const sortLabel = (target) => (SORT_MODES.find(m => m[0] === cardSortMode[target]) || SORT_MODES[0])[1];
+function compareCards(target) {
+  const mode = cardSortMode[target];
+  const typeOrder = (c) => ['type_ace', 'type_anima', 'type_unit', 'type_spell', 'type_support', 'type_weapon'].findIndex(t => (c.tags || []).includes(t));
+  const stat = (c, k) => (typeof c[k] === 'number' ? c[k] : -1);
+  return (a, b) => {
+    let d = 0;
+    if (mode === 'cost') d = (a.cost || 0) - (b.cost || 0);
+    else if (mode === 'type') d = typeOrder(a) - typeOrder(b);
+    else if (mode === 'rarity') d = RARITIES.indexOf(cardRarity(b)) - RARITIES.indexOf(cardRarity(a));
+    else if (mode === 'atk') d = stat(b, 'atk') - stat(a, 'atk');
+    else if (mode === 'hp') d = stat(b, 'hp') - stat(a, 'hp');
+    return d || a.number - b.number;
+  };
+}
+function nextSortMode(target) {
+  const i = SORT_MODES.findIndex(m => m[0] === cardSortMode[target]);
+  cardSortMode[target] = SORT_MODES[(i + 1) % SORT_MODES.length][0];
+}
+
 function renderCardList() {
+  $('sortCardBtn').textContent = sortLabel('deck');
   const keyword = $('cardSearch').value.trim();
   const list = $('ownedCardList');
   list.textContent = '';
   CARDS.slice()
-    .sort((a, b) => a.number - b.number)
+    .sort(compareCards('deck'))
     .filter(card => isCardOwned(card))
     .filter(card => keyword === '' || card.name.includes(keyword))
     .filter(card => cardMatchesTags(card, tagFilters.deck))
@@ -1101,8 +1125,9 @@ function renderZukan() {
   const keyword = $('zukanSearch').value.trim();
   const list = $('zukanList');
   list.textContent = '';
+  $('sortZukanBtn').textContent = sortLabel('zukan');
   CARDS.slice()
-    .sort((a, b) => a.number - b.number)
+    .sort(compareCards('zukan'))
     .filter(card => keyword === '' || getDisplayName(card).includes(keyword))
     .filter(card => cardMatchesTags(card, tagFilters.zukan))
     .forEach(card => {
@@ -1241,6 +1266,8 @@ function closeCardZoom() {
 
 $('zukanSearch').addEventListener('input', renderZukan);
 $('openZukanFilter').addEventListener('click', () => openTagFilter('zukan'));
+$('sortZukanBtn').addEventListener('click', () => { nextSortMode('zukan'); renderZukan(); });
+$('sortCardBtn').addEventListener('click', () => { nextSortMode('deck'); renderCardList(); });
 $('closeZukan').addEventListener('click', () => {
   $('zukanScreen').classList.add('hidden');
 });
@@ -1545,8 +1572,18 @@ async function renderBagSleeves(box) {
 
 // カード: 持っているカードを、枚数つきで並べる
 function renderBagCards(box) {
-  const owned = CARDS.slice().sort((a, b) => a.number - b.number).filter(c => (ownedCardCounts[c.id] || 0) > 0);
+  const owned = CARDS.slice().sort(compareCards('bag')).filter(c => (ownedCardCounts[c.id] || 0) > 0);
   if (!owned.length) return bagMessage(box, 'まだカードを持っていません。');
+  const bar = document.createElement('div');
+  bar.className = 'bag-sort-row';
+  const sortBtn = document.createElement('button');
+  sortBtn.type = 'button';
+  sortBtn.className = 'card-sort-btn';
+  sortBtn.textContent = sortLabel('bag');
+  sortBtn.setAttribute('aria-label', '並び替え');
+  sortBtn.addEventListener('click', () => { nextSortMode('bag'); box.textContent = ''; renderBagCards(box); });
+  bar.appendChild(sortBtn);
+  box.appendChild(bar);
   const list = document.createElement('div');
   list.className = 'zukan-list';
   owned.forEach(card => {
