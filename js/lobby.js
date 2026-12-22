@@ -79,6 +79,16 @@ const DAILY_MISSIONS = [
 
 let missionBusy = false;
 
+// 受け取れるミッションが1つでもあれば、ロビーの「ミッション」ボタンに赤い丸を出す
+function updateMissionBadge(data) {
+  const any = !!data && DAILY_MISSIONS.some(m => { const st = missionState(m, data); return st.achieved && !st.claimed; });
+  setBadge('ミッション', any);
+}
+async function refreshMissionBadge() {
+  if (!window.firebaseAuthReady || !window.currentUserId || !window.getDailyMissions) return;
+  updateMissionBadge(await window.getDailyMissions());
+}
+
 function missionState(m, data) {
   if (m.bonus) {
     const subs = DAILY_MISSIONS.filter(x => !x.bonus);
@@ -138,6 +148,7 @@ async function renderMissions() {
   }
   list.textContent = '';
   DAILY_MISSIONS.forEach(m => list.appendChild(missionRow(m, missionState(m, data))));
+  updateMissionBadge(data);
 }
 
 async function claimMission(m) {
@@ -2671,6 +2682,21 @@ function setBadge(name, on) {
     window.watchNotifications(({ mail, requests }) => { setBadge('メール', mail > 0); setBadge('フレンド', requests > 0); });
     refreshOwnedCards().then(refreshLoreBadge);   // 受け取っていない設定の報酬があれば、図鑑に赤い丸
   }, 500);
+}
+
+window.refreshMissionBadge = refreshMissionBadge;   // バトルを閉じたとき(battle.js)にも呼ぶ
+// ミッションの赤い丸: 起動時・1分ごと・画面に戻ってきたとき(バトルのあとなど)に確かめる
+{
+  let tries = 0;
+  const timer = setInterval(() => {
+    if (++tries > 60) { clearInterval(timer); return; }
+    if (!window.firebaseAuthReady || !window.currentUserId) return;
+    clearInterval(timer);
+    refreshMissionBadge();
+  }, 500);
+  setInterval(refreshMissionBadge, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshMissionBadge(); });
+  window.addEventListener('focus', refreshMissionBadge);
 }
 
 // ===== CPU戦 =====

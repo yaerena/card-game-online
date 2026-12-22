@@ -3798,6 +3798,7 @@
     busy = false;
     updateDevButtons();
     screen.classList.add('hidden');
+    if (window.refreshMissionBadge) setTimeout(window.refreshMissionBadge, 800);   // 記録の書き込みを少し待ってから、ミッションの赤い丸を更新
   }
 
   window.startTutorialBattle = () => { openBattle(); startGame({ tutorial: true }); };
