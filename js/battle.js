@@ -429,7 +429,7 @@
     await playCast(card, card.tags.includes('type_support') ? 'サポート' : 'スペル', sleep, ctx);
   }
   // 発動の演出と効果(手札からの発動も、チェーンの発動も同じ)。発動したカードは墓地へ行く
-  async function castVisual(card, kind) {
+  async function castVisual(card, kind, during) {   // during: 出したまま途中で行う処理(選択など)。終わるまでカードを出したままにする
     const stage = document.getElementById('battleStage');
     const cast = document.createElement('div');
     cast.className = 'bf-cast';
@@ -441,6 +441,20 @@
     cc.querySelector('.bf-hand-name').textContent = card.name;
     decorateCard(cc, card);
     stage.appendChild(cast);
+    if (during) {
+      await cast.animate([
+        { transform: 'translate(-50%, -50%) scale(0.6)', opacity: 0 },
+        { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 }
+      ], { duration: 300, fill: 'forwards' }).finished.catch(() => null);
+      let result;
+      try { result = await during(); } finally { /* 選び終わったら閉じる */ }
+      await cast.animate([
+        { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 },
+        { transform: 'translate(-50%, -50%) scale(1.15)', opacity: 0 }
+      ], { duration: 300, fill: 'forwards' }).finished.catch(() => null);
+      cast.remove();
+      return result;
+    }
     await cast.animate([
       { transform: 'translate(-50%, -50%) scale(0.6)', opacity: 0 },
       { transform: 'translate(-50%, -50%) scale(1)', opacity: 1, offset: 0.2 },
@@ -1661,7 +1675,7 @@
   const CANCEL = { cancelled: true };
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const overlayEl = () => document.getElementById('bfOverlay');
-  function hideOverlay() { const o = overlayEl(); o.classList.add('hidden'); o.classList.remove('top'); o.textContent = ''; }
+  function hideOverlay() { const o = overlayEl(); o.classList.add('hidden'); o.classList.remove('top', 'low'); o.textContent = ''; }
   function shuffled(list) {
     const a = list.slice();
     for (let i = a.length - 1; i > 0; i--) {
@@ -2611,6 +2625,7 @@
         btn.addEventListener('click', () => { hideOverlay(); resolve(value); });
         buttons.appendChild(btn);
       });
+      o.classList.add('low');   // 画面中央のカードに重ならないように、下に出す
       o.appendChild(box);
       o.classList.remove('hidden');
     });
@@ -2655,9 +2670,16 @@
     if (side === 'own') renderLife(life.length, 'bfLife', 'bfLifeCount');
     else { oppLifeN = life.length; renderLife(life.length, 'oppLife', null); }
     for (const card of lost) {
-      if (!hasTrigger(card)) { cardToHand(side, card); continue; }
-      // 自分なら選ぶ。相手は(まだ操作できないので)自動で選ぶ
-      const choice = side === 'own' ? await askTriggerChoice(card) : (Math.random() < 0.5 ? 'activate' : 'hand');
+      // 自分のライフは、めくれたカードをいったん画面中央に見せる。トリガーがあれば、そのまま選ぶ(発動するか、手札に加えるか)
+      if (side === 'own') {
+        const picked = await castVisual(card, 'ライフが減った', hasTrigger(card) ? () => askTriggerChoice(card) : null);
+        if (run !== undefined && run !== runId) return;
+        if (!hasTrigger(card)) { cardToHand(side, card); continue; }
+        var choice = picked;
+      } else {
+        if (!hasTrigger(card)) { cardToHand(side, card); continue; }
+        var choice = Math.random() < 0.5 ? 'activate' : 'hand';   // 相手は(まだ操作できないので)自動で選ぶ
+      }
       if (run !== undefined && run !== runId) return;
       if (choice === 'activate') {
         cardToGrave(side, card);
