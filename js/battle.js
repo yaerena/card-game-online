@@ -2672,7 +2672,7 @@
     for (const card of lost) {
       // 自分のライフは、めくれたカードをいったん画面中央に見せる。トリガーがあれば、そのまま選ぶ(発動するか、手札に加えるか)
       if (side === 'own') {
-        const picked = await castVisual(card, 'ライフが減った', hasTrigger(card) ? () => askTriggerChoice(card) : null);
+        const picked = await castVisual(card, '', hasTrigger(card) ? () => askTriggerChoice(card) : null);
         if (run !== undefined && run !== runId) return;
         if (!hasTrigger(card)) { cardToHand(side, card); continue; }
         var choice = picked;
