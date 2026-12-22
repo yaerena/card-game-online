@@ -87,7 +87,7 @@ const CARDS = [
   { id: 'card_009', number: 9, name: '創世の女神ルミナ',
     tags: ['type_anima', 'color_none'],
     atk: 3800, hp: 4600,
-    back: { name: '聖剣エクスカリバー', weaponType: '剣', atkBonus: 2500, text: '装備時、ATK+2500。' } },
+    back: { name: '黎明の剣アルヴェリア', weaponType: '剣', atkBonus: 2500, text: '装備時、ATK+2500。' } },
   // ---- スペル ----
   { id: 'card_010', number: 10, name: '知識の探求',
     tags: ['type_spell', 'color_none', 'cost_1'],
