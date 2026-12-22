@@ -3425,8 +3425,11 @@
         if (!e.rested && !e.sick) v += entryAtk(e) * 0.12;                              // 前にいれば、アタックできる
         if (hasKw(c, 'effect_taunt')) v += 40;                                          // 挑発は、前にいて、はじめて働く
         if (hasKw(c, 'effect_guard')) v += 40;                                          // 守護も、前にいて、はじめて働く
-        if (threatened(e)) v -= cpuValue(c) * (ace ? 0.14 : 0.07);                      // 倒されるなら、前は危ない
-      } else if (threatened(e) || ace) v += 10;                                         // 後ろなら安全
+        if (threatened(e)) v -= Math.min(cpuValue(c) * (ace ? 0.14 : 0.07), ace ? 160 : 60);   // 倒されるなら、前は危ない(ただし、価値が高いほど引っ込みっぱなしにならないよう、上限をつける)
+      } else {
+        if (threatened(e) || ace) v += 10;                                              // 後ろなら安全
+        v -= entryAtk(e) * 0.05 + 8;                                                    // でも、後ろにいては何もできない(出番を待つだけ損)
+      }
       return v;
     };
     const moves = [];
@@ -3508,10 +3511,11 @@
     if (cpuTier() === 3) {
       // むずかしい: 弱いユニットや、登場時の効果を使い終わったユニットは、スタンバイラインで守る。相手に強いユニットがいるなら、なおさら。強いユニット・守りのユニット・進化前は前へ
       const foeMax = Math.max(0, ...field.attack.filter(Boolean).map(entryAtk));
-      const weak = cardAtk(card) < 1000 || (foeMax > 0 && cardAtk(card) < foeMax * 0.5) || (card.enter && cardAtk(card) < 1500);
+      // (後ろに下げたまま働かないユニットを増やさないよう、本当に倒されそうなときと、登場時の効果が目的のときだけ下げる)
+      const weak = (foeMax > 0 && cardHp(card) <= foeMax && cardAtk(card) < 1500) || (card.enter && cardAtk(card) < 1200);
       const front = lineUnits;
-      if (!aceBase && !blockerCard && weak && front >= (foeMax > cardAtk(card) ? 1 : 2)) return sb;
-      if (!aceBase && !blockerCard && front >= 3) return sb;
+      if (!aceBase && !blockerCard && weak && front >= 2) return sb;
+      if (!aceBase && !blockerCard && front >= 4) return sb;
       return atk;
     }
     if (!aceBase && cardAtk(card) < 1000 && lineUnits >= 2 && !blockerCard) return sb;
