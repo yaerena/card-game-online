@@ -1875,11 +1875,13 @@ function showOpenResult(item) {
 }
 // パック・ボックスの購入と開封を止めておくスイッチ(収録カードの調整が終わったら false にする)
 const PACK_MAINTENANCE = true;
+// 開封だけを止めるスイッチ(true で開封できなくなる)。いまは一時的に、開封だけできるようにしている
+const PACK_OPEN_MAINTENANCE = false;
 const PACK_MAINTENANCE_TEXT = '現在収録カード調整中';
 // カードパックを1つ開ける: ここで中身を決めて、そのとおりにカードを受け取る
 async function openPackFor(pack) {
   if (shopBusy) return;
-  if (PACK_MAINTENANCE) { await noticeDialog(PACK_MAINTENANCE_TEXT); return; }
+  if (PACK_OPEN_MAINTENANCE) { await noticeDialog(PACK_MAINTENANCE_TEXT); return; }
   if (!await askDialog('第' + pack.number + '弾 パック を開けますか?', '開ける')) return;
   const rolled = rollPack(pack.number);
   rolled.ids.sort((x, y) => RARITIES.indexOf(cardRarity(CARDS.find(c => c.id === x))) - RARITIES.indexOf(cardRarity(CARDS.find(c => c.id === y))));   // 引く順: レアリティの低いほうから、いちばんレアなカードが最後
@@ -1899,7 +1901,7 @@ async function openPackFor(pack) {
 // ボックスを開ける: パックをまとめて(PACK_RULES.boxPacks 個ぶん)一気に開封する(中のカードは、そのまま手に入る)
 async function openBoxFor(pack) {
   if (shopBusy) return;
-  if (PACK_MAINTENANCE) { await noticeDialog(PACK_MAINTENANCE_TEXT); return; }
+  if (PACK_OPEN_MAINTENANCE) { await noticeDialog(PACK_MAINTENANCE_TEXT); return; }
   if (!await askDialog('第' + pack.number + '弾 ボックス を開けますか?\n(パック' + PACK_RULES.boxPacks + '個ぶんを、一気に開封します)', '開ける')) return;
   const rolls = [];
   for (let k = 0; k < PACK_RULES.boxPacks; k++) rolls.push(rollPack(pack.number));
