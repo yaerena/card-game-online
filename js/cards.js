@@ -227,6 +227,14 @@ const CARDS = [
     cost: 3,
     onCast: { negateAttack: true },
     text: 'チェーン。相手のアタックを1度無効化する。' },
+  { id: 'card_040', number: 40, name: '希望の勇者ルーク',
+    tags: ['type_unit', 'color_white', 'race_human', 'cost_5'],
+    cost: 5, atk: 1500, hp: 2300 },   // エーススペック「永劫の勇者ルーク」の進化前ユニット
+  { id: 'card_041', number: 41, name: '永劫の勇者ルーク',
+    tags: ['type_ace', 'color_white', 'race_human', 'cost_6plus'],
+    cost: 8, atk: 3500, hp: 6000,
+    evolveFrom: 'card_040',
+    text: '自分の場にいるユニットが破壊されるたび、自分のATK+300。自分のHPが半分をきるたび、自分のHP+500。' },
   // ---- ウェポン ----
   { id: 'card_015', number: 15, name: 'ロングソード',
     tags: ['type_weapon', 'color_none', 'cost_2'],
