@@ -757,6 +757,7 @@
       return;
     }
     if (e.heal) await enterHeal(side, card, e.heal);
+    if (e.healFull) await enterHealFull(side, card, e.healFull);
     if (e.search) await searchDeck(side, card, e.search);
     if (e.draw) await drawCards(side, card, e.draw, wait);
   }
@@ -773,6 +774,35 @@
     floatHeal(entry, heal, 'opp');
     flashNote('相手の' + entry.card.name + ' のHPが ' + heal + ' 回復しました');
     await sleep(600);
+  }
+  // 登場時の全回復(enter.healFull: 人数)。ダメージを受けているユニットが人数以下なら、全員を全回復する。
+  // それより多いときは、自分で人数ぶんを選ぶ(「ここまでにする」で、途中でやめられる)。相手(CPU)は、ダメージの大きいユニットから回復する
+  async function enterHealFull(side, card, n) {
+    const full = (entry, s) => {
+      const heal = entry.damage || 0;
+      entry.damage = 0;
+      s === 'own' ? renderField() : renderOppField();
+      floatHeal(entry, heal, s);
+      flashNote((s === 'own' ? '' : '相手の') + entry.card.name + ' のHPが全回復しました');
+    };
+    const field0 = side === 'own' ? field : oppField;
+    const list = ['attack', 'standby'].flatMap(z => field0[z]).filter(e => e && (e.damage || 0) > 0);
+    if (!list.length) { if (side === 'own') flashNote('回復できるユニットがいません'); return; }
+    let targets = list;
+    if (list.length > n) {
+      if (side !== 'own') targets = list.slice().sort((a, b) => b.damage - a.damage).slice(0, n);
+      else {
+        targets = [];
+        let left = list.slice();
+        for (let i = 0; i < n; i++) {
+          const entry = await pickBlocker(i === 0 ? 'やめる(回復しない)' : 'ここまでにする', { title: '全回復するユニットを選んでください(あと ' + (n - i) + ' 体まで)', note: '選んだユニットのHPが、全回復します。', list: left });
+          if (!entry) break;
+          targets.push(entry);
+          left = left.filter(x => x !== entry);
+        }
+      }
+    }
+    for (const entry of targets) { full(entry, side); await sleep(500); }
   }
   // 登場時のサーチ(enter.search: 対象のタグ。例 'type_spell')。山札からそのカードを1枚選んで手札に加え、山札をシャッフルする。
   // 対象がいなくても(手札がいっぱいでも)、山札のシャッフルだけは行う。山札で同じカードが複数あるときは、1種類につき1枚だけ並べる
