@@ -609,7 +609,8 @@
     let fly;
     if (facedown) { fly = document.createElement('div'); fly.className = 'bf-slot filled facedown'; }   // オリジン: 裏向きで入る
     else { fly = makeFieldCard(card); fly.classList.remove('rested'); }
-    fly.style.cssText = 'position:absolute;pointer-events:none;z-index:1;margin:0;left:' + el.offsetLeft + 'px;top:' + el.offsetTop + 'px;width:' + el.offsetWidth + 'px;height:' + el.offsetHeight + 'px;';
+    // style 全体を上書きすると、カードの絵(背景画像)まで消えるので、位置と大きさだけを設定する
+    Object.assign(fly.style, { position: 'absolute', pointerEvents: 'none', zIndex: '1', margin: '0', left: el.offsetLeft + 'px', top: el.offsetTop + 'px', width: el.offsetWidth + 'px', height: el.offsetHeight + 'px' });
     const prevZ = el.style.zIndex;
     el.classList.add('wp-hold');   // 滑り込みが終わるまで、影の表示は隠す
     el.style.zIndex = 2;
@@ -2659,7 +2660,7 @@
     const card = hit && hit.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled, #bfHand .bf-hand-card');   // 手札も、浮き上がる動きのせいで同じことが起こる
     if (card && !card.contains(event.target)) card.dispatchEvent(new PointerEvent('pointerdown', event));
   }, true);
-  window.battleDev = { damageLife: (side, hit) => damageLife(side, hit) };   // (テスト用。あとで消す)
+  window.battleDev = { damageLife: (side, hit) => damageLife(side, hit), slide: (z, i, c, n) => slideWeaponUnder(z, i, c, n) };   // (テスト用。あとで消す)
 
   // ===== ブロックと戦闘、勝敗 =====
   // ・ライフにアタックされたとき、スタンド状態のユニットが残っていれば「ライフで受ける」か「ユニットでブロック」を選べる。
