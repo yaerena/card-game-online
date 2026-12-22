@@ -34,6 +34,8 @@ const TAG_GROUPS = [
 //   onCast : スペル・サポートの効果(戦闘で動く)。{ draw: 枚数 } か { graveToMana: true }(墓地から1枚を選んで、レスト状態でマナゾーンに置く)か { reshuffleDraw: 枚数 }(手札をすべて山札に戻してシャッフルし、その枚数ドロー)か { compass: { look: 枚数 } }(山札の上から見て、1枚を手札へ、残りを山札の一番下へ)か { lookAdd: { look, race, max } }(山札の上から look 枚を見て、その種族のカードを max 枚まで手札に加え、残りを山札に戻してシャッフル)か { negateAttack: true }(チェーン専用: 相手のアタックを1度無効化する。アタックしたユニットはレストのまま)か { atkBuff: { amount, race, exceptType } }(自分の場のユニット1体を選んで、次の自分のターンまでATKを上げる)。手札から発動したときと、トリガーで無償発動したときに動く
 //   enter  : 登場時の効果(戦闘で動く)。{ draw: 枚数 }(ドロー)/ { heal: 回復量 }(自分の場のユニット1体を選んで回復。最大HPまで)/ { search: 'type_spell' など }(山札から、そのタグのカードを1枚選んで手札に加え、山札をシャッフル)/ { summonRace, ... }(山札の上から見て召喚)。自分も相手も、場に出たときに発動する
 //   onDestroy : 破壊されたときの効果(戦闘で動く)。いまは { toMana: true }(墓地へ行かず、レスト状態でマナゾーンに置かれる)だけ
+//   hpBonus   : ウェポンだけが持つ。装備したユニットの最大HPが、この分だけ上がる(なければ0)
+//   grantHaste: ウェポンだけが持つ。true なら、装備したユニットに速攻を与える(召喚したばかりでも、すぐにアタックできる)
 //   equipRace : ウェポンだけが持つ。装備できる種族のタグid(例: 'race_knight')。未設定なら制限なし
 //   lore      : エーススペックの「設定」(図鑑で見られる)。{ blessing: '天恵の名前', reward: 設定を初めて開いたときの夢晶石(任意), story: '詳細設定の文章', profile: [['項目','内容'], …](任意) }
 //   weaponType : エーススペックが装備できるオリジンの武器種(例: '剣')。アニマの back.weaponType と同じときだけ装備できる(どちらかが未設定なら制限なし)
@@ -246,7 +248,24 @@ const CARDS = [
   { id: 'card_015', number: 15, name: 'ロングソード',
     tags: ['type_weapon', 'color_none', 'cost_2'],
     cost: 2, atkBonus: 800, equipRace: 'race_knight',
-    text: '装備可能:騎士。装備時、ATK+800。' }
+    text: '装備可能:騎士。装備時、ATK+800。' },
+  // ウェポンの atkBonus を書かないと、仮にATK+1000になる。ATKが変わらないウェポンは atkBonus: 0 と書くこと
+  { id: 'card_043', number: 43, name: '守護の大盾',
+    tags: ['type_weapon', 'color_white', 'cost_4'],
+    cost: 4, atkBonus: -500, hpBonus: 2000,
+    text: '装備時、ATK-500、HP+2000。' },
+  { id: 'card_044', number: 44, name: 'アタックパッチ',
+    tags: ['type_weapon', 'color_white', 'cost_1'],
+    cost: 1, atkBonus: 400,
+    text: '装備時、ATK+400。' },
+  { id: 'card_045', number: 45, name: 'ブロックパッチ',
+    tags: ['type_weapon', 'color_white', 'cost_2'],
+    cost: 2, atkBonus: 0, hpBonus: 400,
+    text: '装備時、HP+400。' },
+  { id: 'card_046', number: 46, name: 'スピードパッチ',
+    tags: ['type_weapon', 'color_white', 'cost_2'],
+    cost: 2, atkBonus: 0, grantHaste: true,
+    text: '装備時、そのユニットに速攻を与える(装備したターンから、すぐにアタックできる)。' }
 ];
 
 // ショップで売る商品(汎用カードの欄に、上から順に並ぶ)

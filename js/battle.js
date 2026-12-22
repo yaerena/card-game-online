@@ -46,6 +46,8 @@
   const isWeapon = (card) => (card.tags || []).includes('type_weapon');
   const weaponAtk = (card) => (card.atkBonus != null ? card.atkBonus : 1000);
   const weaponHit = (card) => (card.hitBonus != null ? card.hitBonus : 0);
+  // 装備したときに出す、ステータスの説明(例: 「ATK -500 / HP +2000」)
+  const weaponLabel = (card) => [weaponAtk(card) ? 'ATK ' + (weaponAtk(card) > 0 ? '+' : '') + weaponAtk(card) : '', card.hpBonus ? 'HP ' + (card.hpBonus > 0 ? '+' : '') + card.hpBonus : '', card.grantHaste ? '速攻' : ''].filter(Boolean).join(' / ');
   // HP: カードごとの体力。いまのカードにはまだ値がないので、ためしに1000〜5000をランダムに振る。受けたダメージは entry.damage にためる
   const hpTable = new Map();
   function cardHp(card) {
@@ -74,7 +76,7 @@
     return n * r.per;
   }
   const originsOf = (entry) => (entry.under || []).filter(u => u.isOrigin);   // 下に装備されたオリジン(裏向きのアニマ)も、ATKなどを上げる
-  const entryAtk = (entry) => cardAtk(entry.card) + perOtherAtk(entry) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponAtk(w), 0) + (entry.atkBoost || 0) + (entry.atkTurnBoost || 0);   // atkTurnBoost: 闘志の角笛(自分のターン終了時に消える)。atkBoost: スペルによる一時的な上昇(次の自分のターンのスタンドフェイズで消える)
+  const entryAtk = (entry) => Math.max(0, cardAtk(entry.card) + perOtherAtk(entry) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponAtk(w), 0) + (entry.atkBoost || 0) + (entry.atkTurnBoost || 0));   // (ATKは、ウェポンで下がっても0未満にならない) atkTurnBoost: 闘志の角笛(自分のターン終了時に消える)。atkBoost: スペルによる一時的な上昇(次の自分のターンのスタンドフェイズで消える)
   const entryHit = (entry) => cardHit(entry.card) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponHit(w), 0);
   // カードの絵・能力の文字: 絵(card.image)があれば絵を、なければ名前とコストを表示し、名前の下に能力(card.text)を文字で書く
   // 効果: 速効(召喚酔いを受けない) / 守護(アタックラインにいる間、相手はライフにアタックできない) / 挑発(アタックラインにいる間、相手はこのカード以外を攻撃対象にできない)
@@ -607,13 +609,14 @@
     if (!payCost(card)) return;
     handCards = handCards.filter(c => c !== card);
     (entry.weapons = entry.weapons || []).push(card);
+    if (card.grantHaste) entry.sick = false;   // スピードパッチ: 速攻を与える(召喚したてでも、すぐにアタックできる)
     draggedFrom.cardId = null; draggedFrom.card = null;
     screen.classList.remove('bf-dropping');
     renderHand();
     updateDevButtons();
     renderField({ zone, index });
     slideWeaponUnder(zone, index, card, (entry.under || []).length + entry.weapons.length);
-    flashNote(entry.card.name + ' に ' + card.name + ' を装備(ATK +' + weaponAtk(card) + ')');
+    flashNote(entry.card.name + ' に ' + card.name + ' を装備(' + weaponLabel(card) + ')');
   }
   // 装備の演出: ウェポンのカードが、ユニットのすぐ右横から、ユニットの真下へ横から滑り込む(通常のカードはその場に置かれる)
   //   終わると、ユニットの下に少しずれて重なった(影の)表示になる。n は、下に重なる何枚目か
@@ -3767,6 +3770,7 @@
         oppRemoveHand(a.card);
         const loc = locate('opp', a.target);
         (a.target.weapons = a.target.weapons || []).push(a.card);
+        if (a.card.grantHaste) a.target.sick = false;
         renderOppField(loc);
         await S(slideWeaponUnder(loc.zone, loc.index, a.card, (a.target.under || []).length + a.target.weapons.length, false, 'opp'));
         flashNote('相手の' + a.target.card.name + ' に ' + a.card.name + ' が装備されました');
