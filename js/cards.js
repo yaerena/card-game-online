@@ -237,6 +237,11 @@ const CARDS = [
     evolveFrom: 'card_040',
     text: '自分の場にいるユニットが破壊されるたび、自分のATK+300。自分のHPが半分をきるたび、自分のHP+500。',
     image: 'images/永劫の勇者ルーク.png' },
+  { id: 'card_042', number: 42, name: '挑発の鐘',
+    tags: ['type_spell', 'color_white', 'cost_5'],
+    cost: 5,
+    onCast: { tauntSelect: true },   // 自分の場のユニット1体を選び、相手は次のターン、そのユニット以外に攻撃できなくなる(戦闘での動きは、これから実装)
+    text: '自分のバトルゾーンのユニット1体を選ぶ。相手は次のターン、選ばれたそのユニット以外に攻撃ができなくなる。' },
   // ---- ウェポン ----
   { id: 'card_015', number: 15, name: 'ロングソード',
     tags: ['type_weapon', 'color_none', 'cost_2'],
