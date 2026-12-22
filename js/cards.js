@@ -32,7 +32,7 @@ const TAG_GROUPS = [
 //   trigger : true にすると、ライフトリガーを持つ(ライフが減って手札に入るとき、無償で発動するか、手札に加えるかを選べる)。効果の中身は、これから実装
 //   castRequires : 使える条件(コストを払う前に確認する)。いまは { ace: true }(エーススペックが自分の場にいるときだけ使える)
 //   onCast : スペル・サポートの効果(戦闘で動く)。{ draw: 枚数 } か { graveToMana: true }(墓地から1枚を選んで、レスト状態でマナゾーンに置く)か { reshuffleDraw: 枚数 }(手札をすべて山札に戻してシャッフルし、その枚数ドロー)か { compass: { look: 枚数 } }(山札の上から見て、1枚を手札へ、残りを山札の一番下へ)か { atkBuff: { amount, race, exceptType } }(自分の場のユニット1体を選んで、次の自分のターンまでATKを上げる)。手札から発動したときと、トリガーで無償発動したときに動く
-//   enter  : 登場時の効果(戦闘で動く)。いまは { draw: 枚数 } だけ。自分も相手も、場に出たときに発動する
+//   enter  : 登場時の効果(戦闘で動く)。{ draw: 枚数 }(ドロー)/ { heal: 回復量 }(自分の場のユニット1体を選んで回復。最大HPまで)/ { search: 'type_spell' など }(山札から、そのタグのカードを1枚選んで手札に加え、山札をシャッフル)/ { summonRace, ... }(山札の上から見て召喚)。自分も相手も、場に出たときに発動する
 //   onDestroy : 破壊されたときの効果(戦闘で動く)。いまは { toMana: true }(墓地へ行かず、レスト状態でマナゾーンに置かれる)だけ
 //   equipRace : ウェポンだけが持つ。装備できる種族のタグid(例: 'race_knight')。未設定なら制限なし
 //   lore      : エーススペックの「設定」(図鑑で見られる)。{ blessing: '天恵の名前', reward: 設定を初めて開いたときの夢晶石(任意), story: '詳細設定の文章', profile: [['項目','内容'], …](任意) }
@@ -191,6 +191,7 @@ const CARDS = [
   { id: 'card_031', number: 31, name: '新米白魔導士',
     tags: ['type_unit', 'color_white', 'race_human', 'race_adventurer', 'race_mage', 'cost_1'],
     cost: 1, atk: 200, hp: 700,
+    enter: { heal: 500 },
     text: '登場時、自分の場のユニット1体のHPを500回復させる。' },
   { id: 'card_032', number: 32, name: '駆け出しの斥候',
     tags: ['type_unit', 'color_white', 'race_human', 'race_adventurer', 'race_warrior', 'cost_2', 'effect_haste'],
@@ -198,10 +199,12 @@ const CARDS = [
   { id: 'card_033', number: 33, name: '怪しい魔法屋店主',
     tags: ['type_unit', 'color_white', 'race_human', 'cost_2'],
     cost: 2, atk: 500, hp: 1200,
+    enter: { search: 'type_spell' },
     text: '登場時、山札から1枚スペルを手札に加え、山札をシャッフルする。' },
   { id: 'card_034', number: 34, name: '影の錬金術師',
     tags: ['type_unit', 'color_white', 'race_human', 'cost_3'],
     cost: 3, atk: 800, hp: 1900,
+    enter: { search: 'type_weapon' },
     text: '登場時、山札から1枚ウェポンを手札に加え、山札をシャッフルする。' },
   { id: 'card_035', number: 35, name: '堅牢なる重戦士',
     tags: ['type_unit', 'color_white', 'race_human', 'race_adventurer', 'race_warrior', 'cost_5', 'effect_taunt'],

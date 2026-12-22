@@ -188,8 +188,8 @@
     floatHeal(entry, heal);
     flashNote(entry.card.name + ' のHPを ' + heal + ' 回復しました');
   }
-  function floatHeal(entry, n) {
-    const el = fieldEl('own', entry);
+  function floatHeal(entry, n, side) {
+    const el = fieldEl(side || 'own', entry);
     if (!el) return;
     const stage = document.getElementById('battleStage');
     const sr = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
@@ -751,7 +751,83 @@
       await onEnter(side, chosen, wait);   // 召喚されたユニットの「登場時」効果も発動する
       return;
     }
+    if (e.heal) await enterHeal(side, card, e.heal);
+    if (e.search) await searchDeck(side, card, e.search);
     if (e.draw) await drawCards(side, card, e.draw, wait);
+  }
+  // 登場時の回復(enter.heal: 回復量)。自分は、回復するユニットを自分で選ぶ(ダメージを受けているユニットだけ選べる。最大HP以上は回復しない)。
+  // 相手(CPU)は、いちばんダメージを受けているユニットを回復する
+  async function enterHeal(side, card, amount) {
+    if (side === 'own') { await healFlow(amount); return; }
+    const list = ['attack', 'standby'].flatMap(z => oppField[z]).filter(e => e && (e.damage || 0) > 0);
+    if (!list.length) return;
+    const entry = list.sort((a, b) => b.damage - a.damage)[0];
+    const heal = Math.min(amount, entry.damage);
+    entry.damage -= heal;
+    renderOppField();
+    floatHeal(entry, heal, 'opp');
+    flashNote('相手の' + entry.card.name + ' のHPが ' + heal + ' 回復しました');
+    await sleep(600);
+  }
+  // 登場時のサーチ(enter.search: 対象のタグ。例 'type_spell')。山札からそのカードを1枚選んで手札に加え、山札をシャッフルする。
+  // 対象がいなくても(手札がいっぱいでも)、山札のシャッフルだけは行う。山札で同じカードが複数あるときは、1種類につき1枚だけ並べる
+  async function searchDeck(side, card, tag) {
+    const run = runId;
+    const label = tag === 'type_spell' ? 'スペル' : tag === 'type_weapon' ? 'ウェポン' : 'カード';
+    const who = (side === 'own' ? '' : '相手の') + card.name + ' の効果: ';
+    const isT = (c) => (c.tags || []).includes(tag);
+    const distinct = (list) => list.filter(isT).filter((c, i, a) => a.findIndex(x => x.id === c.id) === i);
+    if (side !== 'own') {   // CPU: いちばん価値の高い1枚を手札に加える(こちらからは、裏向きのカードが飛んで選ぶのが見える)
+      const cands = distinct(oppDeck);
+      if (!cands.length || oppHandCards.length >= MAX_HAND) {
+        flashNote(who + (!cands.length ? '山札に' + label + 'がありませんでした' : '手札がいっぱいで、加えられません') + '(山札をシャッフル)');
+        oppDeck = shuffled(oppDeck);
+        return;
+      }
+      const best = cands.slice().sort((a, b) => cpuValue(b) - cpuValue(a))[0];
+      flashNote(who + '山札から' + label + 'を探しています');
+      const shown = await centerDraw(cands, pileTopRect('oppDeckPile'), null, { faceDown: true });
+      const pickedS = shown.find(x => x.card === best);
+      await oppPickAnim(pickedS);
+      oppDeck.splice(oppDeck.indexOf(best), 1);
+      oppHandCards.push(best); oppHandN = oppHandCards.length; renderOppHand(oppHandN);
+      const el = oppHandNewEl(); if (el) el.style.visibility = 'hidden';
+      const r = (el || document.getElementById('oppHand')).getBoundingClientRect();
+      await Promise.all([
+        centerMove(pickedS, { x: r.left + r.width / 2 - pickedS.tx, y: r.top + r.height / 2 - pickedS.ty, sc: Math.min(1, r.width / pickedS.w), rx: 0 }, 700, 'cubic-bezier(0.3, 0.2, 0.2, 1)').then(() => pickedS.fly.remove()),
+        ...shown.filter(x => x !== pickedS).map(x => centerToRect(x, pileTopRect('oppDeckPile'), 700))
+      ]);
+      if (el) el.style.visibility = '';
+      oppDeck = shuffled(oppDeck);
+      flashNote(who + label + 'を1枚手札に加えました(山札をシャッフル)');
+      return;
+    }
+    const testPlay = !gameActive;   // ゲーム開始前のテストプレイは山札がないので、カード一覧から探す
+    const dc0 = deckCount;
+    const pool = testPlay ? CARDS.filter(isT).map(c => Object.assign({}, c)) : ownDeck;
+    const cands = distinct(pool);
+    if (!cands.length || handCards.length >= MAX_HAND) {
+      flashNote(who + (!cands.length ? '山札に' + label + 'がありませんでした' : '手札がいっぱいで、加えられません') + '(山札をシャッフル)');
+      if (!testPlay) ownDeck = shuffled(ownDeck);
+      await shuffleAnim('bfDeckPile', 1);
+      return;
+    }
+    // ① 山札にある対象のカードを、画面の中央に表向きで並べる
+    deckCount = Math.max(0, dc0 - cands.length); updateDeck();
+    const shown = await centerDraw(cands, deckTopRect());
+    if (run !== runId) return;
+    // ② 手札に加える1枚を選ぶ
+    const picked = await centerPick(shown, { title: '「' + card.name + '」: 山札から' + label + 'を1枚選んでください', note: '選んだカードは手札に加わり、山札はシャッフルされます。', cancelLabel: false });
+    if (run !== runId) return;
+    // ③ 選んだ1枚は手札へ。残りは山札へ戻って、シャッフルする
+    const rest = shown.filter(x => x !== picked);
+    if (!testPlay) { const i = ownDeck.indexOf(picked.card); if (i >= 0) ownDeck.splice(i, 1); }
+    await Promise.all([centerToHand(picked), centerGatherTo(rest, deckTopRect())]);
+    if (run !== runId) return;
+    if (testPlay) deckCount = Math.max(0, dc0 - 1);
+    else { ownDeck = shuffled(ownDeck); deckCount = ownDeck.length; }
+    updateDeck();
+    await shuffleAnim('bfDeckPile', 1);
   }
   // 山札から n 枚引く(登場時・スペル・トリガーの効果で共通)。山札が空か、手札が上限なら、引けるところまで
   async function drawCards(side, card, n, wait) {
