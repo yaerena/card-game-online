@@ -58,63 +58,116 @@ document.getElementById('backButton').addEventListener('click', () => {
   mainMenu.classList.remove('hidden');
 });
 
-// ===== ミッション(ログインボーナス) =====
+// ===== デイリーミッション =====
+// 並び: 一番上に「全部達成ボーナス」、その下に5つ。ログインの報酬(いまのログインボーナス)は、これまでどおり1日1回
 
 const LOGIN_BONUS_GEMS = 500;
 
+// 日付は日本時間(0時でリセット)。バトル側・サーバー側の記録と同じ基準にそろえる
 function todayString() {
-  const now = new Date();
-  return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+  return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
-async function checkLoginBonus() {
-  const claimButton = $('claimLoginBonus');
-  const message = $('missionMessage');
-  if (!window.firebaseAuthReady || !window.currentUserId) {
-    message.textContent = 'ログイン処理中です。少し待ってください。';
-    claimButton.disabled = true;
-    return;
+const DAILY_MISSIONS = [
+  { id: 'bonus',  name: '全部達成ボーナス',   desc: '下の5つのミッションを、すべて達成する。', reward: 100, bonus: true },
+  { id: 'login',  name: 'ログイン',           desc: '今日のログインボーナスを受け取る。',      reward: LOGIN_BONUS_GEMS, goal: 1 },
+  { id: 'play',   name: 'CPU戦を遊ぶ',        desc: 'CPU戦を1回遊ぶ(勝っても負けても)。',     reward: 100, goal: 1 },
+  { id: 'win',    name: 'CPU戦に勝つ',        desc: 'CPU戦に1回勝つ。',                         reward: 100, goal: 1 },
+  { id: 'summon', name: 'ユニットを召喚',     desc: 'ユニットを合計10体召喚する。',             reward: 100, goal: 10 },
+  { id: 'cast',   name: 'スペル・サポート',   desc: 'スペルかサポートを合計5回使う。',          reward: 100, goal: 5 }
+];
+
+let missionBusy = false;
+
+function missionState(m, data) {
+  if (m.bonus) {
+    const subs = DAILY_MISSIONS.filter(x => !x.bonus);
+    const doneCount = subs.filter(x => x.id === 'login' ? true : (data.progress[x.id] || 0) >= x.goal).length;   // ログインは、ロビーにいる時点で達成
+    return { now: doneCount, goal: subs.length, achieved: doneCount >= subs.length, claimed: !!data.claimed.bonus };
   }
-  const lastClaimed = await window.getLoginBonusLastDate() || '';
-  if (lastClaimed === todayString()) {
-    claimButton.disabled = true;
-    claimButton.textContent = '受取済み';
-    message.textContent = '今日のログインボーナスは受取済みです。';
-  } else {
-    claimButton.disabled = false;
-    claimButton.textContent = '受取';
-    message.textContent = '';
-  }
+  if (m.id === 'login') return { now: 1, goal: 1, achieved: true, claimed: !!data.claimed.login };
+  const now = Math.min(data.progress[m.id] || 0, m.goal);
+  return { now, goal: m.goal, achieved: now >= m.goal, claimed: !!data.claimed[m.id] };
 }
 
-$('claimLoginBonus').addEventListener('click', async () => {
-  const claimButton = $('claimLoginBonus');
-  const message = $('missionMessage');
+function missionRow(m, st) {
+  const row = document.createElement('div');
+  row.className = 'mission-item' + (m.bonus ? ' mission-bonus' : '');
+  const info = document.createElement('div');
+  info.className = 'mission-info';
+  const name = document.createElement('div');
+  name.className = 'mission-name';
+  name.textContent = m.name;
+  const desc = document.createElement('div');
+  desc.className = 'mission-desc';
+  desc.textContent = m.desc;
+  const prog = document.createElement('div');
+  prog.className = 'mission-progress';
+  prog.textContent = st.now + ' / ' + st.goal;
+  info.append(name, desc, prog);
+  const reward = document.createElement('div');
+  reward.className = 'mission-reward';
+  const gem = document.createElement('img');
+  gem.className = 'mission-gem-icon';
+  gem.src = 'images/gem.png';
+  gem.alt = '夢晶石';
+  reward.append(gem, document.createTextNode(String(m.reward)));
+  const btn = document.createElement('button');
+  btn.className = 'mission-claim';
+  btn.type = 'button';
+  btn.textContent = st.claimed ? '受取済み' : st.achieved ? '受取' : '未達成';
+  btn.disabled = st.claimed || !st.achieved;
+  btn.addEventListener('click', () => claimMission(m));
+  row.append(info, reward, btn);
+  return row;
+}
 
+async function renderMissions() {
+  const list = $('missionList');
+  const message = $('missionMessage');
+  if (!window.firebaseAuthReady || !window.currentUserId) {
+    list.textContent = '';
+    message.textContent = 'ログイン処理中です。少し待ってください。';
+    return;
+  }
+  const data = await window.getDailyMissions();
+  if (!data) {
+    list.textContent = '';
+    message.textContent = 'ミッションを読み込めませんでした。もう一度開いてください。';
+    return;
+  }
+  list.textContent = '';
+  DAILY_MISSIONS.forEach(m => list.appendChild(missionRow(m, missionState(m, data))));
+}
+
+async function claimMission(m) {
+  const message = $('missionMessage');
+  if (missionBusy) return;
   if (!window.firebaseAuthReady || !window.currentUserId) {
     message.textContent = 'ログイン処理中です。少し待ってください。';
     return;
   }
-
-  claimButton.disabled = true;
-  const lastClaimed = await window.getLoginBonusLastDate() || '';
-  if (lastClaimed === todayString()) {
-    message.textContent = '本日は既に受け取っています。';
-    claimButton.textContent = '受取済み';
-    return;
+  missionBusy = true;
+  message.textContent = '';
+  try {
+    let result;
+    if (m.id === 'login') {   // ログインボーナスは、これまでどおりの受取(1日1回)
+      const lastClaimed = await window.getLoginBonusLastDate() || '';
+      if (lastClaimed === todayString()) result = 'already';
+      else if ((await window.addGems(LOGIN_BONUS_GEMS)) === null) result = null;
+      else { await window.setLoginBonusDate(todayString()); result = 'given'; }
+    } else {
+      result = await window.claimDailyMission(m.id);
+    }
+    message.textContent = result === 'given' ? '夢晶石を' + m.reward + '個受け取りました！'
+      : result === 'already' ? '本日は既に受け取っています。'
+      : result === 'notyet' ? 'まだ達成していません。'
+      : '受け取りに失敗しました。もう一度お試しください。';
+  } finally {
+    missionBusy = false;
+    await renderMissions();
   }
-
-  const newGems = await window.addGems(LOGIN_BONUS_GEMS);
-  if (newGems === null) {
-    message.textContent = '受け取りに失敗しました。もう一度お試しください。';
-    claimButton.disabled = false;
-    return;
-  }
-
-  await window.setLoginBonusDate(todayString());
-  claimButton.textContent = '受取済み';
-  message.textContent = '夢晶石を' + LOGIN_BONUS_GEMS + '個受け取りました！';
-});
+}
 
 const MATCH_BUTTONS = ['ルームマッチ', 'CPU戦']; // 52枚そろった現在の編成が必要
 
@@ -159,7 +212,7 @@ document.querySelectorAll('[data-placeholder]').forEach(button => {
       openSmith();
     } else if (button.dataset.placeholder === 'ミッション') {
       $('missionScreen').classList.remove('hidden');
-      checkLoginBonus();
+      renderMissions();
     } else {
       $('welcome').textContent = button.dataset.placeholder + '画面はこれから実装します。';
     }

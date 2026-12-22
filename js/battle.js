@@ -420,6 +420,7 @@
     if (await preChoose(card, ctx) === false) return;   // 対象や、手札・マナの選択。やめたら、コストは払わず、カードは手札に残る
     if (!payCost(card)) return;
     if (isSupport && gameActive) turn.supportUsed = true;
+    missionCount('cast');
     handCards = handCards.filter(c => c !== card);
     draggedFrom.cardId = null; draggedFrom.card = null;
     screen.classList.remove('bf-dropping');
@@ -511,6 +512,7 @@
     chainSet = null;
     renderChain();
     tutEvent('chainused');
+    missionCount('cast');
     await S(playCast(card, 'チェーン', (ms) => S(sleep(ms))));
     return true;
   }
@@ -623,6 +625,11 @@
       el.style.zIndex = prevZ;
     });
   }
+  // デイリーミッションの記録。本番の対戦中だけ数える(チュートリアルや、ゲーム開始前のテストプレイは数えない)
+  function missionCount(key, n) {
+    if (!gameActive || TUT.on || !window.addDailyProgress) return;
+    window.addDailyProgress(key, n || 1);
+  }
   function summon(zone, index) {
     const card = handCards.includes(draggedFrom.card) ? draggedFrom.card : null;
     if (!card || field[zone][index] || !canSummon() || isCastCard(card) || isWeapon(card) || isAce(card)) return;
@@ -636,6 +643,7 @@
     updateDevButtons();
     renderField({ zone, index });
     tutEvent('summon');
+    missionCount('summon');
     if (card.enter) {                       // 登場時の効果が終わるまで、ほかの操作を止める
       const run = runId;
       busy = true; updateDevButtons();
@@ -701,6 +709,7 @@
       if (chosen) {
         f[slot.zone][slot.index] = { card: chosen, rested: !!e.rested, sick: newSick(chosen) };
         flashNote(who + chosen.name + ' を召喚');
+        if (side === 'own') missionCount('summon');
         if (side === 'own') {
           renderField({ zone: slot.zone, index: slot.index });
           const el = document.getElementById(fieldBoxId('own', slot.zone)).children[slot.index];
@@ -3078,6 +3087,7 @@
   async function endGame(win, fromRemote) {
     if (matchOver) return;
     matchOver = true;
+    if (cpuGame && !TUT.on) { missionCount('play'); if (win) missionCount('win'); }   // CPU戦は、勝っても負けても「遊んだ」に数える
     if (pvp && !fromRemote) pvpSend({ t: 'gameEnd', youWin: win });   // 相手に、勝敗を伝える
     runId++;                                              // 動いている流れを止める
     blockPicker = null;

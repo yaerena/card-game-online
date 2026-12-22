@@ -249,6 +249,76 @@ window.setLoginBonusDate = async function(dateString) {
   }
 };
 
+// ===== デイリーミッション =====
+// players/<uid>/dailyMissions = { date: 'YYYY-MM-DD'(日本時間), progress: { play, win, summon, cast }, claimed: { play, win, summon, cast, bonus } }
+// 日付が変わると(日本時間の0時)、自動でゼロからやり直す。ログインの報酬は、これまでどおり lastLoginBonusDate で管理する
+const DAILY_GOALS = { play: 1, win: 1, summon: 10, cast: 5 };
+const DAILY_REWARDS = { play: 100, win: 100, summon: 100, cast: 100, bonus: 100 };
+const dailyRef = () => ref(database, 'players/' + currentUser.uid + '/dailyMissions');
+const dailyFresh = (cur, today) => (cur && cur.date === today) ? { date: today, progress: cur.progress || {}, claimed: cur.claimed || {} } : { date: today, progress: {}, claimed: {} };
+
+// 今日の進み具合と受取状況を返す(取得できなければ null)
+window.getDailyMissions = async function() {
+  if (!currentUser) return null;
+  try {
+    const today = todayJst();
+    const d = dailyFresh((await get(dailyRef())).val(), today);
+    const lastLogin = await get(getLoginBonusDateRef());
+    return { date: today, progress: d.progress, claimed: Object.assign({}, d.claimed, { login: lastLogin.exists() && lastLogin.val() === today }) };
+  } catch (error) {
+    console.error('デイリーミッションの取得エラー:', error);
+    return null;
+  }
+};
+
+// 進み具合を増やす(key: play / win / summon / cast)。バトル中に呼ばれるので、失敗しても何もしない
+window.addDailyProgress = async function(key, n) {
+  if (!currentUser || !(key in DAILY_GOALS)) return;
+  const add = Number.isInteger(n) && n > 0 ? n : 1;
+  try {
+    const today = todayJst();
+    await runTransaction(dailyRef(), (cur) => {
+      const d = dailyFresh(cur, today);
+      d.progress[key] = (d.progress[key] || 0) + add;
+      return d;
+    });
+  } catch (error) {
+    console.error('デイリーミッションの記録エラー:', error);
+  }
+};
+
+// 報酬を受け取る(id: play / win / summon / cast / bonus)。戻り値: 'given' | 'already' | 'notyet' | null(失敗)
+window.claimDailyMission = async function(id) {
+  if (!currentUser || !(id in DAILY_REWARDS)) return null;
+  try {
+    const today = todayJst();
+    let result = null;
+    const done = (d) => id === 'bonus' ? ['play', 'win', 'summon', 'cast'].every(k => (d.progress[k] || 0) >= DAILY_GOALS[k]) : (d.progress[id] || 0) >= DAILY_GOALS[id];
+    const r = await runTransaction(dailyRef(), (cur) => {
+      const d = dailyFresh(cur, today);
+      if (d.claimed[id]) { result = 'already'; return; }
+      if (!done(d)) { result = 'notyet'; return; }
+      d.claimed[id] = true;
+      result = 'given';
+      return d;
+    });
+    if (!r.committed || result !== 'given') return result || null;
+    if ((await addGems(DAILY_REWARDS[id])) === null) {   // 渡せなかったら、印を戻してやり直せるようにする
+      await runTransaction(dailyRef(), (cur) => {
+        if (!cur || cur.date !== today) return cur;
+        const d = dailyFresh(cur, today);
+        delete d.claimed[id];
+        return d;
+      });
+      return null;
+    }
+    return 'given';
+  } catch (error) {
+    console.error('デイリーミッションの受取エラー:', error);
+    return null;
+  }
+};
+
 // ===== デッキの管理 =====
 
 const getDeckRef = (deckId) => ref(database, 'players/' + currentUser.uid + '/decks/deck' + deckId);
