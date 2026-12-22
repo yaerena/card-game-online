@@ -866,7 +866,7 @@ const cardSortMode = { deck: 'number', zukan: 'number', bag: 'number' };
 const sortLabel = (target) => (SORT_MODES.find(m => m[0] === cardSortMode[target]) || SORT_MODES[0])[1];
 function compareCards(target) {
   const mode = cardSortMode[target];
-  const typeOrder = (c) => ['type_ace', 'type_anima', 'type_unit', 'type_spell', 'type_support', 'type_weapon'].findIndex(t => (c.tags || []).includes(t));
+  const typeOrder = (c) => ['type_ace', 'type_anima', 'type_unit', 'type_spell', 'type_support', 'type_weapon', 'type_token'].findIndex(t => (c.tags || []).includes(t));
   const stat = (c, k) => (typeof c[k] === 'number' ? c[k] : -1);
   return (a, b) => {
     let d = 0;
@@ -890,7 +890,7 @@ function renderCardList() {
   list.textContent = '';
   CARDS.slice()
     .sort(compareCards('deck'))
-    .filter(card => isCardOwned(card))
+    .filter(card => isCardOwned(card) && !isTokenCard(card))
     .filter(card => keyword === '' || card.name.includes(keyword))
     .filter(card => cardMatchesTags(card, tagFilters.deck))
     .forEach(card => {
@@ -1001,6 +1001,10 @@ function addCardToDeck(card) {
   const message = $('deckEditMessage');
   if (!editingDeckLoaded) {
     message.textContent = 'デッキを読み込み中です。少し待ってください。';
+    return;
+  }
+  if (isTokenCard(card)) {
+    message.textContent = '「' + card.name + '」はトークンなので、デッキには入れられません。';
     return;
   }
   const type = getCardType(card);
@@ -1716,7 +1720,7 @@ async function renderBagPacks(box) {
 }
 
 // 開けたときに見せるカードの並び順(固定): ユニット → エーススペック → アニマ → スペル → サポート → ウェポン。同じ種類の中はカード番号順
-const REVEAL_TYPE_ORDER = ['type_unit', 'type_ace', 'type_anima', 'type_spell', 'type_support', 'type_weapon'];
+const REVEAL_TYPE_ORDER = ['type_unit', 'type_ace', 'type_anima', 'type_spell', 'type_support', 'type_weapon', 'type_token'];
 function revealOrderKey(card) {
   const t = REVEAL_TYPE_ORDER.findIndex(tag => card.tags.includes(tag));
   return (t < 0 ? REVEAL_TYPE_ORDER.length : t) * 100000 + card.number;
