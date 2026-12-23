@@ -345,6 +345,22 @@ const CARDS = [
     cost: 5, atk: 4000, hp: 3600,
     onDestroy: { surviveBySacrifice: 'race_vampire' },
     text: '破壊されたとき、このカード以外の場にいる「吸血鬼」を生贄にして、場にとどまる。' },
+  // ---- 黒のスペル ----
+  { id: 'card_065', number: 65, name: '影の呼び鈴',
+    tags: ['type_spell', 'color_black', 'cost_2'],
+    cost: 2,
+    onCast: { summonToken: { id: 'card_063', n: 2 } },   // 「影の使い魔」(card_063)を2体、場に召喚する
+    text: '「影の使い魔」を2体、場に召喚する。' },
+  { id: 'card_066', number: 66, name: '怨嗟の波動',
+    tags: ['type_spell', 'color_black', 'cost_2'],
+    cost: 2,
+    onCast: { allDamage: 200 },   // 敵味方問わず、場のユニット全体に200ダメージ(戦闘での動きは、これから実装)
+    text: '敵味方問わず、全体に200ダメージを与える。' },
+  { id: 'card_067', number: 67, name: '影の奪還',
+    tags: ['type_spell', 'color_black', 'cost_3'],
+    cost: 3,
+    onCast: { manaToGraveThenGraveToHand: { mana: 1, take: 3 } },   // マナ1枚を墓地に送り、墓地から3枚を選んで手札に加える(戦闘での動きは、これから実装)
+    text: 'マナ1枚を墓地に送り、墓地から3枚を手札に加える。' },
   // ---- トークン(デッキには入れられない・パックにも入らない) ----
   { id: 'card_063', number: 63, name: '影の使い魔',
     tags: ['type_token', 'color_black', 'race_ghost', 'cost_0'],
@@ -953,3 +969,4 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 100);
   }))).observe(stage, { childList: true, subtree: true });
 });
+
