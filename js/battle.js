@@ -141,11 +141,11 @@
       // 手札のカードを、空いている場へドラッグすると召喚できる(マウス・タッチ画面どちらでも)
       if (!sealed) setupPointerDrag(el, {
         ghostParent: document.getElementById('battleStage'),
-        targetAt: (under) => (canPlaceMana() && under.closest('#bfMana')) ||
+        targetAt: (under) => (canPlaceMana(card) && under.closest('#bfMana')) ||
           (canSummon() ? (isCastCard(card) ? (under.closest('#bfSpellFrame') || (isChainCard(card) && !chainSet && under.closest('#bfChain'))) : isWeapon(card) ? weaponTarget(under, card) : isAce(card) ? evolveTarget(card, under) : under.closest('.bf-slot[data-zone]:not(.filled)')) : null),
         onStart: () => {
           draggedFrom.cardId = card.id; draggedFrom.card = card; screen.classList.add('bf-dropping'); el.classList.add('dragging');
-          if (canPlaceMana()) document.getElementById('bfMana').classList.add('mana-ready');
+          if (canPlaceMana(card)) document.getElementById('bfMana').classList.add('mana-ready');
           if (isChainCard(card) && canSummon() && !chainSet) document.getElementById('bfChain').classList.add('chain-ready');
           if (isCastCard(card) && canSummon()) document.getElementById('bfSpellFrame').classList.remove('hidden');   // スペル/サポートは、中央の枠で離すと発動
         },
@@ -1582,7 +1582,8 @@
   const canMove = () => !drawPending() && gameActive && turn.my && turn.phase === 'stand' && !turn.moved && !attacking && !moving && tutOk('move');
   let moving = false;
   const drawPending = () => needDraw() && deckCount >= 1 && handCards.length < MAX_HAND;   // スタンドフェイズは、まずドローしてから(ドローするまで、マナ・エーテル・ライン移動・次のフェイズに進めない)
-  const canPlaceMana = () => !drawPending() && handCards.length > 0 && manaCards.length < MANA_MAX && (!gameActive || (turn.my && turn.phase === 'stand' && !turn.placed)) && tutOk('mana');
+  const manaOk = (card) => !card || getCardType(card) !== 'ace';   // エーススペックは、マナに置けない
+  const canPlaceMana = (card) => manaOk(card) && !drawPending() && handCards.length > 0 && manaCards.length < MANA_MAX && (!gameActive || (turn.my && turn.phase === 'stand' && !turn.placed)) && tutOk('mana');
   const canEther = () => !drawPending() && animaHome && ether < ETHER_MAX && (!gameActive || (turn.my && turn.phase === 'stand')) && tutOk('ether');
   const PHASES = [['stand', 'スタンドフェイズ'], ['main', 'メインフェイズ'], ['attack', 'アタックフェイズ'], ['end', 'エンドフェイズ']];
   function updateDevButtons() {
@@ -2345,7 +2346,7 @@
         renderLife(i, 'bfLife', 'bfLifeCount');
         await S(sleep(110));
       }
-      manaCards.push({ card: ownDeck.shift(), tapped: false });   // マナへ1枚
+      { const mi = Math.max(0, ownDeck.findIndex(manaOk)); manaCards.push({ card: ownDeck.splice(mi, 1)[0], tapped: false }); }   // マナへ1枚(エーススペックは置かない)
       deckCount--; updateDeck(); renderMana();
       await S(sleep(350));
       await drawOwn(5);                                 // 手札へ5枚
@@ -2376,7 +2377,7 @@
       await S(shuffleAnim('oppDeckPile', -1));
       if (!tut) oppDeck = shuffled(oppDeck);
       for (let i = 1; i <= LIFE_COUNT; i++) { oppLife.push(oppDeck.shift()); oppLifeN = i; renderLife(i, 'oppLife', null); await S(sleep(110)); }
-      oppMana = [{ card: oppDeck.shift(), tapped: false, locked: false }];
+      { const mi = Math.max(0, oppDeck.findIndex(manaOk)); oppMana = [{ card: oppDeck.splice(mi, 1)[0], tapped: false, locked: false }]; }
       renderOppMana();
       await S(sleep(350));
       await drawOpp(5);
@@ -2531,7 +2532,7 @@
     updateDevButtons();
   }
   function placeMana(card) {
-    if (!canPlaceMana() || !handCards.includes(card)) return;
+    if (!canPlaceMana(card) || !handCards.includes(card)) return;
     handCards = handCards.filter(c => c !== card);
     manaCards.push({ card, tapped: false });         // スタンド状態で置く
     if (gameActive) turn.placed = true;
@@ -2972,6 +2973,7 @@
   }
   // 破壊されたカードを、墓地ではなくマナゾーンへ、レスト状態で置く。次のスタンドフェイズでスタンドに戻る
   function sendToMana(side, card) {
+    if (!manaOk(card)) { cardToGrave(side, card); return; }   // エーススペックはマナに置けないので、墓地へ
     if ((side === 'own' ? manaCards : oppMana).length >= MANA_MAX) { cardToGrave(side, card); flashNote('マナゾーンがいっぱいなので、' + card.name + ' は墓地へ置かれました'); return; }
     if (side === 'own') { manaCards.push({ card, tapped: true, locked: false }); renderMana(); }
     else { oppMana.push({ card, tapped: true, locked: false }); renderOppMana(); }
@@ -3587,7 +3589,7 @@
   // マナに置くカード: 価値がいちばん低いもの(すぐ出せないほど重いカードは、置きやすい)。エースと、その進化前は残す
   function cpuPickMana() {
     const mana = oppMana.length;
-    const list = oppHandCards.filter(c => !(c.sealed > 0));
+    const list = oppHandCards.filter(c => !(c.sealed > 0) && manaOk(c));
     if (!list.length) return null;
     const keep = (c) => cpuValue(c) - (cardCost(c) > mana + 3 ? 400 : 0) + (cardCost(c) <= mana + 1 ? 200 : 0) + (getCardType(c) === 'ace' ? 5000 : 0);
     return list.slice().sort((a, b) => keep(a) - keep(b))[0];
@@ -3865,11 +3867,12 @@
     const smart = brain && cpuTier() >= 2;
     const expert = brain && cpuTier() === 3;                            // むずかしい: コンボを考えて動く
     const mid = brain && cpuTier() === 1;                               // かんたん: 考えるが、ときどきうっかりする
-    if (oppHandCards.length && oppMana.length < MANA_MAX && (TUT.on || smart || Math.random() < 0.8)) {              // 手札から1枚、マナへ
+    if (oppHandCards.some(manaOk) && oppMana.length < MANA_MAX && (TUT.on || smart || Math.random() < 0.8)) {              // 手札から1枚、マナへ
       const pick = smart || (mid && Math.random() < 0.7) ? cpuPickMana() : null;
       if (smart && !pick) { /* 置けるカードがない */ }
       else {
-      const card = oppHandCards.splice(TUT.on ? 0 : pick ? oppHandCards.indexOf(pick) : Math.floor(Math.random() * oppHandCards.length), 1)[0];
+      const manaable = oppHandCards.filter(manaOk);
+      const card = oppHandCards.splice(TUT.on ? oppHandCards.indexOf(manaable[0]) : pick ? oppHandCards.indexOf(pick) : oppHandCards.indexOf(manaable[Math.floor(Math.random() * manaable.length)]), 1)[0];
       oppHandN = oppHandCards.length;
       renderOppHand(oppHandN);
       oppMana.push({ card, tapped: false, locked: false });
