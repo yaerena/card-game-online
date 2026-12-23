@@ -142,7 +142,7 @@
       if (!sealed) setupPointerDrag(el, {
         ghostParent: document.getElementById('battleStage'),
         targetAt: (under) => (canPlaceMana(card) && under.closest('#bfMana')) ||
-          (canSummon() ? (isCastCard(card) ? (under.closest('#bfSpellFrame') || (isChainCard(card) && !chainSet && under.closest('#bfChain'))) : isWeapon(card) ? weaponTarget(under, card) : isAce(card) ? evolveTarget(card, under) : under.closest('.bf-slot[data-zone]:not(.filled)')) : null),
+          (canSummon() ? (isCastCard(card) ? (under.closest('#bfSpellFrame') || (isChainCard(card) && !chainSet && under.closest('#bfChain'))) : isWeapon(card) ? weaponTarget(under, card) : isEvolver(card) ? evolveTarget(card, under) : under.closest('.bf-slot[data-zone]:not(.filled)')) : null),
         onStart: () => {
           draggedFrom.cardId = card.id; draggedFrom.card = card; screen.classList.add('bf-dropping'); el.classList.add('dragging');
           if (canPlaceMana(card)) document.getElementById('bfMana').classList.add('mana-ready');
@@ -154,7 +154,7 @@
           if (prev) prev.classList.remove('drop-target');
           if (next) next.classList.add('drop-target');
         },
-        onDrop: (target) => target.id === 'bfMana' ? placeMana(card) : target.id === 'bfSpellFrame' ? castCard(card) : target.id === 'bfChain' ? setChain(card) : isWeapon(card) ? equipWeapon(card, target.dataset.zone, Number(target.dataset.index)) : isAce(card) ? evolveAce(card, target.dataset.zone, Number(target.dataset.index)) : summon(target.dataset.zone, Number(target.dataset.index))
+        onDrop: (target) => target.id === 'bfMana' ? placeMana(card) : target.id === 'bfSpellFrame' ? castCard(card) : target.id === 'bfChain' ? setChain(card) : isWeapon(card) ? equipWeapon(card, target.dataset.zone, Number(target.dataset.index)) : isEvolver(card) ? evolveAce(card, target.dataset.zone, Number(target.dataset.index)) : summon(target.dataset.zone, Number(target.dataset.index))
       });
       hand.appendChild(el);
     });
@@ -538,25 +538,36 @@
   }
   // エーススペック: コストを払って、場にある「進化前ユニット」(card.evolveFrom)の上に重ねて進化召喚する。進化前のユニットは下に入る
   const isAce = (card) => getCardType(card) === 'ace';
+  // 進化召喚するカード: エーススペック(evolveFrom)と、ユニットの進化(evolveUnit: { from: 進化前のid, exile: { id, n } = 墓地から除外するカード })
+  const isEvolver = (card) => isAce(card) || !!card.evolveUnit;
+  const evolveFromId = (card) => card.evolveFrom || (card.evolveUnit && card.evolveUnit.from);
+  const exileShort = (card) => { const x = card.evolveUnit && card.evolveUnit.exile; return x ? Math.max(0, x.n - ownGrave.filter(c => c.id === x.id).length) : 0; };
   function evolveTarget(card, under) {
     const slot = under.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled');
     const entry = slot && field[slot.dataset.zone][Number(slot.dataset.index)];
-    return entry && card.evolveFrom && entry.card.id === card.evolveFrom ? slot : null;
+    return entry && evolveFromId(card) && entry.card.id === evolveFromId(card) ? slot : null;
   }
   async function evolveAce(card, zone, index) {
     const old = field[zone][index];
-    if (!old || !canSummon() || !handCards.includes(card) || card.sealed > 0 || old.card.id !== card.evolveFrom) return;
+    if (!old || !canSummon() || !handCards.includes(card) || card.sealed > 0 || old.card.id !== evolveFromId(card)) return;
+    if (card.evolveUnit && exileShort(card) > 0) { flashNote('墓地に「' + CARDS.find(c => c.id === card.evolveUnit.exile.id).name + '」が' + card.evolveUnit.exile.n + '体必要です(あと' + exileShort(card) + '体)'); return; }
     if (!payCost(card)) return;
     handCards = handCards.filter(c => c !== card);
     draggedFrom.cardId = null; draggedFrom.card = null;
     screen.classList.remove('bf-dropping');
     renderHand();
     busy = true; updateDevButtons();
-    await aceCutin(card);   // 画面いっぱいに、固有演出つきで登場
+    if (card.evolveUnit) {   // 墓地から指定のカードを除外する(墓地には残らない)
+      const x = card.evolveUnit.exile;
+      for (let k = 0; k < x.n; k++) { const g = ownGrave.find(c => c.id === x.id); if (g) removeFromGrave('own', g); }
+      flashNote('墓地から「' + CARDS.find(c => c.id === x.id).name + '」を' + x.n + '体、除外しました');
+    } else await aceCutin(card);   // 画面いっぱいに、固有演出つきで登場
     field[zone][index] = { card, rested: old.rested, sick: newSick(card), damage: 0, weapons: old.weapons || [], under: [old.card].concat(old.under || []) };
-    renderField({ zone, index, ace: true });
-    busy = false; updateDevButtons();
+    renderField({ zone, index, ace: !card.evolveUnit });
+    missionCount('summon');
     flashNote(old.card.name + ' が ' + card.name + ' に進化しました');
+    if (card.enter) { const run = runId; try { await onEnter('own', card, sleep); } catch (err) { console.error(err); } if (run !== runId) return; }   // 進化したユニットの登場時の効果
+    busy = false; updateDevButtons();
   }
   // エーススペック登場の演出: 暗転 → 光の筋が回る → 大きなカードが叩きつけられ、画面が揺れて閃光 → 名前が出て、盤面へ
   async function aceCutin(card, label, remote) {
@@ -654,7 +665,7 @@
   }
   function summon(zone, index) {
     const card = handCards.includes(draggedFrom.card) ? draggedFrom.card : null;
-    if (!card || field[zone][index] || !canSummon() || isCastCard(card) || isWeapon(card) || isAce(card)) return;
+    if (!card || field[zone][index] || !canSummon() || isCastCard(card) || isWeapon(card) || isEvolver(card)) return;
     if (!tutOk('summon') || (TUT.zoneOnly && zone !== TUT.zoneOnly)) { flashNote(TUT.zoneOnly && tutOk('summon') ? 'アタックライン(手前の3枠)に置いてください' : 'いまは、案内のとおりに操作してください'); return; }
     if (!payCost(card)) return;
     handCards = handCards.filter(c => c !== card);
@@ -761,6 +772,7 @@
     }
     if (e.summonToken) await summonTokens(side, e.summonToken, wait);
     if (e.curse) await enterCurse(side, card);
+    if (e.destroyAtkMax) await enterDestroyAtk(side, card, e.destroyAtkMax);
     if (e.graveRaceBuff) await enterGraveBuff(side, card, e.graveRaceBuff);
     if (e.heal) await enterHeal(side, card, e.heal);
     if (e.healFull) await enterHealFull(side, card, e.healFull);
@@ -780,6 +792,20 @@
       if (side === 'own') renderField({ zone: empty.zone, index: empty.index }); else renderOppField({ zone: empty.zone, index: empty.index });
       await wait(450);
     }
+  }
+  // 登場時、相手のATKが一定以下のユニットを1体選んで破壊する(enter.destroyAtkMax)
+  async function enterDestroyAtk(side, card, maxAtk) {
+    const foe = side === 'own' ? 'opp' : 'own';
+    const list = ['attack', 'standby'].flatMap(z => fieldOf(foe)[z]).filter(e => e && entryAtk(e) <= maxAtk);
+    if (!list.length) { flashNote(card.name + ' の効果: ATK' + maxAtk + '以下の相手ユニットがいません'); return; }
+    let target;
+    if (side === 'own') target = await pickBlocker('やめる', { title: '「' + card.name + '」: 破壊する相手のユニットを選んでください', note: 'ATK' + maxAtk + '以下のユニットを1体、破壊します。', list, side: 'opp' });
+    else target = list.slice().sort((a, b) => cpuValue(b.card) - cpuValue(a.card))[0];
+    if (!target) return;
+    flashNote((side === 'own' ? '' : '相手の') + card.name + ' の効果: ' + target.card.name + ' を破壊');
+    if (side === 'own' && pvp) { const z = oppField.attack.includes(target) ? 'attack' : 'standby'; pvpSend({ t: 'cmd', n: 'destroyUnit', zone: z, index: oppField[z].indexOf(target) }); }
+    await sleep(400);
+    await destroyUnit(foe, target);
   }
   // 呪縛: 登場時、①相手の場のユニット1体 か ②相手のマナゾーンの好きな2枚 を、次の相手のターン終了まで使用不可にする
   //   使用不可のユニットは、アタック・ブロック・移動ができない。使用不可のマナは、コストに使えない
