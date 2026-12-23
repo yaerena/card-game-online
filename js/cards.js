@@ -237,7 +237,7 @@ const CARDS = [
     tags: ['type_ace', 'color_white', 'race_human', 'cost_6plus'],
     cost: 8, atk: 3500, hp: 6000,
     evolveFrom: 'card_040',
-    cutin: 'luke_eternal',   // 登場演出: 光の剣が刺さり、光の羽が纏う(js/entrance-fx.js)
+    entrance: 'swordWings',   // 登場演出: 光の剣がカードに刺さり、光の羽が纏う(ACE_ENTRANCES)
     text: '自分の場にいるユニットが破壊されるたび、自分のATK+300。自分のHPが半分をきるたび、自分のHP+500。',
     image: 'images/永劫の勇者ルーク.png' },
   { id: 'card_042', number: 42, name: '挑発の鐘',
@@ -762,7 +762,122 @@ function playCrest(stage, cx, cy, unit, src, tone) {
   setTimeout(() => layer.remove(), T + 700);
 }
 
+// 光の羽(左の羽)。根元は右端の中央で、羽根が左へ扇のように広がる。右の羽は、これを左右反転して使う
+function lightWingSvg(id) {
+  const root = { x: 192, y: 130 };
+  const feather = (len, w, ang, op, fill) =>
+    '<path transform="translate(' + root.x + ' ' + root.y + ') rotate(' + ang.toFixed(1) + ')" opacity="' + op + '" fill="' + fill + '" stroke="rgba(255,244,190,0.95)" stroke-width="1.4" stroke-linejoin="round" d="M0 0 C' +
+    w.toFixed(1) + ' ' + (-len * 0.2).toFixed(1) + ' ' + (w * 0.9).toFixed(1) + ' ' + (-len * 0.75).toFixed(1) + ' 0 ' + (-len).toFixed(1) + ' C' +
+    (-w * 0.9).toFixed(1) + ' ' + (-len * 0.75).toFixed(1) + ' ' + (-w).toFixed(1) + ' ' + (-len * 0.2).toFixed(1) + ' 0 0Z"/>';
+  let outer = '', inner = '';
+  const n = 9;
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1);                       // 0(上)〜1(下)
+    const ang = -28 - t * 124;                   // 上向き 〜 下向き(左側へ扇状)
+    const len = 132 - Math.abs(t - 0.38) * 85;   // 真ん中あたりが、いちばん長い
+    const w = 20 - Math.abs(t - 0.4) * 7;
+    outer += feather(len, w, ang, 0.9, 'url(#lwg' + id + ')');
+    inner += feather(len * 0.6, w * 0.85, ang + 5, 0.85, 'url(#lwh' + id + ')');
+  }
+  return '<svg viewBox="0 0 200 260" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block;overflow:visible"><defs>' +
+    '<linearGradient id="lwg' + id + '" gradientUnits="userSpaceOnUse" x1="192" y1="0" x2="20" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset="0.55" stop-color="#fff1b8"/><stop offset="1" stop-color="#ffdd77" stop-opacity="0.8"/></linearGradient>' +
+    '<linearGradient id="lwh' + id + '" gradientUnits="userSpaceOnUse" x1="192" y1="0" x2="80" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ffe591"/></linearGradient>' +
+    '</defs>' + outer + inner + '</svg>';
+}
+loadAceCrest('images/光の剣.png');
+
+// 光の剣がカードに突き刺さり、光の羽が、カードを包むように纏う(全部で約2.1秒)
+//   1. 光の剣が上から落ちて、カードの中心に突き刺さる(衝撃の輪と火花、カードが一瞬光る)
+//   2. 光の羽が、カードの左右に大きく広がる
+//   3. 羽が前へ閉じて、カードを包むように纏い、金色の光がカードにとどまって、すっと消える
+function playSwordWings(stage, cx, cy, unit) {
+  const img = loadAceCrest('images/光の剣.png');
+  if (!img.complete || !img.naturalWidth) return;
+  const U = unit;                     // カードの長いほうの辺(px)
+  const halfW = U * 0.36;             // カードの横幅の半分
+  const layer = document.createElement('div');
+  layer.className = 'bf-ace-emblem';
+  layer.style.cssText = 'position:absolute;left:' + cx + 'px;top:' + cy + 'px;width:0;height:0;z-index:85;pointer-events:none;perspective:' + (U * 7) + 'px;';
+  const c = 'translate(-50%,-50%)';
+  const part = (css, host) => {
+    const d = document.createElement('div');
+    d.style.cssText = 'position:absolute;left:0;top:0;opacity:0;' + css;
+    (host || layer).appendChild(d);
+    return d;
+  };
+  const impactY = U * 0.16;           // 剣先が刺さる位置(カードの中心より、すこし下)
+  // カードのまわりの光
+  const aura = part('width:' + (halfW * 2) + 'px;height:' + U + 'px;border-radius:' + (U * 0.06) + 'px;box-shadow:0 0 ' + (U * 0.3) + 'px ' + (U * 0.1) + 'px rgba(255,224,130,.9), inset 0 0 ' + (U * 0.2) + 'px rgba(255,240,180,.7);');
+  // 光の剣(剣先を下にして、先端がカードに刺さる)
+  const H = U * 1.9, Wd = H * 2 / 3;
+  const sword = part('width:' + Wd + 'px;height:' + H + 'px;background:url("' + encodeURI('images/光の剣.png') + '") center / contain no-repeat;filter:drop-shadow(0 0 ' + (U * 0.08) + 'px rgba(255,214,90,.95)) drop-shadow(0 0 ' + (U * 0.2) + 'px rgba(255,240,170,.7));');
+  const sw = (y, extra) => 'translate(-50%,-100%) translateY(' + (impactY + y) + 'px)' + (extra || '');
+  // 衝撃の輪
+  const ring = part('width:' + (U * 0.7) + 'px;height:' + (U * 0.7) + 'px;border-radius:50%;border:' + Math.max(2, U * 0.03) + 'px solid rgba(255,235,160,.95);box-shadow:0 0 ' + (U * 0.14) + 'px rgba(255,220,120,.9), inset 0 0 ' + (U * 0.14) + 'px rgba(255,220,120,.8);');
+  // 羽(左右)。根元をカードの左右の端に合わせて、そこを軸に広げたり閉じたりする
+  const WW = U * 1.25, WH = WW * 1.3;
+  const wing = (id, side) => {
+    const holder = part('width:0;height:0;opacity:1;', null);
+    holder.style.left = (side * halfW) + 'px';
+    const w = document.createElement('div');
+    w.style.cssText = 'position:absolute;top:' + (-WH / 2) + 'px;width:' + WW + 'px;height:' + WH + 'px;opacity:0;' + (side < 0 ? 'right:0;transform-origin:100% 50%;' : 'left:0;transform-origin:0 50%;') +
+      'filter:drop-shadow(0 0 ' + (U * 0.07) + 'px rgba(255,225,130,.95));';
+    w.innerHTML = lightWingSvg(id);
+    if (side > 0) w.firstChild.style.transform = 'scaleX(-1)';
+    holder.appendChild(w);
+    return w;
+  };
+  const wingL = wing('l', -1), wingR = wing('r', 1);
+  stage.appendChild(layer);
+
+  const T0 = 0;                       // ① 剣が落ちる(0.32秒)
+  sword.animate([
+    { transform: sw(-U * 2.4, ' scale(1.3)'), opacity: 0 },
+    { transform: sw(U * 0.05), opacity: 1, offset: 0.85 },
+    { transform: sw(0), opacity: 1 }
+  ], { delay: T0, duration: 320, easing: 'cubic-bezier(0.55, 0, 1, 0.7)', fill: 'forwards' });
+  const tImpact = T0 + 320;           // 刺さった瞬間
+  sword.animate([{ filter: 'brightness(2.2) drop-shadow(0 0 ' + (U * 0.1) + 'px #fff)' }, { filter: 'brightness(1)' }], { delay: tImpact, duration: 420 });
+  aura.animate([{ transform: c + ' scale(1.06)', opacity: 1 }, { transform: c + ' scale(1)', opacity: 0.4 }], { delay: tImpact, duration: 600, fill: 'forwards' });
+  ring.animate([{ transform: 'translate(-50%,-50%) translateY(' + impactY + 'px) scale(.2)', opacity: 1 }, { transform: 'translate(-50%,-50%) translateY(' + impactY + 'px) scale(3.2)', opacity: 0 }], { delay: tImpact, duration: 600, easing: 'ease-out', fill: 'forwards' });
+  for (let i = 0; i < 14; i++) {      // 火花
+    const size = Math.max(2, U * (0.025 + (i % 3) * 0.012));
+    const spark = part('width:' + size + 'px;height:' + size + 'px;border-radius:50%;background:radial-gradient(#fff,rgba(255,220,120,.9) 55%,transparent 70%);box-shadow:0 0 ' + (size * 3) + 'px rgba(255,214,90,.9);');
+    const a = (Math.PI * 2 * i) / 14 + (i % 5) * 0.07, d = U * (0.4 + (i % 4) * 0.18);
+    spark.animate([
+      { transform: c + ' translateY(' + impactY + 'px) scale(1.3)', opacity: 1 },
+      { transform: c + ' translate(' + (Math.cos(a) * d) + 'px,' + (impactY + Math.sin(a) * d * 0.8) + 'px) scale(.2)', opacity: 0 }
+    ], { delay: tImpact, duration: 520 + (i % 4) * 90, easing: 'ease-out', fill: 'forwards' });
+  }
+  // ② 羽が広がる(0.5秒) → 少し羽ばたく(0.35秒)
+  const tOpen = tImpact + 380;
+  [[wingL, 1], [wingR, -1]].forEach(([w, f]) => {
+    w.animate([
+      { transform: 'rotateY(' + (-25 * f) + 'deg) scale(.15)', opacity: 0, filter: 'brightness(3) drop-shadow(0 0 ' + (U * 0.07) + 'px rgba(255,225,130,.95))' },
+      { transform: 'rotateY(0deg) scale(1.12)', opacity: 1, offset: 0.7 },
+      { transform: 'rotateY(0deg) scale(1)', opacity: 1 }
+    ], { delay: tOpen, duration: 500, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)', fill: 'forwards' });
+    w.animate([{ transform: 'scale(1) scaleY(1)' }, { transform: 'scale(1.05) scaleY(1.07)' }, { transform: 'scale(1) scaleY(1)' }],
+      { delay: tOpen + 500, duration: 350, easing: 'ease-in-out', fill: 'forwards' });
+  });
+  // ③ 羽が前へ閉じて、カードを包む(0.55秒) → 光がカードにとどまって、すっと消える
+  const tWrap = tOpen + 850;
+  [[wingL, 1], [wingR, -1]].forEach(([w, f]) => {
+    w.animate([
+      { transform: 'rotateY(0deg) scale(1)', opacity: 1 },
+      { transform: 'rotateY(' + (140 * f) + 'deg) scale(.95)', opacity: 0.6, offset: 0.8 },
+      { transform: 'rotateY(' + (140 * f) + 'deg) scale(.95)', opacity: 0.6 }
+    ], { delay: tWrap, duration: 550, easing: 'cubic-bezier(0.5, 0, 0.2, 1)', fill: 'forwards' });
+    w.animate([{ opacity: 0.6 }, { opacity: 0 }], { delay: tWrap + 800, duration: 350, fill: 'forwards' });
+  });
+  aura.animate([{ transform: c + ' scale(1.08)', opacity: 1 }, { transform: c + ' scale(1)', opacity: 0.7 }, { opacity: 0 }], { delay: tWrap + 450, duration: 700, fill: 'forwards' });
+  sword.animate([{ opacity: 1 }, { opacity: 0 }], { delay: tWrap + 600, duration: 450, fill: 'forwards' });
+  setTimeout(() => layer.remove(), tWrap + 1300);
+}
+
 const ACE_ENTRANCES = {
+  // 永劫の勇者ルーク: 光の剣(images/光の剣.png)がカードに突き刺さり、光の羽が纏う
+  swordWings(stage, cx, cy, unit) { playSwordWings(stage, cx, cy, unit); },
   // 暁光の英雄アルス: 赤い四方向の星の紋章(images/アルス紋章.png)が、光りながら浮かび上がる
   crestRise(stage, cx, cy, unit) { playCrest(stage, cx, cy, unit, 'images/アルス紋章.png', '255,110,85'); }
 };
