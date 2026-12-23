@@ -76,7 +76,7 @@
     return n * r.per;
   }
   const originsOf = (entry) => (entry.under || []).filter(u => u.isOrigin);   // 下に装備されたオリジン(裏向きのアニマ)も、ATKなどを上げる
-  const entryAtk = (entry) => Math.max(0, cardAtk(entry.card) + perOtherAtk(entry) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponAtk(w), 0) + (entry.atkBoost || 0) + (entry.atkTurnBoost || 0));   // (ATKは、ウェポンで下がっても0未満にならない) atkTurnBoost: 闘志の角笛(自分のターン終了時に消える)。atkBoost: スペルによる一時的な上昇(次の自分のターンのスタンドフェイズで消える)
+  const entryAtk = (entry) => Math.max(0, cardAtk(entry.card) + perOtherAtk(entry) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponAtk(w), 0) + (entry.atkBoost || 0) + (entry.atkTurnBoost || 0) + (entry.atkPerm || 0));   // (ATKは、ウェポンで下がっても0未満にならない) atkTurnBoost: 闘志の角笛(自分のターン終了時に消える)。atkBoost: スペルによる一時的な上昇(次の自分のターンのスタンドフェイズで消える)
   const entryHit = (entry) => cardHit(entry.card) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponHit(w), 0);
   // カードの絵・能力の文字: 絵(card.image)があれば絵を、なければ名前とコストを表示し、名前の下に能力(card.text)を文字で書く
   // 効果: 速効(召喚酔いを受けない) / 守護(アタックラインにいる間、相手はライフにアタックできない) / 挑発(アタックラインにいる間、相手はこのカード以外を攻撃対象にできない)
@@ -190,14 +190,14 @@
     floatHeal(entry, heal);
     flashNote(entry.card.name + ' のHPを ' + heal + ' 回復しました');
   }
-  function floatHeal(entry, n, side) {
+  function floatHeal(entry, n, side, label) {
     const el = fieldEl(side || 'own', entry);
     if (!el) return;
     const stage = document.getElementById('battleStage');
     const sr = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
     const t = document.createElement('div');
     t.className = 'bf-dmg heal';
-    t.textContent = '+' + n;
+    t.textContent = label || '+' + n;
     t.style.left = (r.left + r.width / 2 - sr.left) + 'px';
     t.style.top = (r.top + r.height / 3 - sr.top) + 'px';
     stage.appendChild(t);
@@ -2076,7 +2076,7 @@
   };
   const cardUnpack = (d) => Object.assign({}, CARDS.find(x => x.id === d.id), d);
   function mySnap() {
-    const ent = (e) => e && { c: cardPack(e.card), r: e.rested ? 1 : 0, s: e.sick ? 1 : 0, d: e.damage || 0, w: (e.weapons || []).map(cardPack), u: (e.under || []).map(cardPack), ml: e.moveLock ? 1 : 0, ab: e.atkBoost || 0, tb: e.atkTurnBoost || 0 };
+    const ent = (e) => e && { c: cardPack(e.card), r: e.rested ? 1 : 0, s: e.sick ? 1 : 0, d: e.damage || 0, w: (e.weapons || []).map(cardPack), u: (e.under || []).map(cardPack), ml: e.moveLock ? 1 : 0, ab: e.atkBoost || 0, tb: e.atkTurnBoost || 0, ap: e.atkPerm || 0 };
     return {
       h: handCards.length, dk: ownDeck.length, lf: ownLife.length,
       mn: manaCards.map(m => ({ c: cardPack(m.card), t: m.tapped ? 1 : 0, l: m.locked ? 1 : 0, q: m.quick ? 1 : 0 })),
@@ -2128,7 +2128,7 @@
     }
   }
   function applyOppSnap(s) {
-    const un = (e) => e && { card: cardUnpack(e.c), rested: !!e.r, sick: !!e.s, damage: e.d, weapons: e.w.map(cardUnpack), under: e.u.map(cardUnpack), moveLock: !!e.ml, atkBoost: e.ab, atkTurnBoost: e.tb };
+    const un = (e) => e && { card: cardUnpack(e.c), rested: !!e.r, sick: !!e.s, damage: e.d, weapons: e.w.map(cardUnpack), under: e.u.map(cardUnpack), moveLock: !!e.ml, atkBoost: e.ab, atkTurnBoost: e.tb, atkPerm: e.ap || 0 };
     const fkey = JSON.stringify(s.f);
     if (fkey !== pvp.fkey) {
       pvp.fkey = fkey;
@@ -3018,6 +3018,12 @@
       ], { duration: 450, fill: 'forwards' }).finished.catch(() => null);
     }
     fieldOf(side)[loc.zone][loc.index] = null;
+    // 場に残った味方の「ユニットが破壊されるたび」の能力(永劫の勇者ルークなど: passive.allyDestroyedAtk)
+    ['attack', 'standby'].flatMap(z => fieldOf(side)[z]).filter(e => e && e.card.passive && e.card.passive.allyDestroyedAtk).forEach(e => {
+      e.atkPerm = (e.atkPerm || 0) + e.card.passive.allyDestroyedAtk;
+      floatHeal(e, 0, side, 'ATK +' + e.card.passive.allyDestroyedAtk);
+      flashNote((side === 'own' ? '' : '相手の') + e.card.name + ' のATKが +' + e.card.passive.allyDestroyedAtk + ' されました');
+    });
     if (side === 'opp' && animaHome && ether < ETHER_MAX) { ether++; renderEther(ether - 1); }   // 相手のユニットを破壊すると、エーテルが1つ溜まる
     if (side === 'own' && cpuGame && oppAnimaHome && oppEther < ETHER_MAX) { oppEther++; renderEther(undefined, oppEther - 1); }   // CPUも、こちらのユニットを破壊するとエーテルが溜まる
     if (side === 'own' && getCardType(entry.card) === 'anima') { animaHome = true; refreshOwnAnima(); }   // アニマは、破壊されるとアニマゾーンへ戻る
@@ -3050,10 +3056,19 @@
   }
   // side のユニットに n ダメージ。HPが0になったら破壊して true を返す
   async function dealDamage(side, entry, n, wait = 550) {
+    const hpBefore = entryHp(entry), maxHp = entryMaxHp(entry);
     entry.damage = (entry.damage || 0) + n;
     floatDamage(side, entry, n);
     await sleep(wait);
     if (entryHp(entry) <= 0) { await destroyUnit(side, entry); return true; }
+    const heal = entry.card.passive && entry.card.passive.halfHpHeal;   // 「HPが半分をきるたび」(永劫の勇者ルークなど): 半分以上から、半分未満になったときに回復する
+    if (heal && hpBefore * 2 >= maxHp && entryHp(entry) * 2 < maxHp) {
+      const got = Math.min(heal, entry.damage);
+      entry.damage -= got;
+      floatHeal(entry, got, side);
+      flashNote((side === 'own' ? '' : '相手の') + entry.card.name + ' のHPが半分をきったので、HPが ' + got + ' 回復しました');
+      await sleep(500);
+    }
     if (side === 'own') renderField(); else renderOppField();   // HPの表示を更新
     return false;
   }

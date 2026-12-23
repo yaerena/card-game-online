@@ -237,7 +237,8 @@ const CARDS = [
     tags: ['type_ace', 'color_white', 'race_human', 'cost_6plus'],
     cost: 8, atk: 3500, hp: 6000,
     evolveFrom: 'card_040',
-    entrance: 'swordWings',   // 登場演出: 光の剣がカードに刺さり、光の羽が纏う(ACE_ENTRANCES)
+    entrance: 'swordWings',   // 登場演出: 光の剣がカードに刺さる(ACE_ENTRANCES)
+    passive: { allyDestroyedAtk: 300, halfHpHeal: 500 },   // 自分の場のユニットが破壊されるたびATK+300(ずっと) / HPが半分をきるたびHP+500(回復)
     text: '自分の場にいるユニットが破壊されるたび、自分のATK+300。自分のHPが半分をきるたび、自分のHP+500。',
     image: 'images/永劫の勇者ルーク.png' },
   { id: 'card_042', number: 42, name: '挑発の鐘',
