@@ -3307,7 +3307,7 @@
     if (matchOver) return;
     matchOver = true;
     if (cpuGame && !TUT.on) { missionCount('play'); if (win) missionCount('win'); }   // CPU戦は、勝っても負けても「遊んだ」に数える
-    if (pvp && !fromRemote) pvpSend({ t: 'gameEnd', youWin: win });   // 相手に、勝敗を伝える
+    if (pvp && !fromRemote) pvpSend({ t: 'gameEnd', youWin: !win });   // 相手に、勝敗を伝える
     runId++;                                              // 動いている流れを止める
     blockPicker = null;
     turn.my = false; turn.phase = null; turn.oppPhase = null; nextResolve = null;
