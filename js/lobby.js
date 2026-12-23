@@ -913,7 +913,7 @@ function renderCardList() {
       const count = countInDeck(card.id);
       if (count > 0) {
         info.textContent = getCardType(card) === 'normal'
-          ? 'デッキ内 ' + count + '/' + Math.min(DECK_RULES.maxCopies, availableCopies(card))
+          ? 'デッキ内 ' + count + '/' + Math.min(copyLimit(card), availableCopies(card))
           : 'デッキに入っています';
       } else if (availableCopies(card) < 1) {
         info.textContent = '他の編成で使用中';
@@ -1017,11 +1017,11 @@ function addCardToDeck(card) {
       message.textContent = '通常のカードは' + DECK_RULES.normalCount + '枚までです。';
       return;
     }
-    const limit = Math.min(DECK_RULES.maxCopies, availableCopies(card));
+    const limit = Math.min(copyLimit(card), availableCopies(card));
     if (countInDeck(card.id) >= limit) {
       const other = editingOtherUsed[card.id] || 0;
-      message.textContent = limit >= DECK_RULES.maxCopies
-        ? '「' + card.name + '」は' + DECK_RULES.maxCopies + '枚までです。'
+      message.textContent = limit >= copyLimit(card)
+        ? '「' + card.name + '」は' + copyLimit(card) + '枚までです。'
         : other > 0
           ? '「' + card.name + '」は、ほかの編成で' + other + '枚使っているため、' + limit + '枚までです。'
           : '「' + card.name + '」は' + limit + '枚しか持っていません。';

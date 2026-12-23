@@ -65,7 +65,7 @@
     const cls = (now, base) => now > base ? 'up' : now < base ? 'down' : '';
     box.innerHTML = '<span class="' + cls(atk, baseAtk) + '">ATK ' + atk + '</span><i class="sep">/</i><span class="' + cls(hp, baseHp) + '">HP ' + hp + '</span>';
   }
-  const entryMaxHp = (entry) => cardHp(entry.card) + (entry.weapons || []).reduce((n, w) => n + (w.hpBonus || 0), 0);
+  const entryMaxHp = (entry) => cardHp(entry.card) + (entry.hpPerm || 0) + (entry.weapons || []).reduce((n, w) => n + (w.hpBonus || 0), 0);   // hpPerm: 墓守の巨影など、登場時に上がるHP
   const entryHp = (entry) => Math.max(0, entryMaxHp(entry) - (entry.damage || 0));
   // 「希望」など: 場にいる自分以外の特定種族ユニット1体につきATK上昇(card.atkPerOther = { race, per })
   const sideOfEntry = (entry) => ['own', 'opp'].find(sd => ['attack', 'standby'].some(z => fieldOf(sd)[z].includes(entry)));
@@ -77,7 +77,7 @@
   }
   const originsOf = (entry) => (entry.under || []).filter(u => u.isOrigin);   // 下に装備されたオリジン(裏向きのアニマ)も、ATKなどを上げる
   const entryAtk = (entry) => Math.max(0, cardAtk(entry.card) + perOtherAtk(entry) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponAtk(w), 0) + (entry.atkBoost || 0) + (entry.atkTurnBoost || 0) + (entry.atkPerm || 0));   // (ATKは、ウェポンで下がっても0未満にならない) atkTurnBoost: 闘志の角笛(自分のターン終了時に消える)。atkBoost: スペルによる一時的な上昇(次の自分のターンのスタンドフェイズで消える)
-  const entryHit = (entry) => cardHit(entry.card) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponHit(w), 0);
+  const entryHit = (entry) => entry.card.noLifeDamage ? 0 : cardHit(entry.card) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponHit(w), 0);
   // カードの絵・能力の文字: 絵(card.image)があれば絵を、なければ名前とコストを表示し、名前の下に能力(card.text)を文字で書く
   // 効果: 速効(召喚酔いを受けない) / 守護(アタックラインにいる間、相手はライフにアタックできない) / 挑発(アタックラインにいる間、相手はこのカード以外を攻撃対象にできない)
   const KEYWORDS = [['effect_haste', '速効'], ['effect_guard', '守護'], ['effect_taunt', '挑発'], ['effect_snipe', '狙撃']];
@@ -759,10 +759,38 @@
       await onEnter(side, chosen, wait);   // 召喚されたユニットの「登場時」効果も発動する
       return;
     }
+    if (e.summonToken) await summonTokens(side, e.summonToken, wait);
+    if (e.graveRaceBuff) await enterGraveBuff(side, card, e.graveRaceBuff);
     if (e.heal) await enterHeal(side, card, e.heal);
     if (e.healFull) await enterHealFull(side, card, e.healFull);
     if (e.search) await searchDeck(side, card, e.search);
     if (e.draw) await drawCards(side, card, e.draw, wait);
+  }
+  // トークンを場に召喚する(spec: { id: トークンのカードid, n: 体数 })。アタックラインの空きから順に出し、空きがなければ出せない
+  async function summonTokens(side, spec, wait) {
+    const tok = CARDS.find(c => c.id === spec.id);
+    if (!tok) return;
+    const f = fieldOf(side);
+    for (let k = 0; k < (spec.n || 1); k++) {
+      const empty = ['attack', 'standby'].flatMap(z => f[z].map((v, i) => v ? null : { zone: z, index: i }).filter(Boolean))[0];
+      if (!empty) { flashNote('場に空きがないため、' + tok.name + ' を召喚できません'); break; }
+      f[empty.zone][empty.index] = { card: Object.assign({}, tok), rested: false, sick: newSick(tok) };
+      flashNote((side === 'own' ? '' : '相手の') + tok.name + ' を召喚');
+      if (side === 'own') renderField({ zone: empty.zone, index: empty.index }); else renderOppField({ zone: empty.zone, index: empty.index });
+      await wait(450);
+    }
+  }
+  // 登場時、墓地の特定の種族のカード1枚につき、ATKとHPが上がる(enter.graveRaceBuff: { race, atk, hp })
+  async function enterGraveBuff(side, card, spec) {
+    const entry = ['attack', 'standby'].flatMap(z => fieldOf(side)[z]).find(e => e && e.card === card);
+    const n = (side === 'own' ? ownGrave : oppGrave).filter(c => (c.tags || []).includes(spec.race)).length;
+    if (!entry || !n) return;
+    entry.atkPerm = (entry.atkPerm || 0) + n * (spec.atk || 0);
+    entry.hpPerm = (entry.hpPerm || 0) + n * (spec.hp || 0);
+    floatHeal(entry, 0, side, 'ATK +' + n * (spec.atk || 0) + ' / HP +' + n * (spec.hp || 0));
+    flashNote((side === 'own' ? '' : '相手の') + card.name + ' の効果: 墓地に ' + n + ' 枚いるので、ATK +' + n * (spec.atk || 0) + '、HP +' + n * (spec.hp || 0));
+    if (side === 'own') renderField(); else renderOppField();
+    await sleep(600);
   }
   // 登場時の回復(enter.heal: 回復量)。自分は、回復するユニットを自分で選ぶ(ダメージを受けているユニットだけ選べる。最大HP以上は回復しない)。
   // 相手(CPU)は、いちばんダメージを受けているユニットを回復する
@@ -2091,7 +2119,7 @@
   };
   const cardUnpack = (d) => Object.assign({}, CARDS.find(x => x.id === d.id), d);
   function mySnap() {
-    const ent = (e) => e && { c: cardPack(e.card), r: e.rested ? 1 : 0, s: e.sick ? 1 : 0, d: e.damage || 0, w: (e.weapons || []).map(cardPack), u: (e.under || []).map(cardPack), ml: e.moveLock ? 1 : 0, ab: e.atkBoost || 0, tb: e.atkTurnBoost || 0, ap: e.atkPerm || 0 };
+    const ent = (e) => e && { c: cardPack(e.card), r: e.rested ? 1 : 0, s: e.sick ? 1 : 0, d: e.damage || 0, w: (e.weapons || []).map(cardPack), u: (e.under || []).map(cardPack), ml: e.moveLock ? 1 : 0, ab: e.atkBoost || 0, tb: e.atkTurnBoost || 0, ap: e.atkPerm || 0, hp2: e.hpPerm || 0 };
     return {
       h: handCards.length, dk: ownDeck.length, lf: ownLife.length,
       mn: manaCards.map(m => ({ c: cardPack(m.card), t: m.tapped ? 1 : 0, l: m.locked ? 1 : 0, q: m.quick ? 1 : 0 })),
@@ -2158,7 +2186,7 @@
     }
   }
   function applyOppSnap(s) {
-    const un = (e) => e && { card: cardUnpack(e.c), rested: !!e.r, sick: !!e.s, damage: e.d, weapons: e.w.map(cardUnpack), under: e.u.map(cardUnpack), moveLock: !!e.ml, atkBoost: e.ab, atkTurnBoost: e.tb, atkPerm: e.ap || 0 };
+    const un = (e) => e && { card: cardUnpack(e.c), rested: !!e.r, sick: !!e.s, damage: e.d, weapons: e.w.map(cardUnpack), under: e.u.map(cardUnpack), moveLock: !!e.ml, atkBoost: e.ab, atkTurnBoost: e.tb, atkPerm: e.ap || 0, hpPerm: e.hp2 || 0 };
     const fkey = JSON.stringify(s.f);
     if (fkey !== pvp.fkey) {
       pvp.fkey = fkey;
@@ -2250,16 +2278,19 @@
     if (atkEl && targetEl) await S(lunge(atkEl, targetEl));
     if (hit.cancel) { pvpSend({ t: 'attackDone', cancel: true }); return; }
     if (m.k === 'life') {
+      if (!(m.hit > 0)) { pvpSend({ t: 'attackDone' }); return; }
       if (ownLife.length === 0) { pvpSend({ t: 'attackDone' }); endGame(false); return; }
       await S(damageLife('own', m.hit, run));
       pvpSend({ t: 'attackDone' });
     } else {
       const def = field[m.tz][m.ti];
       if (!def) { pvpSend({ t: 'attackDone', destroyed: false, defAtk: 0 }); return; }
-      const defAtk = entryAtk(def);
-      const destroyed = await S(dealDamage('own', def, m.atk, 260));
+      const dealt = m.atk * (m.dbl && (def.damage || 0) > 0 ? 2 : 1);   // 血追いの狩人: 傷を負ったユニットには2倍
+      const defAtk = entryAtk(def) * (def.card.doubleVsDamaged && m.eDmg ? 2 : 1);
+      const destroyed = await S(dealDamage('own', def, dealt, 260));
       if (!destroyed) flashNote('耐えた! 反撃で ' + defAtk + ' ダメージ');
-      pvpSend({ t: 'attackDone', destroyed, defAtk });
+      pvpSend({ t: 'attackDone', destroyed, defAtk, dealt });
+      if (!destroyed) lifestealHeal('own', def, defAtk);
     }
   }
   // こちらのアタック(攻撃する側)。相手のチェーン・ライフ/ユニットへの結果を待って、反撃のダメージを受ける
@@ -2269,7 +2300,7 @@
     const isLife = target.id === 'oppLifePanel';
     let tz = null, ti = null;
     if (!isLife) { tz = target.parentElement.id === 'oppAttack' ? 'attack' : 'standby'; ti = Array.from(target.parentElement.children).indexOf(target); }
-    pvpSend({ t: 'attack', k: isLife ? 'life' : 'unit', fz: zone, fi: field[zone].indexOf(entry), tz, ti, name: entry.card.name, atk: entryAtk(entry), hit: entryHit(entry) });
+    pvpSend({ t: 'attack', k: isLife ? 'life' : 'unit', fz: zone, fi: field[zone].indexOf(entry), tz, ti, name: entry.card.name, atk: entryAtk(entry), dbl: !!entry.card.doubleVsDamaged, eDmg: (entry.damage || 0) > 0, hit: entryHit(entry) });
     const go = await pvpWait(x => x.t === 'attackGo');
     if (run !== runId) return;
     if (go.negate) {   // 相手のチェーンで、アタックが無効化された(ユニットはレストになる)
@@ -2290,6 +2321,7 @@
     const done = await pvpWait(x => x.t === 'attackDone');
     if (run !== runId || done.cancel) return;
     if (!isLife) {
+      lifestealHeal('own', entry, done.dealt || 0);   // 与えたダメージ分、回復する
       if (done.destroyed) { flashNote('受けたユニットを破壊しました'); if (animaHome && ether < ETHER_MAX) { ether++; renderEther(ether - 1); } }
       else if (done.defAtk > 0 && field[zone].includes(entry)) { if (await dealDamage('own', entry, done.defAtk)) flashNote('反撃を受けて、攻撃したユニットが破壊されました'); }
     }
@@ -3066,6 +3098,7 @@
       if (side === 'own' && w.isOrigin) { animaHome = true; refreshOwnAnima(); } else if (side === 'opp' && cpuGame && w.isOrigin) { oppAnimaHome = true; refreshOppAnima(); } else cardToGrave(side, w);
     });
     if (side === 'own') renderField(); else renderOppField();
+    if (entry.card.onDestroy && entry.card.onDestroy.summonToken) await summonTokens(side, entry.card.onDestroy.summonToken, sleep);   // 退場時に、トークンを召喚する
     updateDevButtons();
   }
   // ユニット同士の戦闘: 攻撃側が、攻撃先にATK分のダメージを与える。
@@ -3102,11 +3135,25 @@
     if (side === 'own') renderField(); else renderOppField();   // HPの表示を更新
     return false;
   }
+  // 紅血の吸血鬼: 与えたダメージ分、自分のHPを回復する(card.lifesteal)
+  function lifestealHeal(side, entry, n) {
+    if (!entry.card.lifesteal || n <= 0 || !(entry.damage > 0) || !sideOfEntry(entry)) return;
+    const got = Math.min(n, entry.damage);
+    entry.damage -= got;
+    floatHeal(entry, got, side);
+    flashNote((side === 'own' ? '' : '相手の') + entry.card.name + ' のHPが ' + got + ' 回復しました');
+    if (side === 'own') renderField(); else renderOppField();
+  }
+  // 血追いの狩人: 傷を負った(ダメージを受けている)ユニットをアタックすると、ダメージが2倍になる(card.doubleVsDamaged)
+  const combatDamage = (atkEntry, defEntry) => entryAtk(atkEntry) * (atkEntry.card.doubleVsDamaged && (defEntry.damage || 0) > 0 ? 2 : 1);
   async function resolveCombat(atk, def) {
-    const a = entryAtk(atk.entry), d = entryAtk(def.entry);
-    if (await dealDamage(def.side, def.entry, a, 260)) { flashNote('受けたユニットを破壊しました'); return; }   // 耐えられたら、すぐ反撃のダメージが入る
+    const a = combatDamage(atk.entry, def.entry), d = combatDamage(def.entry, atk.entry);
+    if (await dealDamage(def.side, def.entry, a, 260)) { lifestealHeal(atk.side, atk.entry, a); flashNote('受けたユニットを破壊しました'); return; }   // 耐えられたら、すぐ反撃のダメージが入る
+    lifestealHeal(atk.side, atk.entry, a);
     flashNote('耐えた! 反撃で ' + d + ' ダメージ');
-    if (await dealDamage(atk.side, atk.entry, d)) flashNote('反撃を受けて、攻撃したユニットが破壊されました');
+    const killed = await dealDamage(atk.side, atk.entry, d);
+    lifestealHeal(def.side, def.entry, d);
+    if (killed) flashNote('反撃を受けて、攻撃したユニットが破壊されました');
   }
 
   function askChoice(title, note, options) {
@@ -3251,6 +3298,7 @@
 
   // こちらのライフへのアタック(相手が攻撃してきたとき)
   async function resolveAttackOnOwn(atkEntry, run) {
+    if (entryHit(atkEntry) <= 0) { flashNote(atkEntry.card.name + ' は、ライフにダメージを与えられません'); return; }
     if (ownLife.length === 0) { endGame(false); return; }   // ライフが0なら直接攻撃。通ったら負け(ブロックはない)
     await damageLife('own', entryHit(atkEntry), run);
   }
@@ -3264,6 +3312,7 @@
       renderLife(oppLifeN, 'oppLife', null);
       return;
     }
+    if (entryHit(atkEntry) <= 0) { flashNote(atkEntry.card.name + ' は、ライフにダメージを与えられません'); return; }
     if (oppLife.length === 0) { endGame(true); return; }
     await damageLife('opp', entryHit(atkEntry), run);
   }

@@ -6,7 +6,7 @@
 const TAG_GROUPS = [
   { id: 'type',   label: '種類',   tags: [{ id: 'type_ace', label: 'エーススペック' }, { id: 'type_anima', label: 'アニマ' }, { id: 'type_unit', label: 'ユニット' }, { id: 'type_spell', label: 'スペル' }, { id: 'type_support', label: 'サポート' }, { id: 'type_weapon', label: 'ウェポン' }, { id: 'type_token', label: 'トークン' }] },
   { id: 'color',  label: '色',     tags: [{ id: 'color_none', label: '無色' }, { id: 'color_white', label: '白' }, { id: 'color_black', label: '黒' }, { id: 'color_red', label: '赤' }, { id: 'color_blue', label: '青' }, { id: 'color_yellow', label: '黄' }, { id: 'color_green', label: '緑' }] },
-  { id: 'race',   label: '種族',   tags: [{ id: 'race_human',  label: '人間' },  { id: 'race_knight', label: '騎士' }, { id: 'race_adventurer', label: '冒険者' }, { id: 'race_warrior', label: '戦士' }, { id: 'race_mage', label: '魔導士' }] },
+  { id: 'race',   label: '種族',   tags: [{ id: 'race_human',  label: '人間' },  { id: 'race_knight', label: '騎士' }, { id: 'race_adventurer', label: '冒険者' }, { id: 'race_warrior', label: '戦士' }, { id: 'race_mage', label: '魔導士' }, { id: 'race_ghost', label: 'ゴースト' }, { id: 'race_vampire', label: '吸血鬼' }] },
   { id: 'cost',   label: 'コスト', tags: [{ id: 'cost_0', label: '0' }, { id: 'cost_1', label: '1' }, { id: 'cost_2', label: '2' }, { id: 'cost_3', label: '3' }, { id: 'cost_4', label: '4' }, { id: 'cost_5', label: '5' }, { id: 'cost_6plus', label: '6以上' }] },
   { id: 'effect', label: '効果',   tags: [{ id: 'effect_haste', label: '速効' }, { id: 'effect_guard', label: '守護' }, { id: 'effect_taunt', label: '挑発' }, { id: 'effect_snipe', label: '狙撃' }, { id: 'effect_chain', label: 'チェーン' }] }
 ];
@@ -281,7 +281,79 @@ const CARDS = [
   { id: 'card_046', number: 46, name: 'スピードパッチ',
     tags: ['type_weapon', 'color_white', 'cost_2'],
     cost: 2, atkBonus: 0, grantHaste: true,
-    text: '装備時、そのユニットに速攻を与える(装備したターンから、すぐにアタックできる)。' }
+    text: '装備時、そのユニットに速攻を与える(装備したターンから、すぐにアタックできる)。' },
+  // ---- 黒(第1弾) ----
+  { id: 'card_051', number: 51, name: '夜更かしの魔女ルシェ',
+    tags: ['type_unit', 'color_black', 'race_human', 'cost_2'],
+    cost: 2, atk: 300, hp: 900,
+    enter: { summonToken: { id: 'card_063', n: 1 } },
+    text: '登場時、「影の使い魔」を場に1体召喚する。' },
+  { id: 'card_052', number: 52, name: 'まんまるゴースト',
+    tags: ['type_unit', 'color_black', 'race_ghost', 'cost_2'],
+    cost: 2, atk: 1000, hp: 1800,
+    onDestroy: { summonToken: { id: 'card_063', n: 2 } },
+    text: '退場時、場に「影の使い魔」を2体召喚する。' },
+  { id: 'card_053', number: 53, name: '墓守の巨影',
+    tags: ['type_unit', 'color_black', 'race_ghost', 'cost_3'],
+    cost: 3, atk: 600, hp: 600,
+    enter: { graveRaceBuff: { race: 'race_ghost', atk: 150, hp: 150 } },
+    text: '登場時、墓地のゴーストのカード1枚につき、ATK+150、HP+150する。' },
+  { id: 'card_054', number: 54, name: '墓標',
+    tags: ['type_unit', 'color_black', 'race_ghost', 'cost_4', 'effect_taunt'],
+    cost: 4, atk: 0, hp: 3500,
+    endPhase: { graveToHand: 1 },
+    text: '挑発。エンドフェイズ時、墓地から好きなカードを1枚、手札に加える。' },
+  { id: 'card_055', number: 55, name: '呪縛',
+    tags: ['type_unit', 'color_black', 'race_ghost', 'cost_5'],
+    cost: 5, atk: 500, hp: 500,
+    enter: { curse: true },
+    onDestroyedByUnit: { destroyAttacker: true },
+    text: '登場時、次のうちどちらかを選ぶ。①相手の場のユニット1体を使用不可にする。②相手のマナゾーンから好きな2枚を使用不可にする。このカードが相手ユニットに破壊されたとき、破壊した相手ユニットをみちずれで破壊する。' },
+  { id: 'card_056', number: 56, name: '霊装の魔女ルシェ',
+    tags: ['type_unit', 'color_black', 'race_human', 'race_ghost', 'cost_6plus'],
+    cost: 6, atk: 5000, hp: 8000,
+    deckMax: 2,
+    evolveUnit: { from: 'card_051', exile: { id: 'card_063', n: 5 } },
+    enter: { destroyAtkMax: 3000 },
+    text: 'このカードは、デッキに2枚までしか入れられない。墓地から「影の使い魔」を5体除外して、「夜更かしの魔女ルシェ」の上に重ねて進化召喚する。登場時、相手のATK3000以下のユニットを1体選び、破壊する。' },
+  { id: 'card_057', number: 57, name: '夜駆けの吸血鬼',
+    tags: ['type_unit', 'color_black', 'race_vampire', 'cost_2', 'effect_haste'],
+    cost: 2, atk: 800, hp: 300,
+    text: '速攻。' },
+  { id: 'card_058', number: 58, name: '紅血の吸血鬼',
+    tags: ['type_unit', 'color_black', 'race_vampire', 'cost_3'],
+    cost: 3, atk: 800, hp: 1900,
+    lifesteal: true,
+    text: '与えたダメージ分、HPを回復する。' },
+  { id: 'card_059', number: 59, name: '血脈の操者',
+    tags: ['type_unit', 'color_black', 'race_vampire', 'cost_3'],
+    cost: 3, atk: 1100, hp: 1300,
+    enter: { summonToken: { id: 'card_064', n: 1 } },
+    text: '登場時、「血の眷属」を場に1体召喚する。' },
+  { id: 'card_060', number: 60, name: '血染めの王',
+    tags: ['type_unit', 'color_black', 'race_vampire', 'cost_4'],
+    cost: 4, atk: 3500, hp: 4500,
+    sacrifice: 2,
+    text: '自分の場にあるユニット2体を生贄にして、召喚する。' },
+  { id: 'card_061', number: 61, name: '血追いの狩人',
+    tags: ['type_unit', 'color_black', 'race_vampire', 'cost_3'],
+    cost: 3, atk: 1700, hp: 2400,
+    sacrifice: 1, noLifeDamage: true, doubleVsDamaged: true,
+    text: '自分の場にあるユニット1体を生贄にして、召喚する。このユニットは、ライフにダメージを与えられない。傷を負ったユニットをアタックすると、ダメージが2倍になる。' },
+  { id: 'card_062', number: 62, name: '不滅の夜ヴァルシア',
+    tags: ['type_unit', 'color_black', 'race_vampire', 'cost_5'],
+    cost: 5, atk: 4000, hp: 3600,
+    onDestroy: { surviveBySacrifice: 'race_vampire' },
+    text: '破壊されたとき、このカード以外の場にいる「吸血鬼」を生贄にして、場にとどまる。' },
+  // ---- トークン(デッキには入れられない・パックにも入らない) ----
+  { id: 'card_063', number: 63, name: '影の使い魔',
+    tags: ['type_token', 'color_black', 'race_ghost', 'cost_0'],
+    cost: 0, atk: 500, hp: 300,
+    trickster: true,
+    text: '【いたずら】エンドフェイズ時、スタンド状態のときに使える。レスト状態にして、次の自分のスタンドフェイズまで「挑発」を得る。' },
+  { id: 'card_064', number: 64, name: '血の眷属',
+    tags: ['type_token', 'color_black', 'race_vampire', 'cost_0'],
+    cost: 0, atk: 300, hp: 800 },
 ];
 
 // ショップで売る商品(汎用カードの欄に、上から順に並ぶ)
@@ -356,7 +428,7 @@ Object.assign(PACKS[0], {
 // 収録カード: カードに pack(弾の番号)が書いてあればその弾、書いていなければ第1弾に収録する
 //   (第1弾の終了の指示が出るまでは、新しいカードは pack を書かずに、第1弾に入れる。第2弾に入れるカードだけ pack: 2 と書く)
 CARDS.forEach(card => { if (!card.pack) card.pack = 1; });
-const packCards = (number) => CARDS.filter(card => card.pack === number);
+const packCards = (number) => CARDS.filter(card => card.pack === number && !isTokenCard(card));   // トークンは、パックに入らない
 
 // ===== パックの排出 =====
 // レアリティは、カードごとに設定せず、種類とコストで決まる(エーススペック/アニマ=UR、それ以外はコスト: 0〜3=C、4〜5=R、6〜8=SR、9以上=SSR)
@@ -406,6 +478,7 @@ function rollPack(number) {
 // 「現在の編成」に選べて、マッチに行ける。
 //   normalMin / normalMax : 通常のカードの、最少・最多の枚数
 //   normalCount           : normalMax と同じ(lobby.js の、編集画面の枠の数・入れられる上限が、この名前を見ている)
+const copyLimit = (card) => (card && card.deckMax) || DECK_RULES.maxCopies;   // 同名カードの上限(card.deckMax があればそれ)
 const DECK_RULES = { normalMin: 50, normalMax: 60, aceCount: 1, animaCount: 1, maxCopies: 4 };
 DECK_RULES.normalCount = DECK_RULES.normalMax;
 const DECK_MIN = DECK_RULES.normalMin + DECK_RULES.aceCount + DECK_RULES.animaCount;   // 合計の最少(52枚)
@@ -426,7 +499,7 @@ function getDeckStatus(cardIds) {
     normal++;
     copies[id] = (copies[id] || 0) + 1;
   });
-  const copiesOk = Object.values(copies).every(n => n <= DECK_RULES.maxCopies);
+  const copiesOk = Object.keys(copies).every(id => copies[id] <= copyLimit(CARDS.find(c => c.id === id)));
   // エーススペックには「進化前ユニット」(evolveFrom)が決まっていて、そのカードがデッキに最低1枚は入っていないと完成しない
   const evolveCard = aceCard && aceCard.evolveFrom ? CARDS.find(c => c.id === aceCard.evolveFrom) : null;
   const evolveOk = !(aceCard && aceCard.evolveFrom) || !!copies[aceCard.evolveFrom];
