@@ -614,7 +614,7 @@
     screen.classList.remove('bf-dropping');
     renderHand();
     updateDevButtons();
-    renderField({ zone, index });
+    renderField({ zone, index, noEntrance: true });
     slideWeaponUnder(zone, index, card, (entry.under || []).length + entry.weapons.length);
     flashNote(entry.card.name + ' に ' + card.name + ' を装備(' + weaponLabel(card) + ')');
   }
@@ -1258,6 +1258,7 @@
           // 召喚した直後のカードは、枠の少し上に浮かんでから、場にふわっと降りる演出をつける
           if (justSummoned && justSummoned.zone === zone && justSummoned.index === index) {
             el.classList.add(justSummoned.ace ? 'summoning-ace' : 'summoning');
+            if (justSummoned.noEntrance) el.dataset.noEntrance = '1';   // 装備などで描き直しただけのときは、登場演出(紋章・剣など)を重ねない
             el.addEventListener('animationend', () => el.classList.remove('summoning', 'summoning-ace'), { once: true });
           }
           box.appendChild(el);
@@ -2482,8 +2483,9 @@
     if (target.classList.contains('filled')) {
       // オリジンとして: アニマが裏向きになって、エーススペックの下に入る
       const ace = field[zone][index];
+      await flipUnder(anima);
       ace.under = (ace.under || []).concat([originOf(anima)]);
-      animaHome = false; resetEther(); refreshOwnAnima(); renderField({ zone, index });
+      animaHome = false; resetEther(); refreshOwnAnima(); renderField({ zone, index, noEntrance: true });
       await slideWeaponUnder(zone, index, anima, ace.under.length + (ace.weapons || []).length, true);
       busy = false; updateDevButtons();
       flashNote(ace.card.name + ' にオリジンとして装備しました');
@@ -2496,8 +2498,12 @@
     busy = false; updateDevButtons();
     flashNote(anima.name + ' を召喚しました');
   }
-  // オリジンになる演出: 大きなカットインは出さず(カットインは、アニマ・エーススペックが登場するときだけ)、裏向きのカードが横からエーススペックの下へ入る(入る動きは slideWeaponUnder)
-  // 場のアニマをメインフェイズにドラッグして、場のエーススペックに繋ぐと、オリジン化して下に装備される(裏向きのカードが、エーススペックの下へ入る)
+  // オリジンになる演出: アニマ・エーススペックと同じ大きなカットインのあと、裏向きのカードが横からエーススペックの下へ入る(入る動きは slideWeaponUnder)
+  async function flipUnder(anima) {
+    const b = anima.back || {};
+    await aceCutin({ number: anima.number, name: b.name || anima.name, text: b.text || '' }, 'ORIGIN');
+  }
+  // 場のアニマをメインフェイズにドラッグして、場のエーススペックに繋ぐと、オリジン化して下に装備される(アニマからの召喚と同じ、裏向きになる演出)
   const canOrigin = (entry) => getCardType(entry.card) === 'anima' && canSummon() && !busy && !moving && !attacking && !!aceOnField();
   const aceSlotAt = (under, anima) => {
     const slot = under.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled');
@@ -2514,8 +2520,9 @@
     (entry.under || []).forEach(w => cardToGrave('own', w));
     renderField();
     const aceSlot = document.querySelector((slot.dataset.zone === 'attack' ? '#bfAttack' : '#bfStandby') + ' .bf-slot[data-index="' + slot.dataset.index + '"]');
+    await flipUnder(entry.card);
     ace.under = (ace.under || []).concat([originOf(entry.card)]);
-    renderField({ zone: slot.dataset.zone, index: Number(slot.dataset.index) });
+    renderField({ zone: slot.dataset.zone, index: Number(slot.dataset.index), noEntrance: true });
     await slideWeaponUnder(slot.dataset.zone, Number(slot.dataset.index), entry.card, ace.under.length + (ace.weapons || []).length, true);
     busy = false; updateDevButtons();
     flashNote(ace.card.name + ' にオリジンを装備しました');
@@ -3504,6 +3511,7 @@
           el.classList.toggle('move-locked', !!entry.moveLock);
           if (justSummoned && justSummoned.zone === zone && justSummoned.index === index) {
             el.classList.add('summoning');
+            if (justSummoned.noEntrance) el.dataset.noEntrance = '1';
             el.addEventListener('animationend', () => el.classList.remove('summoning'), { once: true });
           }
           box.appendChild(el);
@@ -3816,7 +3824,7 @@
         const loc = locate('opp', a.target);
         (a.target.weapons = a.target.weapons || []).push(a.card);
         if (a.card.grantHaste) a.target.sick = false;
-        renderOppField(loc);
+        renderOppField(Object.assign({}, loc, { noEntrance: true }));
         await S(slideWeaponUnder(loc.zone, loc.index, a.card, (a.target.under || []).length + a.target.weapons.length, false, 'opp'));
         flashNote('相手の' + a.target.card.name + ' に ' + a.card.name + ' が装備されました');
         await pause(700);
@@ -3834,8 +3842,9 @@
         oppAnimaHome = false; oppEther = 0;
         if (a.asOrigin) {
           const loc = locate('opp', ace);
+          await S(flipUnder(anima));
           ace.under = (ace.under || []).concat([originOf(anima)]);
-          refreshOppAnima(); renderOppField(loc);
+          refreshOppAnima(); renderOppField(Object.assign({}, loc, { noEntrance: true }));
           await S(slideWeaponUnder(loc.zone, loc.index, anima, ace.under.length + (ace.weapons || []).length, true, 'opp'));
           flashNote('相手の' + ace.card.name + ' に、オリジンが装備されました');
         } else {

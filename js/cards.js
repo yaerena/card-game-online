@@ -865,7 +865,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // 場にカードが置かれたとき(battle.js が、置いた直後のカードに summoning-ace(自分の進化召喚)か summoning(相手)を付ける)、
   // そのカードに entrance があれば、カードが降り始めてすぐに、追加演出を重ねる
   new MutationObserver(records => records.forEach(record => record.addedNodes.forEach(node => {
-    if (!(node instanceof HTMLElement) || !node.matches('.bf-slot.filled.summoning-ace, .bf-slot.filled.summoning')) return;
+    if (!(node instanceof HTMLElement) || !node.matches('.bf-slot.filled.summoning-ace, .bf-slot.filled.summoning') || node.dataset.noEntrance) return;   // ウェポン・オリジンの装備で、描き直しただけのときは出さない
     const nameEl = node.querySelector('.bf-anima-name');
     const card = nameEl ? CARDS.find(c => c.name === nameEl.textContent) : null;
     const play = card && ACE_ENTRANCES[card.entrance];
