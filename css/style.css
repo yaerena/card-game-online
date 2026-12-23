@@ -1772,3 +1772,5 @@ select.friend-search option{background:#0b1933;color:#fff}
 
 
 .bf-slot.filled.taunting { box-shadow: 0 0 1.2cqw 0.3cqw rgba(255, 200, 80, 0.85); }
+.bf-slot.filled.cursed { filter: grayscale(0.8) brightness(0.7); }
+.bf-mana-card.cursed { filter: grayscale(0.8) brightness(0.6); outline: 0.15cqw solid #a64dff; }

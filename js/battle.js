@@ -760,6 +760,7 @@
       return;
     }
     if (e.summonToken) await summonTokens(side, e.summonToken, wait);
+    if (e.curse) await enterCurse(side, card);
     if (e.graveRaceBuff) await enterGraveBuff(side, card, e.graveRaceBuff);
     if (e.heal) await enterHeal(side, card, e.heal);
     if (e.healFull) await enterHealFull(side, card, e.healFull);
@@ -779,6 +780,54 @@
       if (side === 'own') renderField({ zone: empty.zone, index: empty.index }); else renderOppField({ zone: empty.zone, index: empty.index });
       await wait(450);
     }
+  }
+  // 呪縛: 登場時、①相手の場のユニット1体 か ②相手のマナゾーンの好きな2枚 を、次の相手のターン終了まで使用不可にする
+  //   使用不可のユニットは、アタック・ブロック・移動ができない。使用不可のマナは、コストに使えない
+  async function enterCurse(side, card) {
+    const foe = side === 'own' ? 'opp' : 'own';
+    const foeUnits = ['attack', 'standby'].flatMap(z => fieldOf(foe)[z]).filter(e => e && !e.cursed);
+    const foeManaList = side === 'own' ? oppMana : manaCards;
+    const canMana = foeManaList.filter(m => !m.cursed).length >= 1;
+    if (!foeUnits.length && !canMana) { flashNote(card.name + ' の効果: 対象がいません'); return; }
+    let mode;
+    if (side === 'own') {
+      const opts = [];
+      if (foeUnits.length) opts.push(['相手のユニット1体を使用不可にする', 'unit']);
+      if (canMana) opts.push(['相手のマナ2枚を使用不可にする', 'mana']);
+      opts.push(['どちらもしない', null]);
+      mode = await askChoice('呪縛の効果', '次の相手のターン終了まで、使用不可にします(ユニットはアタック・ブロック・移動ができず、マナはコストに使えません)。', opts);
+    } else mode = foeUnits.length ? 'unit' : 'mana';   // CPU: ユニットがいれば、いちばんATKの高いものを。いなければマナ
+    if (!mode) return;
+    if (mode === 'unit') {
+      let target;
+      if (side === 'own') target = await pickBlocker('やめる', { title: '「' + card.name + '」: 使用不可にする相手のユニットを選んでください', note: '光っているユニットをタップします。', list: foeUnits, side: 'opp' });
+      else target = foeUnits.slice().sort((a, b) => entryAtk(b) - entryAtk(a))[0];
+      if (!target) return;
+      if (side === 'own') {
+        if (pvp) { const z = oppField.attack.includes(target) ? 'attack' : 'standby'; pvpSend({ t: 'cmd', n: 'curseUnit', zone: z, index: oppField[z].indexOf(target) }); }
+        target.cursed = true; renderOppField();
+      } else { target.cursed = true; renderField(); }
+      flashNote((side === 'own' ? '' : '相手の') + card.name + ' の効果: ' + target.card.name + ' は、次のターン終了まで使えません');
+    } else {
+      const picked = [];
+      if (side === 'own') {
+        for (let k = 0; k < 2; k++) {
+          const avail = oppMana.filter(m => !m.cursed && !picked.includes(m));
+          if (!avail.length) break;
+          const c = await pickFromLooked('「' + card.name + '」: 使用不可にするマナを選んでください(' + (k + 1) + '/2)', '相手のマナゾーンから選びます。', avail.map(m => m.card), () => true, 'やめる');
+          if (!c) break;
+          picked.push(avail.find(m => m.card === c));
+        }
+        if (pvp && picked.length) pvpSend({ t: 'cmd', n: 'curseMana', idx: picked.map(m => oppMana.indexOf(m)) });
+        picked.forEach(m => { m.cursed = true; });
+        renderOppMana();
+      } else {
+        manaCards.filter(m => !m.cursed).sort((a, b) => (a.tapped ? 1 : 0) - (b.tapped ? 1 : 0)).slice(0, 2).forEach(m => { m.cursed = true; picked.push(m); });
+        renderMana();
+      }
+      if (picked.length) flashNote((side === 'own' ? '' : '相手の') + card.name + ' の効果: マナ ' + picked.length + ' 枚が、次のターン終了まで使えません');
+    }
+    await sleep(500);
   }
   // 登場時、墓地の特定の種族のカード1枚につき、ATKとHPが上がる(enter.graveRaceBuff: { race, atk, hp })
   async function enterGraveBuff(side, card, spec) {
@@ -1404,7 +1453,7 @@
     list.forEach((mana, i) => {
       const el = document.createElement('button');
       el.type = 'button';
-      el.className = 'bf-mana-card' + (mana.tapped ? ' tapped' : '') + (mana.locked ? ' locked' : '');
+      el.className = 'bf-mana-card' + (mana.tapped ? ' tapped' : '') + (mana.locked ? ' locked' : '') + (mana.cursed ? ' cursed' : '');
       // 横が詰まったら、2列目(手前側)に並べる
       el.style.left = (1.2 + (i % MANA_PER_ROW) * 2.1) + 'cqw';
       el.style.top = (0.3 + Math.floor(i / MANA_PER_ROW) * 5.6) + 'cqw';
@@ -1519,6 +1568,7 @@
     el.querySelector('.bf-cost').textContent = cardCost(card);
     const atkNow = entry ? entryAtk(entry) : cardAtk(card), hitNow = entry ? entryHit(entry) : cardHit(card);
     setStat(el, atkNow, cardAtk(card), entry ? entryHp(entry) : cardHp(card), cardHp(card));
+    if (entry && entry.cursed) el.classList.add('cursed');
     if (entry && entry.taunting) { el.classList.add('taunting'); const k = document.createElement('span'); k.className = 'bf-kw'; k.textContent = '挑発'; el.appendChild(k); }
     if (entry && entry.sick) { el.classList.add('sick'); const z = document.createElement('span'); z.className = 'bf-sick'; z.textContent = 'Zzz'; el.appendChild(z); }   // 召喚酔い
     el.querySelector('.bf-hit').textContent = '⚔' + hitNow;
@@ -1622,7 +1672,7 @@
   const canSummon = () => (!gameActive || (turn.my && turn.phase === 'main')) && (tutOk('summon') || tutOk('chain') || tutOk('cast'));
   // ※ ゲーム開始の流れの外(テストプレイ)では、ターンの決まりなしに、好きなだけ操作できる
   const canTapMana = () => gameActive && turn.my && turn.phase === 'main' && tutOk('tap');
-  const canAttack = (entry) => !attacking && field.attack.includes(entry) && (!gameActive || (turn.my && turn.phase === 'attack' && !entry.rested && !entry.sick && tutOk('attack')));   // テストプレイ(ゲーム外)では、いつでも何度でもアタックできる
+  const canAttack = (entry) => !attacking && field.attack.includes(entry) && (!gameActive || (turn.my && turn.phase === 'attack' && !entry.rested && !entry.sick && !entry.cursed && tutOk('attack')));   // テストプレイ(ゲーム外)では、いつでも何度でもアタックできる
   const canMove = () => !drawPending() && gameActive && turn.my && turn.phase === 'stand' && !turn.moved && !attacking && !moving && tutOk('move');
   let moving = false;
   const drawPending = () => needDraw() && deckCount >= 1 && handCards.length < MAX_HAND;   // スタンドフェイズは、まずドローしてから(ドローするまで、マナ・エーテル・ライン移動・次のフェイズに進めない)
@@ -2120,10 +2170,10 @@
   };
   const cardUnpack = (d) => Object.assign({}, CARDS.find(x => x.id === d.id), d);
   function mySnap() {
-    const ent = (e) => e && { c: cardPack(e.card), r: e.rested ? 1 : 0, s: e.sick ? 1 : 0, d: e.damage || 0, w: (e.weapons || []).map(cardPack), u: (e.under || []).map(cardPack), ml: e.moveLock ? 1 : 0, ab: e.atkBoost || 0, tb: e.atkTurnBoost || 0, ap: e.atkPerm || 0, hp2: e.hpPerm || 0, tn: e.taunting ? 1 : 0 };
+    const ent = (e) => e && { c: cardPack(e.card), r: e.rested ? 1 : 0, s: e.sick ? 1 : 0, d: e.damage || 0, w: (e.weapons || []).map(cardPack), u: (e.under || []).map(cardPack), ml: e.moveLock ? 1 : 0, ab: e.atkBoost || 0, tb: e.atkTurnBoost || 0, ap: e.atkPerm || 0, hp2: e.hpPerm || 0, tn: e.taunting ? 1 : 0, cu: e.cursed ? 1 : 0 };
     return {
       h: handCards.length, dk: ownDeck.length, lf: ownLife.length,
-      mn: manaCards.map(m => ({ c: cardPack(m.card), t: m.tapped ? 1 : 0, l: m.locked ? 1 : 0, q: m.quick ? 1 : 0 })),
+      mn: manaCards.map(m => ({ c: cardPack(m.card), t: m.tapped ? 1 : 0, l: m.locked ? 1 : 0, q: m.quick ? 1 : 0, cu: m.cursed ? 1 : 0 })),
       et: ether, ah: animaHome ? 1 : 0, g: ownGrave.length ? cardPack(ownGrave[ownGrave.length - 1]) : null, gn: ownGrave.length, ch: chainSet ? 1 : 0,
       f: { attack: field.attack.map(ent), standby: field.standby.map(ent) }
     };
@@ -2181,13 +2231,25 @@
   }
   // 相手の効果で、こちらの盤面を変える命令(相手が選んだ対象に、効果をかける)
   function runCmd(d) {
+    if (d.n === 'destroyUnit') {
+      const e = field[d.zone] && field[d.zone][d.index];
+      if (e) { flashNote('呪縛の効果で、「' + e.card.name + '」はみちづれになりました'); sleep(500).then(() => destroyUnit('own', e)); }
+    }
+    if (d.n === 'curseUnit') {
+      const e = field[d.zone] && field[d.zone][d.index];
+      if (e) { e.cursed = true; renderField(); flashNote('呪縛の効果で、「' + e.card.name + '」は、次のターン終了まで使えません'); }
+    }
+    if (d.n === 'curseMana') {
+      (d.idx || []).forEach(i => { if (manaCards[i]) manaCards[i].cursed = true; });
+      renderMana(); flashNote('呪縛の効果で、マナ2枚が、次のターン終了まで使えません');
+    }
     if (d.n === 'lock') {
       const e = field[d.zone] && field[d.zone][d.index];
       if (e) { e.moveLock = true; renderField(); flashNote('「' + e.card.name + '」は、次のターン終了まで移動できません'); }
     }
   }
   function applyOppSnap(s) {
-    const un = (e) => e && { card: cardUnpack(e.c), rested: !!e.r, sick: !!e.s, damage: e.d, weapons: e.w.map(cardUnpack), under: e.u.map(cardUnpack), moveLock: !!e.ml, atkBoost: e.ab, atkTurnBoost: e.tb, atkPerm: e.ap || 0, hpPerm: e.hp2 || 0, taunting: !!e.tn };
+    const un = (e) => e && { card: cardUnpack(e.c), rested: !!e.r, sick: !!e.s, damage: e.d, weapons: e.w.map(cardUnpack), under: e.u.map(cardUnpack), moveLock: !!e.ml, atkBoost: e.ab, atkTurnBoost: e.tb, atkPerm: e.ap || 0, hpPerm: e.hp2 || 0, taunting: !!e.tn, cursed: !!e.cu };
     const fkey = JSON.stringify(s.f);
     if (fkey !== pvp.fkey) {
       pvp.fkey = fkey;
@@ -2213,7 +2275,7 @@
     const mkey = JSON.stringify(s.mn);
     if (mkey !== pvp.mkey) {
       pvp.mkey = mkey;
-      oppMana = s.mn.map(m => ({ card: cardUnpack(m.c), tapped: !!m.t, locked: !!m.l, quick: !!m.q }));
+      oppMana = s.mn.map(m => ({ card: cardUnpack(m.c), tapped: !!m.t, locked: !!m.l, quick: !!m.q, cursed: !!m.cu }));
       renderOppMana();
     }
     if (s.h !== oppHandCards.length) { oppHandCards = new Array(s.h).fill(null).map(() => ({ hidden: true })); oppHandN = s.h; renderOppHand(s.h); }
@@ -2290,7 +2352,7 @@
       const defAtk = entryAtk(def) * (def.card.doubleVsDamaged && m.eDmg ? 2 : 1);
       const destroyed = await S(dealDamage('own', def, dealt, 260));
       if (!destroyed) flashNote('耐えた! 反撃で ' + defAtk + ' ダメージ');
-      pvpSend({ t: 'attackDone', destroyed, defAtk, dealt });
+      pvpSend({ t: 'attackDone', destroyed, defAtk, dealt, curse: !!(destroyed && def.card.onDestroyedByUnit) });
       if (!destroyed) lifestealHeal('own', def, defAtk);
     }
   }
@@ -2323,8 +2385,16 @@
     if (run !== runId || done.cancel) return;
     if (!isLife) {
       lifestealHeal('own', entry, done.dealt || 0);   // 与えたダメージ分、回復する
-      if (done.destroyed) { flashNote('受けたユニットを破壊しました'); if (animaHome && ether < ETHER_MAX) { ether++; renderEther(ether - 1); } }
-      else if (done.defAtk > 0 && field[zone].includes(entry)) { if (await dealDamage('own', entry, done.defAtk)) flashNote('反撃を受けて、攻撃したユニットが破壊されました'); }
+      if (done.destroyed) {
+        flashNote('受けたユニットを破壊しました'); if (animaHome && ether < ETHER_MAX) { ether++; renderEther(ether - 1); }
+        if (done.curse && field[zone].includes(entry)) { flashNote('呪縛の効果で、' + entry.card.name + ' もみちづれになりました'); await sleep(500); await destroyUnit('own', entry); }
+      }
+      else if (done.defAtk > 0 && field[zone].includes(entry)) {
+        if (await dealDamage('own', entry, done.defAtk)) {
+          flashNote('反撃を受けて、攻撃したユニットが破壊されました');
+          if (entry.card.onDestroyedByUnit) pvpSend({ t: 'cmd', n: 'destroyUnit', zone: tz, index: ti });   // 呪縛が反撃で破壊された: 相手のユニットも、みちづれ
+        }
+      }
     }
   }
 
@@ -2615,7 +2685,7 @@
   // メインフェイズ: マナをタップするとレスト(コストにするぶん)。まだ確定ではなく、使う前ならもう一度タップでスタンドに戻せる
   function tapMana(mana) {
     if (!canTapMana()) { openCardZoom(mana.card, { reveal: true, noFlip: true }); return; }
-    if (mana.locked) return;
+    if (mana.locked || mana.cursed) { if (mana.cursed) flashNote('呪縛の効果で、このマナは使えません'); return; }
     flash = null;
     mana.tapped = !mana.tapped;
     renderMana();
@@ -2959,7 +3029,7 @@
     const loc = locate(side, entry);
     return loc ? document.getElementById(fieldBoxId(side, loc.zone)).children[loc.index] : null;
   }
-  const standingUnits = (side) => ['attack', 'standby'].flatMap(z => fieldOf(side)[z]).filter(e => e && !e.rested);
+  const standingUnits = (side) => ['attack', 'standby'].flatMap(z => fieldOf(side)[z]).filter(e => e && !e.rested && !e.cursed);   // cursed: 呪縛で使用不可(アタック・ブロック・移動ができない)
   function setRested(side, entry) {
     entry.rested = true;
     const el = fieldEl(side, entry);
@@ -3190,12 +3260,24 @@
   const combatDamage = (atkEntry, defEntry) => entryAtk(atkEntry) * (atkEntry.card.doubleVsDamaged && (defEntry.damage || 0) > 0 ? 2 : 1);
   async function resolveCombat(atk, def) {
     const a = combatDamage(atk.entry, def.entry), d = combatDamage(def.entry, atk.entry);
-    if (await dealDamage(def.side, def.entry, a, 260)) { lifestealHeal(atk.side, atk.entry, a); flashNote('受けたユニットを破壊しました'); return; }   // 耐えられたら、すぐ反撃のダメージが入る
+    if (await dealDamage(def.side, def.entry, a, 260)) {
+      lifestealHeal(atk.side, atk.entry, a); flashNote('受けたユニットを破壊しました');
+      await takeAlong(def, atk);   // 呪縛: 破壊した相手ユニットを、みちづれにする
+      return;
+    }   // 耐えられたら、すぐ反撃のダメージが入る
     lifestealHeal(atk.side, atk.entry, a);
     flashNote('耐えた! 反撃で ' + d + ' ダメージ');
     const killed = await dealDamage(atk.side, atk.entry, d);
     lifestealHeal(def.side, def.entry, d);
-    if (killed) flashNote('反撃を受けて、攻撃したユニットが破壊されました');
+    if (killed) { flashNote('反撃を受けて、攻撃したユニットが破壊されました'); await takeAlong(atk, def); }
+  }
+  // みちづれ(card.onDestroyedByUnit.destroyAttacker): 相手ユニットに破壊されたとき、破壊した相手ユニットも破壊する。dead が破壊された側、killer が破壊した側
+  async function takeAlong(dead, killer) {
+    if (!dead.entry.card.onDestroyedByUnit || !dead.entry.card.onDestroyedByUnit.destroyAttacker) return;
+    if (!locate(killer.side, killer.entry)) return;
+    flashNote(dead.entry.card.name + ' の効果: ' + killer.entry.card.name + ' をみちづれにしました');
+    await sleep(500);
+    await destroyUnit(killer.side, killer.entry);
   }
 
   function askChoice(title, note, options) {
@@ -3609,6 +3691,8 @@
     ['attack', 'standby'].forEach(z => field[z].forEach(e => { if (e) e.atkTurnBoost = 0; }));
     for (let i = manaCards.length - 1; i >= 0; i--) if (manaCards[i].quick) cardToGrave('own', manaCards.splice(i, 1)[0].card);
     if (pvp) ['attack', 'standby'].forEach(z => field[z].forEach(e => { if (e) e.moveLock = false; }));   // 対人: かけられた移動禁止は、自分のターン終了で解ける
+    ['attack', 'standby'].forEach(z => field[z].forEach(e => { if (e) e.cursed = false; }));   // 呪縛による使用不可は、自分のターン終了で解ける
+    manaCards.forEach(m => { m.cursed = false; });
     renderField(); renderMana();
     tickSeals();   // エンドフェイズを宣言するたび、封印が1ターン進む
     turn.my = false; turn.phase = null;
@@ -3630,6 +3714,7 @@
           const el = makeFieldCard(entry.card, entry);
           el.classList.toggle('rested', entry.rested);
           el.classList.toggle('move-locked', !!entry.moveLock);
+          el.classList.toggle('cursed', !!entry.cursed);
           if (justSummoned && justSummoned.zone === zone && justSummoned.index === index) {
             el.classList.add('summoning');
             if (justSummoned.noEntrance) el.dataset.noEntrance = '1';
@@ -3671,10 +3756,10 @@
     };
     const moves = [];
     ['attack', 'standby'].forEach(fz => oppField[fz].forEach((e, fi) => {
-      if (!e || e.moveLock) return;
+      if (!e || e.moveLock || e.cursed) return;
       const tz = fz === 'attack' ? 'standby' : 'attack';
       oppField[tz].forEach((o, ti) => {
-        if (o && o.moveLock) return;
+        if (o && (o.moveLock || o.cursed)) return;
         const before = worth(e, fz) + worth(o, tz);
         const after = worth(e, tz) + worth(o, fz);
         moves.push({ fz, fi, tz, ti, e, o, delta: after - before });
@@ -3707,7 +3792,7 @@
   const oppUnitsAll = () => ['attack', 'standby'].flatMap(z => oppField[z]).filter(Boolean);
   const oppAce = () => oppUnitsAll().find(e => getCardType(e.card) === 'ace') || null;
   const oppAceBase = (c) => oppUnitsAll().some(e => e.card.id === c.id);
-  const oppFree = () => oppMana.filter(m => !m.tapped && !m.locked);
+  const oppFree = () => oppMana.filter(m => !m.tapped && !m.locked && !m.cursed);
   function oppPay(n) { oppFree().slice(0, n).forEach(m => { m.tapped = true; m.locked = true; }); renderOppMana(); }
   function oppRemoveHand(card) { const i = oppHandCards.indexOf(card); if (i >= 0) oppHandCards.splice(i, 1); oppHandN = oppHandCards.length; renderOppHand(oppHandN); }
   const oppSlot = () => ['attack', 'standby'].map(z => ({ zone: z, index: oppField[z].indexOf(null) })).find(s => s.index >= 0) || null;
@@ -3766,7 +3851,7 @@
     const blocker = (u) => hasKw(u.card, 'effect_taunt') || hasKw(u.card, 'effect_guard');   // ライフへの道をふさぐ守りのユニット
     const val = (u) => (entryAtk(u) + entryHp(u) / 2) / 10 + (getCardType(u.card) === 'ace' ? 300 : 0) + (getCardType(u.card) === 'anima' ? 150 : 0) + (u.card.enter ? 20 : 0) + (blocker(u) ? 60 : 0) + (u.weapons || []).length * 15;
     // いま攻撃できるユニットのヒットの合計: ライフを削りきれるなら、ライフに集中する
-    const readyHits = oppField.attack.filter(e => e && !e.rested && !e.sick).reduce((n, e) => n + entryHit(e), 0);
+    const readyHits = oppField.attack.filter(e => e && !e.rested && !e.sick && !e.cursed).reduce((n, e) => n + entryHit(e), 0);
     const lethal = ownLife.length > 0 && readyHits >= ownLife.length;
     const opts = [];
     if (!taunts.length && !guarded) {
@@ -3813,7 +3898,7 @@
       const ace = oppAce();
       const cands = [];
       const sc = (v) => (smart ? (cpuLevelNo() === 4 ? v * (0.82 + Math.random() * 0.36) : v) : noisy ? v * (0.6 + Math.random() * 0.8) : rnd());
-      const readyAttackers = () => oppField.attack.filter(e => e && !e.rested && !e.sick);
+      const readyAttackers = () => oppField.attack.filter(e => e && !e.rested && !e.sick && !e.cursed);
       // このカードを使った残りのマナで、手札からどれだけ使えるか(多いほど、マナを無駄にしない)
       const fillBonus = (cost) => {
         let rest = free - cost, used = cost;
@@ -4038,7 +4123,7 @@
     await pause(500);
     if (brain) await cpuMain(S, pause, smart, expert);
     else for (;;) {
-      const free = oppMana.filter(m => !m.tapped && !m.locked);
+      const free = oppMana.filter(m => !m.tapped && !m.locked && !m.cursed);
       const slot = ['attack', 'standby'].map(z => ({ zone: z, index: oppField[z].indexOf(null) })).find(s => s.index >= 0);
       const options = oppHandCards.filter(c => cardCost(c) <= free.length && !isCastCard(c) && !isWeapon(c) && getCardType(c) === 'normal');   // スペル・サポート・ウェポン・エースは、ユニットとして場に出さない
       if (!slot || !options.length) break;
@@ -4064,7 +4149,7 @@
     if (smart || mid) order.sort((a, b) => (oppField.attack[b] ? entryAtk(oppField.attack[b]) : 0) - (oppField.attack[a] ? entryAtk(oppField.attack[a]) : 0));   // むずかしい: 強いユニットから順にアタック
     for (const i of order) {            // アタックできるのは、アタックラインのユニットだけ
       const entry = oppField.attack[i];
-      if (!entry || entry.rested || entry.sick) continue;
+      if (!entry || entry.rested || entry.sick || entry.cursed) continue;
       if (cpuLevelNo() === 1 && Math.random() < 0.35) continue;   // Lv.1は、ときどきアタックしない
       const box = document.getElementById('oppAttack');
       const el = box.children[i];
@@ -4105,7 +4190,8 @@
     for (let i = oppMana.length - 1; i >= 0; i--) if (oppMana[i].quick) cardToGrave('opp', oppMana.splice(i, 1)[0].card);   // クイックチャージのマナは、ターン終了で墓地へ
     ['attack', 'standby'].forEach(z => oppField[z].forEach(e => { if (e) e.atkTurnBoost = 0; }));
     renderOppMana();
-    ['attack', 'standby'].forEach(z => oppField[z].forEach(e => { if (e) e.moveLock = false; }));   // 禁則の足枷は、相手のターン終了で解ける
+    ['attack', 'standby'].forEach(z => oppField[z].forEach(e => { if (e) { e.moveLock = false; e.cursed = false; } }));   // 禁則の足枷・呪縛は、相手のターン終了で解ける
+    oppMana.forEach(m => { m.cursed = false; });
     renderOppField();
     updatePhaseUI();
     tutEvent('oppend');
