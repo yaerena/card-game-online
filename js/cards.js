@@ -237,6 +237,7 @@ const CARDS = [
     tags: ['type_ace', 'color_white', 'race_human', 'cost_6plus'],
     cost: 8, atk: 3500, hp: 6000,
     evolveFrom: 'card_040',
+    cutin: 'luke_eternal',   // 登場演出: 光の剣が刺さり、光の羽が纏う(js/entrance-fx.js)
     text: '自分の場にいるユニットが破壊されるたび、自分のATK+300。自分のHPが半分をきるたび、自分のHP+500。',
     image: 'images/永劫の勇者ルーク.png' },
   { id: 'card_042', number: 42, name: '挑発の鐘',

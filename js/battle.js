@@ -585,7 +585,8 @@
       { transform: 'translate(0,0)' }, { transform: 'translate(-1.1cqw,0.7cqw)' }, { transform: 'translate(1cqw,-0.8cqw)' },
       { transform: 'translate(-0.7cqw,-0.5cqw)' }, { transform: 'translate(0.5cqw,0.4cqw)' }, { transform: 'translate(0,0)' }
     ], { duration: 350 });
-    await sleep(800);
+    if (card.cutin === 'luke_eternal' && window.lukeEternalFx) await window.lukeEternalFx(fx, cardEl, stage);   // カード固有の演出(js/entrance-fx.js)
+    else await sleep(800);
     await fx.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).finished.catch(() => null);
     fx.remove();
   }
