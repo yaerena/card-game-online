@@ -2482,7 +2482,6 @@
     if (target.classList.contains('filled')) {
       // オリジンとして: アニマが裏向きになって、エーススペックの下に入る
       const ace = field[zone][index];
-      await flipUnder(anima);
       ace.under = (ace.under || []).concat([originOf(anima)]);
       animaHome = false; resetEther(); refreshOwnAnima(); renderField({ zone, index });
       await slideWeaponUnder(zone, index, anima, ace.under.length + (ace.weapons || []).length, true);
@@ -2497,12 +2496,8 @@
     busy = false; updateDevButtons();
     flashNote(anima.name + ' を召喚しました');
   }
-  // オリジンになる演出: アニマ・エーススペックと同じ大きなカットインのあと、裏向きのカードが横からエーススペックの下へ入る(入る動きは slideWeaponUnder)
-  async function flipUnder(anima) {
-    const b = anima.back || {};
-    await aceCutin({ number: anima.number, name: b.name || anima.name, text: b.text || '' }, 'ORIGIN');
-  }
-  // 場のアニマをメインフェイズにドラッグして、場のエーススペックに繋ぐと、オリジン化して下に装備される(アニマからの召喚と同じ、裏向きになる演出)
+  // オリジンになる演出: 大きなカットインは出さず(カットインは、アニマ・エーススペックが登場するときだけ)、裏向きのカードが横からエーススペックの下へ入る(入る動きは slideWeaponUnder)
+  // 場のアニマをメインフェイズにドラッグして、場のエーススペックに繋ぐと、オリジン化して下に装備される(裏向きのカードが、エーススペックの下へ入る)
   const canOrigin = (entry) => getCardType(entry.card) === 'anima' && canSummon() && !busy && !moving && !attacking && !!aceOnField();
   const aceSlotAt = (under, anima) => {
     const slot = under.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled');
@@ -2519,7 +2514,6 @@
     (entry.under || []).forEach(w => cardToGrave('own', w));
     renderField();
     const aceSlot = document.querySelector((slot.dataset.zone === 'attack' ? '#bfAttack' : '#bfStandby') + ' .bf-slot[data-index="' + slot.dataset.index + '"]');
-    await flipUnder(entry.card);
     ace.under = (ace.under || []).concat([originOf(entry.card)]);
     renderField({ zone: slot.dataset.zone, index: Number(slot.dataset.index) });
     await slideWeaponUnder(slot.dataset.zone, Number(slot.dataset.index), entry.card, ace.under.length + (ace.weapons || []).length, true);
@@ -3840,7 +3834,6 @@
         oppAnimaHome = false; oppEther = 0;
         if (a.asOrigin) {
           const loc = locate('opp', ace);
-          await S(flipUnder(anima));
           ace.under = (ace.under || []).concat([originOf(anima)]);
           refreshOppAnima(); renderOppField(loc);
           await S(slideWeaponUnder(loc.zone, loc.index, anima, ace.under.length + (ace.weapons || []).length, true, 'opp'));
