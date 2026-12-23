@@ -84,7 +84,7 @@
   const hasKw = (card, id) => (card.tags || []).includes(id);
   const newSick = (card) => gameActive && !hasKw(card, 'effect_haste');
   const lineHas = (side, id) => fieldOf(side).attack.some(e => e && hasKw(e.card, id));
-  const tauntsOf = (side) => fieldOf(side).attack.filter(e => e && hasKw(e.card, 'effect_taunt'));
+  const tauntsOf = (side) => fieldOf(side).attack.filter(e => e && (hasKw(e.card, 'effect_taunt') || e.taunting));   // taunting: 影の使い魔の【いたずら】で、次の自分のスタンドフェイズまで挑発を得ている
   function decorateCard(el, card) {
     paintCard(el, card);
     const kws = KEYWORDS.filter(([id]) => hasKw(card, id)).map(([, label]) => label);
@@ -1519,6 +1519,7 @@
     el.querySelector('.bf-cost').textContent = cardCost(card);
     const atkNow = entry ? entryAtk(entry) : cardAtk(card), hitNow = entry ? entryHit(entry) : cardHit(card);
     setStat(el, atkNow, cardAtk(card), entry ? entryHp(entry) : cardHp(card), cardHp(card));
+    if (entry && entry.taunting) { el.classList.add('taunting'); const k = document.createElement('span'); k.className = 'bf-kw'; k.textContent = '挑発'; el.appendChild(k); }
     if (entry && entry.sick) { el.classList.add('sick'); const z = document.createElement('span'); z.className = 'bf-sick'; z.textContent = 'Zzz'; el.appendChild(z); }   // 召喚酔い
     el.querySelector('.bf-hit').textContent = '⚔' + hitNow;
     el.querySelector('.bf-hit').title = 'ヒット ' + hitNow;
@@ -2119,7 +2120,7 @@
   };
   const cardUnpack = (d) => Object.assign({}, CARDS.find(x => x.id === d.id), d);
   function mySnap() {
-    const ent = (e) => e && { c: cardPack(e.card), r: e.rested ? 1 : 0, s: e.sick ? 1 : 0, d: e.damage || 0, w: (e.weapons || []).map(cardPack), u: (e.under || []).map(cardPack), ml: e.moveLock ? 1 : 0, ab: e.atkBoost || 0, tb: e.atkTurnBoost || 0, ap: e.atkPerm || 0, hp2: e.hpPerm || 0 };
+    const ent = (e) => e && { c: cardPack(e.card), r: e.rested ? 1 : 0, s: e.sick ? 1 : 0, d: e.damage || 0, w: (e.weapons || []).map(cardPack), u: (e.under || []).map(cardPack), ml: e.moveLock ? 1 : 0, ab: e.atkBoost || 0, tb: e.atkTurnBoost || 0, ap: e.atkPerm || 0, hp2: e.hpPerm || 0, tn: e.taunting ? 1 : 0 };
     return {
       h: handCards.length, dk: ownDeck.length, lf: ownLife.length,
       mn: manaCards.map(m => ({ c: cardPack(m.card), t: m.tapped ? 1 : 0, l: m.locked ? 1 : 0, q: m.quick ? 1 : 0 })),
@@ -2186,7 +2187,7 @@
     }
   }
   function applyOppSnap(s) {
-    const un = (e) => e && { card: cardUnpack(e.c), rested: !!e.r, sick: !!e.s, damage: e.d, weapons: e.w.map(cardUnpack), under: e.u.map(cardUnpack), moveLock: !!e.ml, atkBoost: e.ab, atkTurnBoost: e.tb, atkPerm: e.ap || 0, hpPerm: e.hp2 || 0 };
+    const un = (e) => e && { card: cardUnpack(e.c), rested: !!e.r, sick: !!e.s, damage: e.d, weapons: e.w.map(cardUnpack), under: e.u.map(cardUnpack), moveLock: !!e.ml, atkBoost: e.ab, atkTurnBoost: e.tb, atkPerm: e.ap || 0, hpPerm: e.hp2 || 0, taunting: !!e.tn };
     const fkey = JSON.stringify(s.f);
     if (fkey !== pvp.fkey) {
       pvp.fkey = fkey;
@@ -2989,7 +2990,9 @@
   }
   // 墓地から1枚を選んで、レスト状態でマナゾーンに置く(魔力回収の護符)。発動したカード自身は選べない。
   // 相手のCPUはサポートを発動しないので、いまは自分の側だけ
-  async function graveToMana(side, card) {
+  async function graveToMana(side, card, dest) {   // dest: 'mana'(既定: レストでマナゾーンへ) / 'hand'(手札へ)
+    const toHand = dest === 'hand';
+    if (toHand && (side === 'own' ? handCards.length >= MAX_HAND : oppHandCards.length >= MAX_HAND)) { flashNote(card.name + ' の効果: 手札がいっぱいで加えられません'); return; }
     if (side !== 'own') {   // CPU: 墓地でいちばん価値の高い1枚を、マナゾーンへ(こちらからは、裏向きのカードが飛んで選ぶのが見える)
       const l = oppGrave.filter(c => c !== card);
       if (!l.length) return;
@@ -2999,11 +3002,14 @@
       const pickedS = shown.find(x => x.card === best);
       await oppPickAnim(pickedS);
       removeFromGrave('opp', best);
+      if (toHand) { cardToHand('opp', best); await centerToSlot(pickedS, document.getElementById('oppHand').getBoundingClientRect(), false, true); }
+      else {
       sendToMana('opp', best);
       const el = [...document.querySelectorAll('#oppMana .bf-mana-card')].pop();
       if (el) el.style.visibility = 'hidden';
       await centerToSlot(pickedS, (el || document.getElementById('oppMana')).getBoundingClientRect(), false, true);
       if (el) el.style.visibility = '';
+      }
       await centerGatherTo(shown.filter(x => x !== pickedS), pileTopRect('oppGravePile'), true);
       renderPile(document.getElementById('oppGravePile'), OPP_PILE_LOOK, oppGrave[oppGrave.length - 1]);
       return;
@@ -3020,22 +3026,58 @@
     const shown = await centerDraw(list, startRect);
     if (run !== runId) return;
     // ② 1枚を選ぶ(選ばないこともできる)
-    const picked = await centerPick(shown, { title: '「' + card.name + '」: 墓地から1枚を選んでください', note: 'レスト状態でマナゾーンに置かれます。残りのカードは、1つの山にまとめて墓地へ戻ります。', cancelLabel: '置かない' });
+    const picked = await centerPick(shown, { title: '「' + card.name + '」: 墓地から1枚を選んでください', note: (toHand ? '手札に加えます。' : 'レスト状態でマナゾーンに置かれます。') + '残りのカードは、1つの山にまとめて墓地へ戻ります。', cancelLabel: toHand ? '加えない' : '置かない' });
     if (run !== runId) return;
     // ③ 選んだ1枚はマナゾーンへ。残りは、1つの山にまとめて墓地へ戻す
     const rest = shown.filter(x => x !== picked);
     if (picked) {
       removeFromGrave('own', picked.card);
       showGrave(graveLeft, graveBase);   // 戻る演出が墓地に着くまで、墓地の山は元のまま(残りのカードはまだ飛んでいる)
+      if (toHand) {
+        cardToHand('own', picked.card);
+        const el = document.getElementById('bfHand').lastElementChild;
+        if (el) el.style.visibility = 'hidden';
+        await centerToSlot(picked, (el || document.getElementById('bfHand')).getBoundingClientRect());
+        if (el) el.style.visibility = '';
+      } else {
       sendToMana('own', picked.card);
       const el = [...document.querySelectorAll('#bfMana .bf-mana-card')].pop();
       if (el) el.style.visibility = 'hidden';
       await centerToSlot(picked, (el || document.getElementById('bfMana')).getBoundingClientRect());
       if (el) el.style.visibility = '';
-    } else flashNote('マナゾーンには置きませんでした');
+      }
+    } else flashNote(toHand ? '手札には加えませんでした' : 'マナゾーンには置きませんでした');
     await centerGatherTo(rest, graveTopRect());
     rest.forEach(x => { const i = ownGrave.indexOf(x.card); if (i >= 0) { ownGrave.splice(i, 1); ownGrave.push(x.card); } });   // 山に積んだ順に、墓地の並びも合わせる
     showGrave(ownGrave.length, ownGrave[ownGrave.length - 1]);
+  }
+  // ===== エンドフェイズ時の効果 =====
+  //   墓標(card.endPhase.graveToHand): 墓地から好きなカードを1枚、手札に加える
+  //   影の使い魔の【いたずら】(card.trickster): スタンド状態のユニットをレストにして、次の自分のスタンドフェイズまで「挑発」を得る
+  async function endPhaseEffects(side, S) {
+    const run = runId;
+    const units = () => ['attack', 'standby'].flatMap(z => fieldOf(side)[z]).filter(Boolean);
+    for (const e of units().filter(x => x.card.endPhase && x.card.endPhase.graveToHand)) {
+      if (run !== runId) return;
+      if (!(side === 'own' ? ownGrave : oppGrave).length) break;
+      flashNote((side === 'own' ? '' : '相手の') + e.card.name + ' のエンドフェイズ効果');
+      await S(graveToMana(side, e.card, 'hand'));
+    }
+    let all = false;
+    for (const e of units().filter(x => x.card.trickster)) {
+      if (run !== runId) return;
+      if (e.rested || e.taunting) continue;
+      let use;
+      if (side === 'own') {
+        use = all || await S(askChoice('いたずら', '「' + e.card.name + '」をレスト状態にして、次の自分のスタンドフェイズまで「挑発」を得ますか?', [['使う', true], ['使わない', false], ['残りもすべて使う', 'all']]));
+        if (use === 'all') { use = true; all = true; }
+      } else use = !!(cpuGame && fieldOf('opp').attack.includes(e));   // CPU: アタックラインにいるものは、挑発で守る
+      if (!use) continue;
+      e.rested = true; e.taunting = true;
+      flashNote((side === 'own' ? '' : '相手の') + e.card.name + ' の【いたずら】: 次のスタンドフェイズまで挑発を得ます');
+      if (side === 'own') renderField(); else renderOppField();
+      await S(sleep(400));
+    }
   }
   // 破壊されたカードを、墓地ではなくマナゾーンへ、レスト状態で置く。次のスタンドフェイズでスタンドに戻る
   function sendToMana(side, card) {
@@ -3543,7 +3585,7 @@
     manaCards.forEach(m => { m.tapped = false; m.locked = false; });   // レストも、コストに使ってロックしたマナも、スタンドに戻る
     renderMana();
     untapField();
-    ['attack', 'standby'].forEach(z => field[z].forEach(e => { if (e) { e.sick = false; e.atkBoost = 0; } }));   // 召喚酔いは、自分の次のターンで解ける。スペルによる一時的なATK上昇も、ここで消える
+    ['attack', 'standby'].forEach(z => field[z].forEach(e => { if (e) { e.sick = false; e.atkBoost = 0; e.taunting = false; } }));   // 召喚酔いは、自分の次のターンで解ける。スペルによる一時的なATK上昇も、ここで消える
     renderField();
     if (!noDraw && handCards.length >= MAX_HAND) {   // 手札がいっぱいなら、ドローはできない(マナに置いて枚数を減らしても引けない)
       turn.drew = true;
@@ -3560,6 +3602,7 @@
       pvpSend({ t: 'phase', p: phase });
       await S(phaseCutIn(phase, false));
       tutEvent('phase:' + phase);
+      if (phase === 'end') await S(endPhaseEffects('own', S));   // エンドフェイズ時の効果(墓標・影の使い魔のいたずら)
       await S(waitNext());
     }
     // ターン終了時: 闘志の角笛のATK上昇が消える。クイックチャージのマナは墓地へ
@@ -3959,7 +4002,7 @@
       await pause(700);
     }
     oppMana.forEach(m => { m.tapped = false; m.locked = false; });
-    ['attack', 'standby'].forEach(z => oppField[z].forEach(e => { if (e) { e.rested = false; e.sick = false; e.atkBoost = 0; } }));
+    ['attack', 'standby'].forEach(z => oppField[z].forEach(e => { if (e) { e.rested = false; e.sick = false; e.atkBoost = 0; e.taunting = false; } }));
     renderOppMana(); renderOppField();
     await pause(600);
     const brain = !!cpuGame && !TUT.on;                                 // CPU戦は、どの強さでも、スペル・チェーン・アニマなどを使う
@@ -4056,6 +4099,7 @@
     turn.oppPhase = 'end'; updatePhaseUI();
     oppHandCards.forEach(c => { if (c.sealed > 0) c.sealed--; });   // 封印されたエースは、エンドフェイズごとに1ターン進む
     await S(phaseCutIn('end', true));
+    await S(endPhaseEffects('opp', S));
     await pause(700);
     turn.oppPhase = null;
     for (let i = oppMana.length - 1; i >= 0; i--) if (oppMana[i].quick) cardToGrave('opp', oppMana.splice(i, 1)[0].card);   // クイックチャージのマナは、ターン終了で墓地へ

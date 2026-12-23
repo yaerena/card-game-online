@@ -1770,3 +1770,5 @@ select.friend-search option{background:#0b1933;color:#fff}
 #zukanList .notify-dot, .zukan-list .notify-dot { top: 4px; right: 4px; width: 16px; height: 16px; }
 .menu-btn[data-placeholder] { position: relative; }
 
+
+.bf-slot.filled.taunting { box-shadow: 0 0 1.2cqw 0.3cqw rgba(255, 200, 80, 0.85); }
