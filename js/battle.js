@@ -297,6 +297,7 @@
     if (!cands.length) { flashNote(card.name + ' の効果: 山札に、コスト' + e.maxCost + '以下の' + typeName + 'がありません'); }
     else {
       if (!testPlay) { deckCount = Math.max(0, dc0 - cands.length); updateDeck(); }   // 候補は山札から出して、画面の中央に並べる
+      cueLook(cands.length);
       const shown = await centerDraw(cands, deckTopRect());
       if (run !== runId) return;
       const picked = await centerPick(shown, { title: '「' + card.name + '」: 山札のコスト' + e.maxCost + '以下の' + typeName, note: '手札に加える1枚を選んでください(相手に公開されます)。', cancelLabel: false });
@@ -308,11 +309,12 @@
       shown.forEach(x => { if (x.fly) x.fly.style.visibility = ''; });
       if (run !== runId) return;
       const i = ownDeck.indexOf(picked.card); if (!testPlay && i >= 0) ownDeck.splice(i, 1);
+      cueLookEnd('hand', 1);
       await Promise.all([centerToHand(picked), ...shown.filter(x => x !== picked).map((x, k) => centerToRect(x, deckTopRect(), 650, k * 40))]);
       if (run !== runId) return;
     }
     if (!testPlay) { deckCount = Math.max(0, dc0 - (cands.length ? 1 : 0)); updateDeck(); }   // 手札に加えた1枚ぶんだけ減る
-    if (!testPlay && ownDeck.length > 1) { ownDeck = shuffled(ownDeck); await shuffleAnim('bfDeckPile', 1); }   // 山札はシャッフルする
+    if (!testPlay && ownDeck.length > 1) { ownDeck = shuffled(ownDeck); await shuffleOwn(); }   // 山札はシャッフルする
   }
   async function newSupportEffects(card, c, wait, ctx) {
     const unit = ctx.unit;
@@ -693,6 +695,7 @@
       let chosen = null, shown = null, pickedS = null;
       if (side === 'own') {   // 山札の上から見るカードを、画面の中央に表向きで並べて、その中から選ぶ
         deckCount = Math.max(0, (testPlay ? dc0 : deck.length) - looked.length); updateDeck && updateDeck();
+        cueLook(looked.length);
         shown = await centerDraw(looked, deckTopRect(), isTarget);
         if (run !== runId) return;
         pickedS = await centerPick(shown, { title: card.name + ' の効果', note: '山札の上から ' + looked.length + ' 枚を見ています。召喚する騎士を選びます(召喚しないこともできます)。', isTarget, cancelLabel: '召喚しない' });
@@ -748,7 +751,7 @@
         deck.push(...rest);
         const mixed = shuffled(deck);
         deck.length = 0; deck.push(...mixed);
-        if (side === 'own') { deckCount = testPlay ? dc0 : deck.length; updateDeck && updateDeck(); await shuffleAnim('bfDeckPile', 1); }
+        if (side === 'own') { deckCount = testPlay ? dc0 : deck.length; updateDeck && updateDeck(); cueLookEnd(chosen ? 'field' : 'none', chosen ? 1 : 0); await shuffleOwn(); }
       }
       if (run !== runId) return;
       if (!chosen) { flashNote(who + (looked.some(isTarget) ? '召喚しませんでした' : '対象がいませんでした') + '(山札をシャッフル)'); return; }
@@ -844,11 +847,12 @@
     if (!cands.length || handCards.length >= MAX_HAND) {
       flashNote(who + (!cands.length ? '山札に' + label + 'がありませんでした' : '手札がいっぱいで、加えられません') + '(山札をシャッフル)');
       if (!testPlay) ownDeck = shuffled(ownDeck);
-      await shuffleAnim('bfDeckPile', 1);
+      await shuffleOwn();
       return;
     }
     // ① 山札にある対象のカードを、画面の中央に表向きで並べる
     deckCount = Math.max(0, dc0 - cands.length); updateDeck();
+    cueLook(cands.length);
     const shown = await centerDraw(cands, deckTopRect());
     if (run !== runId) return;
     // ② 手札に加える1枚を選ぶ
@@ -857,12 +861,13 @@
     // ③ 選んだ1枚は手札へ。残りは山札へ戻って、シャッフルする
     const rest = shown.filter(x => x !== picked);
     if (!testPlay) { const i = ownDeck.indexOf(picked.card); if (i >= 0) ownDeck.splice(i, 1); }
+    cueLookEnd('hand', 1);
     await Promise.all([centerToHand(picked), centerGatherTo(rest, deckTopRect())]);
     if (run !== runId) return;
     if (testPlay) deckCount = Math.max(0, dc0 - 1);
     else { ownDeck = shuffled(ownDeck); deckCount = ownDeck.length; }
     updateDeck();
-    await shuffleAnim('bfDeckPile', 1);
+    await shuffleOwn();
   }
   // 山札から n 枚引く(登場時・スペル・トリガーの効果で共通)。山札が空か、手札が上限なら、引けるところまで
   async function drawCards(side, card, n, wait) {
@@ -923,6 +928,7 @@
     // ① 山札から2枚を引いて、画面の中央に表向きで並べる
     const startRect = deckTopRect();
     deckCount -= look.length; updateDeck();
+    cueLook(look.length);
     const shown = await centerDraw(look, startRect);
     if (run !== runId) return;
     // ② 手札に加える1枚を、タップして選ぶ
@@ -930,11 +936,12 @@
     if (run !== runId) return;
     // ③ 選んだ1枚は手札へ、もう1枚は山札の一番下へ(同時に動かす)
     const other = shown.find(s => s !== picked);
+    cueLookEnd('hand', 1);
     await Promise.all([centerToHand(picked), centerToDeck(other)]);
     if (run !== runId) return;
     if (!testPlay) ownDeck.push(other.card);          // 山札の一番下へ
     deckCount += 1; updateDeck();
-    if (e.shuffle) { if (!testPlay) ownDeck = shuffled(ownDeck); await shuffleAnim('bfDeckPile', 1); }   // 説明文どおり、いまは一番下のまま(シャッフルしない)
+    if (e.shuffle) { if (!testPlay) ownDeck = shuffled(ownDeck); await shuffleOwn(); }   // 説明文どおり、いまは一番下のまま(シャッフルしない)
   }
   // 受付嬢の招集: 山札の上から e.look 枚を見て、種族 e.race のカードを e.max 枚まで手札に加えてよい。残りは山札に戻してシャッフルする
   //   対象がいなくても、見た10枚の画面は出す。(CPUは、この効果のカードをまだ使わない)
@@ -949,6 +956,7 @@
       : ownDeck.splice(0, e.look);   // 山札の上から取り出す(見終わったら戻す)
     const isTarget = (c) => (c.tags || []).includes(e.race);
     deckCount = Math.max(0, dc0 - look.length); updateDeck();
+    cueLook(look.length);
     let rest = await centerDraw(look, deckTopRect(), isTarget);
     if (run !== runId) return;
     let taken = 0;
@@ -963,14 +971,20 @@
       await centerToHand(picked);
       if (run !== runId) return;
     }
+    cueLookEnd('hand', taken);
     await centerGatherTo(rest, deckTopRect());   // 選ばなかったカードは、山札へ戻って、シャッフルする
     if (run !== runId) return;
     if (testPlay) deckCount = Math.max(0, dc0 - taken);
     else { rest.forEach(x => ownDeck.push(x.card)); ownDeck = shuffled(ownDeck); deckCount = ownDeck.length; }
     updateDeck();
-    await shuffleAnim('bfDeckPile', 1);
+    await shuffleOwn();
     flashNote(card.name + ' の効果: ' + (taken ? '冒険者を ' + taken + ' 枚手札に加えました' : '手札には加えませんでした') + '(山札をシャッフル)');
   }
+  // ---- 対人(ルームマッチ): 山札を見ているときの様子と、山札のシャッフルを、相手の画面にも出す ----
+  //   相手の画面には、裏向きのカードが並んで(何のカードかは見えない)、選ばれたカードが手札へ入ったり、残りが山札へ戻ったりする
+  const cueLook = (n) => { if (pvp && gameActive && n > 0) pvpSend({ t: 'cue', k: 'look', n }); };            // 山札のカードを n 枚、中央に並べたとき
+  const cueLookEnd = (to, n) => { if (pvp && gameActive) pvpSend({ t: 'cue', k: 'lookEnd', to, n: n || 0 }); };   // 見終わったとき(to: 'hand' 手札に加えた / 'field' 場に召喚した / 'none'、n: 選んだ枚数)
+  async function shuffleOwn() { if (pvp && gameActive) pvpSend({ t: 'cue', k: 'shuffle' }); await shuffleAnim('bfDeckPile', 1); }   // 自分の山札のシャッフル(効果で行うもの)
   // ---- カードを画面の中央に並べる演出(運命の羅針盤・エステリア・魔力回収の護符で共通) ----
   // 動かしているカードは .bf-fly(裏面と表面を持つ3Dのカード)。中央では表向きで見える。
   // ※ .bf-fly には filter や opacity を付けない(付けると3Dが平らになって、いつも裏面が見えてしまう)
@@ -1136,7 +1150,7 @@
         await wait(250);
         if (run !== runId) return;
       }
-      await shuffleAnim('bfDeckPile', 1);
+      await shuffleOwn();
       if (run !== runId) return;
       if (gameActive) ownDeck = shuffled(ownDeck);
     } else {
@@ -2120,6 +2134,21 @@
     if (d.k === 'cast') await castVisual(cardUnpack(d.c), '相手の' + d.kind);
     else if (d.k === 'ace') await aceCutin(cardUnpack(d.c), d.label, true);
     else if (d.k === 'banner') await showBanner(d.text, 1400);
+    else if (d.k === 'shuffle') await shuffleAnim('oppDeckPile', -1);
+    else if (d.k === 'look') pvp.look = await centerDraw(Array.from({ length: d.n }, () => CARDS[0]), pileTopRect('oppDeckPile'), null, { faceDown: true });   // 何のカードかは分からないよう、裏向きで並べる
+    else if (d.k === 'lookEnd') {
+      const sh = pvp.look; pvp.look = null;
+      if (!sh || !sh.length) return;
+      const n = Math.min(d.n || 0, sh.length), picked = sh.slice(0, n), rest = sh.slice(n);
+      await oppPickAnim(picked[0]);   // 少し考えて、選んだ1枚が持ち上がる
+      const r = document.getElementById('oppHand').getBoundingClientRect();
+      await Promise.all([
+        ...picked.map(x => d.to === 'hand'
+          ? centerMove(x, { x: r.left + r.width / 2 - x.tx, y: r.top + r.height / 2 - x.ty, sc: Math.min(1, r.width / x.w / 3), rx: 0 }, 700, 'cubic-bezier(0.3, 0.2, 0.2, 1)').then(() => x.fly.remove())   // 手札へ
+          : x.fly.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: 'forwards' }).finished.catch(() => null).then(() => x.fly.remove())),   // 場に召喚: すっと消える(場には本物のカードが出る)
+        centerGatherTo(rest, pileTopRect('oppDeckPile'), true)   // 残りは、山札へ戻る
+      ]);
+    }
   }
   // 相手の効果で、こちらの盤面を変える命令(相手が選んだ対象に、効果をかける)
   function runCmd(d) {
