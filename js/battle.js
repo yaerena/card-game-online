@@ -287,7 +287,7 @@
       return true;
     } finally { busy = false; updateDevButtons(); }
   }
-  async function searchDeck(card, e, wait) {
+  async function searchDeckByCost(card, e, wait) {   // スペル・サポートの効果: コスト以下のカードを探す(登場時のサーチ searchDeck とは別物)
     const run = runId;
     const typeName = { type_unit: 'ユニット', type_spell: 'スペル', type_weapon: 'ウェポン' }[e.type] || 'カード';
     const testPlay = !gameActive || !ownDeck.length;   // テストプレイは本物の山札がないので、カード一覧から探す
@@ -359,7 +359,7 @@
       }
       await drawCards('own', card, c.trashDraw.draw, wait);
     }
-    if (c.search) await searchDeck(card, c.search, wait);
+    if (c.search) await searchDeckByCost(card, c.search, wait);
     if (c.manaSwap) {
       const h = ctx.handCard, m = ctx.mana;
       if (h && m && handCards.includes(h) && manaCards.includes(m)) {
@@ -2212,10 +2212,11 @@
     if (chainSet) await S(offerChain(S, m.name, label));
     const negated = attackNegated; attackNegated = false;   // チェーンでアタックを無効化したら、攻撃側にも伝える
     pvpSend(negated ? { t: 'attackGo', negate: true } : { t: 'attackGo' });
-    const atkEl = document.getElementById(m.fz === 'attack' ? 'oppAttack' : 'oppStandby').children[m.fi];
-    const targetEl = m.k === 'life' ? document.getElementById('bfLife').closest('.bf-life') : fieldEl('own', field[m.tz][m.ti]);
     const hit = await S(pvpWait(x => x.t === 'attackHit'));
     if (negated) { pvpSend({ t: 'attackDone', cancel: true }); return; }
+    // 待っているあいだに盤面が描き直されるので、カードの要素は、待ったあとで探し直す(古い要素だと、画面の左上から線が飛ぶ)
+    const atkEl = document.getElementById(m.fz === 'attack' ? 'oppAttack' : 'oppStandby').children[m.fi];
+    const targetEl = m.k === 'life' ? document.getElementById('bfLife').closest('.bf-life') : fieldEl('own', field[m.tz][m.ti]);
     if (atkEl && targetEl) await S(lunge(atkEl, targetEl));
     if (hit.cancel) { pvpSend({ t: 'attackDone', cancel: true }); return; }
     if (m.k === 'life') {
@@ -2249,6 +2250,9 @@
       return;
     }
     if (!field[zone].includes(entry) || entry.rested) { pvpSend({ t: 'attackHit', cancel: true }); await pvpWait(x => x.t === 'attackDone'); return; }   // チェーンでアタックが止まった
+    // 相手のチェーンなどで盤面が描き直されることがあるので、カードの要素は探し直す
+    el = fieldEl('own', entry) || el;
+    if (!isLife) target = document.getElementById(tz === 'attack' ? 'oppAttack' : 'oppStandby').children[ti] || target;
     await lunge(el, target);
     if (run !== runId) return;
     entry.rested = true; el.classList.add('rested'); renderField();
