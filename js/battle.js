@@ -142,7 +142,7 @@
       if (!sealed) setupPointerDrag(el, {
         ghostParent: document.getElementById('battleStage'),
         targetAt: (under) => (canPlaceMana(card) && under.closest('#bfMana')) ||
-          (canSummon() ? (isCastCard(card) ? (under.closest('#bfSpellFrame') || (isChainCard(card) && !chainSet && under.closest('#bfChain'))) : isWeapon(card) ? weaponTarget(under, card) : isEvolver(card) ? evolveTarget(card, under) : under.closest('.bf-slot[data-zone]:not(.filled)')) : null),
+          (canSummon() ? (card.sacrifice ? under.closest('.bf-slot[data-zone]') : isCastCard(card) ? (under.closest('#bfSpellFrame') || (isChainCard(card) && !chainSet && under.closest('#bfChain'))) : isWeapon(card) ? weaponTarget(under, card) : isEvolver(card) ? evolveTarget(card, under) : under.closest('.bf-slot[data-zone]:not(.filled)')) : null),
         onStart: () => {
           draggedFrom.cardId = card.id; draggedFrom.card = card; screen.classList.add('bf-dropping'); el.classList.add('dragging');
           if (canPlaceMana(card)) document.getElementById('bfMana').classList.add('mana-ready');
@@ -154,7 +154,7 @@
           if (prev) prev.classList.remove('drop-target');
           if (next) next.classList.add('drop-target');
         },
-        onDrop: (target) => target.id === 'bfMana' ? placeMana(card) : target.id === 'bfSpellFrame' ? castCard(card) : target.id === 'bfChain' ? setChain(card) : isWeapon(card) ? equipWeapon(card, target.dataset.zone, Number(target.dataset.index)) : isEvolver(card) ? evolveAce(card, target.dataset.zone, Number(target.dataset.index)) : summon(target.dataset.zone, Number(target.dataset.index))
+        onDrop: (target) => card.sacrifice && target.dataset && target.dataset.zone ? summonSacrifice(card, target.dataset.zone, Number(target.dataset.index)) : target.id === 'bfMana' ? placeMana(card) : target.id === 'bfSpellFrame' ? castCard(card) : target.id === 'bfChain' ? setChain(card) : isWeapon(card) ? equipWeapon(card, target.dataset.zone, Number(target.dataset.index)) : isEvolver(card) ? evolveAce(card, target.dataset.zone, Number(target.dataset.index)) : summon(target.dataset.zone, Number(target.dataset.index))
       });
       hand.appendChild(el);
     });
@@ -663,9 +663,42 @@
     if (!gameActive || TUT.on || !window.addDailyProgress) return;
     window.addDailyProgress(key, n || 1);
   }
+  // 生贄召喚(card.sacrifice: 生贄にするユニットの数): 自分の場のユニットを生贄にして、召喚する。
+  //   空いている枠に離すと、生贄を全部選ぶ。ユニットの上に離すと、そのユニットが1体目の生贄になり、その枠に召喚される。生贄にできるのはエーススペック・アニマ以外のユニット
+  async function summonSacrifice(card, zone, index) {
+    if (!handCards.includes(card) || !canSummon()) return;
+    const n = card.sacrifice;
+    const fodder = () => ['attack', 'standby'].flatMap(z => field[z]).filter(e => e && !['ace', 'anima'].includes(getCardType(e.card)));
+    if (fodder().length < n) { flashNote('生贄にできるユニットが足りません(' + n + '体必要です)'); return; }
+    busy = true; updateDevButtons();
+    draggedFrom.cardId = null; draggedFrom.card = null; screen.classList.remove('bf-dropping');
+    const chosen = [];
+    const first = field[zone][index];
+    if (first) { if (!fodder().includes(first)) { flashNote('このユニットは生贄にできません'); busy = false; updateDevButtons(); return; } chosen.push(first); }
+    while (chosen.length < n) {
+      const e = await pickBlocker('やめる', { title: '「' + card.name + '」: 生贄にするユニットを選んでください(' + (chosen.length + 1) + '/' + n + ')', note: '生贄にしたユニットは墓地へ行きます。', list: fodder().filter(x => !chosen.includes(x)) });
+      if (!e) { busy = false; updateDevButtons(); return; }
+      chosen.push(e);
+    }
+    let dest = { zone, index };
+    if (!first) {
+      if (field[zone][index]) { busy = false; updateDevButtons(); return; }
+    }
+    if (!payCost(card)) { busy = false; updateDevButtons(); return; }
+    handCards = handCards.filter(c => c !== card);
+    renderHand();
+    for (const e of chosen) { flashNote(e.card.name + ' を生贄にしました'); await destroyUnit('own', e, { sacrifice: true }); }
+    // 生贄で枠が空いたので、そこに召喚する(離した場所が空いていなければ、空いている枠のうち手前を使う)
+    if (field[dest.zone][dest.index]) { const f = ['attack', 'standby'].flatMap(z => field[z].map((v, i) => v ? null : { zone: z, index: i }).filter(Boolean))[0]; if (!f) { cardToHand('own', card); busy = false; updateDevButtons(); return; } dest = f; }
+    field[dest.zone][dest.index] = { card, rested: false, sick: newSick(card) };
+    renderField({ zone: dest.zone, index: dest.index });
+    missionCount('summon');
+    if (card.enter) { const run = runId; try { await onEnter('own', card, sleep); } catch (err) { console.error(err); } if (run !== runId) return; }
+    busy = false; updateDevButtons();
+  }
   function summon(zone, index) {
     const card = handCards.includes(draggedFrom.card) ? draggedFrom.card : null;
-    if (!card || field[zone][index] || !canSummon() || isCastCard(card) || isWeapon(card) || isEvolver(card)) return;
+    if (!card || field[zone][index] || !canSummon() || isCastCard(card) || isWeapon(card) || isEvolver(card) || card.sacrifice) return;
     if (!tutOk('summon') || (TUT.zoneOnly && zone !== TUT.zoneOnly)) { flashNote(TUT.zoneOnly && tutOk('summon') ? 'アタックライン(手前の3枠)に置いてください' : 'いまは、案内のとおりに操作してください'); return; }
     if (!payCost(card)) return;
     handCards = handCards.filter(c => c !== card);
@@ -3205,7 +3238,7 @@
     await centerMove(s, { x: rect.left + rect.width / 2 - s.tx, y: rect.top + rect.height / 2 - s.ty, sc: rect.width / w, rot: side === 'opp' ? 180 : 0, rx: -180 + tilt }, 650, 'cubic-bezier(0.5, 0, 0.7, 1)');
     s.fly.remove();
   }
-  async function destroyUnit(side, entry) {
+  async function destroyUnit(side, entry, opts) {   // opts.sacrifice: 生贄(破壊ではないので、「破壊されたとき」の効果は働かない)
     const loc = locate(side, entry);
     if (!loc) return;
     const el = fieldEl(side, entry);
@@ -3219,13 +3252,13 @@
     }
     fieldOf(side)[loc.zone][loc.index] = null;
     // 場に残った味方の「ユニットが破壊されるたび」の能力(永劫の勇者ルークなど: passive.allyDestroyedAtk)
-    ['attack', 'standby'].flatMap(z => fieldOf(side)[z]).filter(e => e && e.card.passive && e.card.passive.allyDestroyedAtk).forEach(e => {
+    if (!(opts && opts.sacrifice)) ['attack', 'standby'].flatMap(z => fieldOf(side)[z]).filter(e => e && e.card.passive && e.card.passive.allyDestroyedAtk).forEach(e => {
       e.atkPerm = (e.atkPerm || 0) + e.card.passive.allyDestroyedAtk;
       floatHeal(e, 0, side, 'ATK +' + e.card.passive.allyDestroyedAtk);
       flashNote((side === 'own' ? '' : '相手の') + e.card.name + ' のATKが +' + e.card.passive.allyDestroyedAtk + ' されました');
     });
-    if (side === 'opp' && animaHome && ether < ETHER_MAX) { ether++; renderEther(ether - 1); }   // 相手のユニットを破壊すると、エーテルが1つ溜まる
-    if (side === 'own' && cpuGame && oppAnimaHome && oppEther < ETHER_MAX) { oppEther++; renderEther(undefined, oppEther - 1); }   // CPUも、こちらのユニットを破壊するとエーテルが溜まる
+    if (side === 'opp' && !(opts && opts.sacrifice) && animaHome && ether < ETHER_MAX) { ether++; renderEther(ether - 1); }   // 相手のユニットを破壊すると、エーテルが1つ溜まる
+    if (side === 'own' && !(opts && opts.sacrifice) && cpuGame && oppAnimaHome && oppEther < ETHER_MAX) { oppEther++; renderEther(undefined, oppEther - 1); }   // CPUも、こちらのユニットを破壊するとエーテルが溜まる
     if (side === 'own' && getCardType(entry.card) === 'anima') { animaHome = true; refreshOwnAnima(); }   // アニマは、破壊されるとアニマゾーンへ戻る
     else if (side === 'own' && getCardType(entry.card) === 'ace') sealAce(entry.card);                     // エーススペックは、封印されて手札へ戻る
     else if (side === 'opp' && cpuGame && getCardType(entry.card) === 'anima') { oppAnimaHome = true; refreshOppAnima(); }
@@ -4008,7 +4041,15 @@
           continue;
         }
         if (type === 'normal' && hasKw(card, 'type_unit')) {
-          const slot = smart ? cpuSlot(card) : oppSlot();   // (むずかしいは、スタンバイラインも考えて使う)
+          if (card.evolveUnit) continue;   // (進化召喚するユニットは、CPUは使わない)
+          let sac = null;
+          if (card.sacrifice) {   // 生贄召喚: 価値の低いユニットを生贄にして、それより強いときだけ出す
+            const fodder = oppUnitsAll().filter(e => !['ace', 'anima'].includes(getCardType(e.card))).sort((a, b) => cpuValue(a.card) - cpuValue(b.card));
+            if (fodder.length < card.sacrifice) continue;
+            sac = fodder.slice(0, card.sacrifice);
+            if (cpuValue(card) < sac.reduce((n, e) => n + cpuValue(e.card), 0) * 1.3 + 500) continue;
+          }
+          const slot = (smart ? cpuSlot(card) : oppSlot()) || (sac ? locate('opp', sac[0]) : null);   // (むずかしいは、スタンバイラインも考えて使う)
           if (!slot) continue;
           let v = 20 + cpuValue(card) / 100 + cost * 2 + (cost === free ? (smart ? 16 : 8) : 0);   // マナをぴったり使い切れる手を好む
           const myAce = oppHandCards.find(a => a.evolveFrom === card.id && !(a.sealed > 0));
@@ -4020,7 +4061,7 @@
             if (card.enter && card.enter.summonRace && oppDeck.some(x => getCardType(x) === 'normal' && (x.tags || []).includes('type_unit') && (x.tags || []).includes(card.enter.summonRace) && cardAtk(x) <= card.enter.maxAtk) && oppSlot()) v += 34;
           }
           if (card.enter && (card.enter.draw || card.enter.summonRace) && !deckOk(oppDeck.length - (card.enter.draw || 1))) v -= 80;   // 山札が危ないときは、登場時に山札を減らすユニットを後回しにする
-          cands.push({ s: sc(v), kind: 'unit', card, slot });
+          cands.push({ s: sc(v), kind: 'unit', card, slot, sac });
         }
       }
       if (oppAnimaHome && oppEther >= ETHER_MAX) {
@@ -4034,6 +4075,7 @@
       if (a.kind === 'unit') {
         oppPay(cardCost(a.card)); await pause(500);
         oppRemoveHand(a.card);
+        if (a.sac) for (const e of a.sac) { flashNote('相手が ' + e.card.name + ' を生贄にしました'); await S(destroyUnit('opp', e, { sacrifice: true })); }
         oppField[a.slot.zone][a.slot.index] = oppEntry(a.card);
         renderOppField({ zone: a.slot.zone, index: a.slot.index });
         await S(onEnter('opp', a.card, pause));
