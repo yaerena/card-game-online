@@ -6,7 +6,7 @@
 const TAG_GROUPS = [
   { id: 'type',   label: '種類',   tags: [{ id: 'type_ace', label: 'エーススペック' }, { id: 'type_anima', label: 'アニマ' }, { id: 'type_unit', label: 'ユニット' }, { id: 'type_spell', label: 'スペル' }, { id: 'type_support', label: 'サポート' }, { id: 'type_weapon', label: 'ウェポン' }, { id: 'type_token', label: 'トークン' }] },
   { id: 'color',  label: '色',     tags: [{ id: 'color_none', label: '無色' }, { id: 'color_white', label: '白' }, { id: 'color_black', label: '黒' }, { id: 'color_red', label: '赤' }, { id: 'color_blue', label: '青' }, { id: 'color_yellow', label: '黄' }, { id: 'color_green', label: '緑' }] },
-  { id: 'race',   label: '種族',   tags: [{ id: 'race_human',  label: '人間' },  { id: 'race_knight', label: '騎士' }, { id: 'race_adventurer', label: '冒険者' }, { id: 'race_warrior', label: '戦士' }, { id: 'race_mage', label: '魔導士' }, { id: 'race_ghost', label: 'ゴースト' }, { id: 'race_vampire', label: '吸血鬼' }] },
+  { id: 'race',   label: '種族',   tags: [{ id: 'race_human',  label: '人間' },  { id: 'race_knight', label: '騎士' }, { id: 'race_adventurer', label: '冒険者' }, { id: 'race_warrior', label: '戦士' }, { id: 'race_mage', label: '魔導士' }, { id: 'race_ghost', label: 'ゴースト' }, { id: 'race_vampire', label: '吸血鬼' }, { id: 'race_obsession', label: '愛執' }] },
   { id: 'cost',   label: 'コスト', tags: [{ id: 'cost_0', label: '0' }, { id: 'cost_1', label: '1' }, { id: 'cost_2', label: '2' }, { id: 'cost_3', label: '3' }, { id: 'cost_4', label: '4' }, { id: 'cost_5', label: '5' }, { id: 'cost_6plus', label: '6以上' }] },
   { id: 'effect', label: '効果',   tags: [{ id: 'effect_haste', label: '速効' }, { id: 'effect_guard', label: '守護' }, { id: 'effect_taunt', label: '挑発' }, { id: 'effect_snipe', label: '狙撃' }, { id: 'effect_chain', label: 'チェーン' }] }
 ];
@@ -363,6 +363,27 @@ const CARDS = [
     cost: 3,
     onCast: { manaToGraveThenGraveToHand: { mana: 1, take: 3 } },   // マナ1枚を墓地に送り、墓地から3枚を選んで手札に加える(戦闘での動きは、これから実装)
     text: 'マナ1枚を墓地に送り、墓地から3枚を手札に加える。' },
+  // ---- 愛執(種族「愛執」。色は未設定のため、いまは無色) ----
+  { id: 'card_068', number: 68, name: '一途な少女イリス',
+    tags: ['type_unit', 'color_none', 'race_human', 'race_obsession', 'cost_5'],
+    cost: 5, atk: 1200, hp: 2800,
+    enter: { summonKin: { race: 'race_obsession', n: 1 } },   // 登場時、種族「愛執」を1体召喚する(どこから召喚するかは未定。戦闘での動きは、これから実装)
+    text: '登場時、種族「愛執」を1体召喚する。',
+    image: 'images/一途な少女イリス.png' },
+  { id: 'card_069', number: 69, name: '溺愛の執着者',
+    tags: ['type_unit', 'color_none', 'race_human', 'race_obsession', 'cost_2'],
+    cost: 2, atk: 500, hp: 800,
+    enter: { peekOppHand: true },   // 登場時、相手の手札をすべて見る(戦闘での動きは、これから実装)
+    text: '登場時、相手の手札をすべて見る。',
+    image: 'images/溺愛の執着者.png' },
+  { id: 'card_070', number: 70, name: '献身の狂護者',
+    tags: ['type_unit', 'color_none', 'race_human', 'race_obsession', 'cost_3', 'effect_taunt'],
+    cost: 3, atk: 300, hp: 3500,
+    image: 'images/献身の狂護者.png' },
+  { id: 'card_071', number: 71, name: '恋慕の銃姫',
+    tags: ['type_unit', 'color_none', 'race_human', 'race_obsession', 'cost_4', 'effect_snipe'],
+    cost: 4, atk: 4000, hp: 2400,
+    image: 'images/恋慕の銃姫.png' },
   // ---- トークン(デッキには入れられない・パックにも入らない) ----
   { id: 'card_063', number: 63, name: '影の使い魔',
     tags: ['type_token', 'color_black', 'race_ghost', 'cost_0'],
