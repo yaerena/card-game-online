@@ -970,6 +970,9 @@ function createDeckSlot(card, label, special) {
   return slot;
 }
 
+// デッキ内の並び: ユニット → スペル → ウェポン → サポート
+const DECK_TYPE_ORDER = ['type_unit', 'type_spell', 'type_weapon', 'type_support'];
+const deckTypeRank = (c) => { const i = DECK_TYPE_ORDER.findIndex(t => (c.tags || []).includes(t)); return i < 0 ? DECK_TYPE_ORDER.length : i; };
 function renderDeckArea() {
   const area = $('deckEditDeckArea');
   area.textContent = '';
@@ -980,7 +983,7 @@ function renderDeckArea() {
   const anima = cards.find(c => getCardType(c) === 'anima');
   const normals = cards
     .filter(c => getCardType(c) === 'normal')
-    .sort((a, b) => a.number - b.number);
+    .sort((a, b) => deckTypeRank(a) - deckTypeRank(b) || a.number - b.number);   // ユニット → スペル → ウェポン → サポート、その中は番号順
 
   const top = document.createElement('div');
   top.className = 'deck-top-row';
