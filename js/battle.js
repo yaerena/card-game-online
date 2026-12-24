@@ -820,6 +820,7 @@
       return;
     }
     if (e.summonToken) await summonTokens(side, e.summonToken, wait);
+    if (e.peekOppHand) await enterPeekHand(side, card);
     if (e.curse) await enterCurse(side, card);
     if (e.destroyAtkMax) await enterDestroyAtk(side, card, e.destroyAtkMax);
     if (e.graveRaceBuff) await enterGraveBuff(side, card, e.graveRaceBuff);
@@ -868,6 +869,26 @@
       await graveToMana(side, card, 'hand');
       if ((side === 'own' ? handCards : oppHandCards).length <= before) break;   // 選ばなかった・墓地が空・手札がいっぱいのときは、そこで終わる
     }
+  }
+  // 溺愛の執着者: 登場時、相手の手札をすべて見る(画面の中央に表向きで並べて、見終わったら「閉じる」)
+  //   ルームマッチでは、相手のクライアントに手札を教えてもらう(handReq → handShow)
+  async function enterPeekHand(side, card) {
+    if (side !== 'own') { flashNote('相手の' + card.name + ' の効果: あなたの手札を見られました'); await sleep(700); return; }
+    let list;
+    if (pvp) {
+      pvpSend({ t: 'handReq', name: card.name });
+      const r = await Promise.race([pvpWait(x => x.t === 'handShow'), new Promise(res => setTimeout(() => res(null), 5000))]);
+      if (!r) { flashNote(card.name + ' の効果: 相手の手札を見られませんでした'); return; }
+      list = (r.ids || []).map(id => CARDS.find(c => c.id === id)).filter(Boolean).map(c => Object.assign({}, c));
+    } else list = oppHandCards.slice();
+    if (!list.length) { flashNote(card.name + ' の効果: 相手の手札はありません'); await sleep(600); return; }
+    const run = runId;
+    const handRect = document.getElementById('oppHand').getBoundingClientRect();
+    const shown = await centerDraw(list, handRect);
+    if (run !== runId) return;
+    await centerPick(shown, { title: '「' + card.name + '」: 相手の手札(' + list.length + '枚)', note: '相手の手札をすべて見ました。', isTarget: () => false, cancelLabel: '閉じる' });
+    if (run !== runId) return;
+    await centerGatherTo(shown, handRect, true);
   }
   // 登場時、相手のATKが一定以下のユニットを1体選んで破壊する(enter.destroyAtkMax)
   async function enterDestroyAtk(side, card, maxAtk) {
@@ -2307,6 +2328,7 @@
     if (d.t === 'gameEnd') { if (!matchOver && gameActive) endGame(!!d.youWin, true); return; }
     if (d.t === 'cue') { pvp.cueP = (pvp.cueP || Promise.resolve()).then(() => playCue(d)).catch(() => null); return; }
     if (d.t === 'cmd') { runCmd(d); return; }
+    if (d.t === 'handReq') { flashNote('相手の' + (d.name || 'カード') + ' の効果で、手札を見られました'); pvpSend({ t: 'handShow', ids: handCards.map(c => c.id) }); return; }
     if (d.t === 'oppLost') { if (animaHome && ether < ETHER_MAX) { ether++; renderEther(ether - 1); } return; }   // 相手のユニットが破壊された: こちらのエーテルが溜まる
     pvp.inbox.push(d);
     pvpFlushWaiters();
