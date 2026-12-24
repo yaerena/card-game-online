@@ -250,10 +250,10 @@ window.setLoginBonusDate = async function(dateString) {
 };
 
 // ===== デイリーミッション =====
-// players/<uid>/dailyMissions = { date: 'YYYY-MM-DD'(日本時間), progress: { play, win, summon, cast }, claimed: { play, win, summon, cast, bonus } }
+// players/<uid>/dailyMissions = { date: 'YYYY-MM-DD'(日本時間), progress: { play, win, summon, cast, open }, claimed: { play, win, summon, cast, open, bonus } }
 // 日付が変わると(日本時間の0時)、自動でゼロからやり直す。ログインの報酬は、これまでどおり lastLoginBonusDate で管理する
-const DAILY_GOALS = { play: 1, win: 1, summon: 10, cast: 5 };
-const DAILY_REWARDS = { play: 100, win: 100, summon: 100, cast: 100, bonus: 100 };
+const DAILY_GOALS = { play: 1, win: 1, summon: 10, cast: 5, open: 1 };
+const DAILY_REWARDS = { play: 100, win: 100, summon: 100, cast: 100, open: 100, bonus: 100 };
 const dailyRef = () => ref(database, 'players/' + currentUser.uid + '/dailyMissions');
 const dailyFresh = (cur, today) => (cur && cur.date === today) ? { date: today, progress: cur.progress || {}, claimed: cur.claimed || {} } : { date: today, progress: {}, claimed: {} };
 
@@ -271,7 +271,7 @@ window.getDailyMissions = async function() {
   }
 };
 
-// 進み具合を増やす(key: play / win / summon / cast)。バトル中に呼ばれるので、失敗しても何もしない
+// 進み具合を増やす(key: play / win / summon / cast / open)。バトル中に呼ばれるので、失敗しても何もしない
 window.addDailyProgress = async function(key, n) {
   if (!currentUser || !(key in DAILY_GOALS)) return;
   const add = Number.isInteger(n) && n > 0 ? n : 1;
@@ -287,12 +287,12 @@ window.addDailyProgress = async function(key, n) {
   }
 };
 
-// 報酬を受け取る(id: play / win / summon / cast / bonus)。戻り値: 'given' | 'already' | 'notyet' | null(失敗)
+// 報酬を受け取る(id: play / win / summon / cast / open / bonus)。戻り値: 'given' | 'already' | 'notyet' | null(失敗)
 window.claimDailyMission = async function(id) {
   if (!currentUser || !(id in DAILY_REWARDS)) return null;
   try {
     const today = todayJst();
-    const done = (d) => id === 'bonus' ? ['play', 'win', 'summon', 'cast'].every(k => (d.progress[k] || 0) >= DAILY_GOALS[k]) : (d.progress[id] || 0) >= DAILY_GOALS[id];
+    const done = (d) => id === 'bonus' ? ['play', 'win', 'summon', 'cast', 'open'].every(k => (d.progress[k] || 0) >= DAILY_GOALS[k]) : (d.progress[id] || 0) >= DAILY_GOALS[id];
     let result = null, committed = false;
     // 最初の1回は、端末に保存の無い状態(cur が null)で呼ばれることがある。ここで「未達成」と決めて中止すると、
     // サーバーの本当の値で判定し直されない。そのため null のときは、何も変えずに返してサーバーの値で再実行させる

@@ -59,7 +59,7 @@ document.getElementById('backButton').addEventListener('click', () => {
 });
 
 // ===== デイリーミッション =====
-// 並び: 一番上に「全部達成ボーナス」、その下に5つ。ログインの報酬(いまのログインボーナス)は、これまでどおり1日1回
+// 並び: 一番上に「全部達成ボーナス」、その下に6つ。ログインの報酬(いまのログインボーナス)は、これまでどおり1日1回
 
 const LOGIN_BONUS_GEMS = 500;
 
@@ -69,12 +69,13 @@ function todayString() {
 }
 
 const DAILY_MISSIONS = [
-  { id: 'bonus',  name: '全部達成ボーナス',   desc: '下の5つのミッションを、すべて達成する。', reward: 100, bonus: true },
+  { id: 'bonus',  name: '全部達成ボーナス',   desc: '下の6つのミッションを、すべて達成する。', reward: 100, bonus: true },
   { id: 'login',  name: 'ログイン',           desc: '今日のログインボーナスを受け取る。',      reward: LOGIN_BONUS_GEMS, goal: 1 },
   { id: 'play',   name: 'CPU戦を遊ぶ',        desc: 'CPU戦を1回遊ぶ(勝っても負けても)。',     reward: 100, goal: 1 },
   { id: 'win',    name: 'CPU戦に勝つ',        desc: 'CPU戦に1回勝つ。',                         reward: 100, goal: 1 },
   { id: 'summon', name: 'ユニットを召喚',     desc: 'ユニットを合計10体召喚する。',             reward: 100, goal: 10 },
-  { id: 'cast',   name: 'スペル・サポート',   desc: 'スペルかサポートを合計5回使う。',          reward: 100, goal: 5 }
+  { id: 'cast',   name: 'スペル・サポート',   desc: 'スペルかサポートを合計5回使う。',          reward: 100, goal: 5 },
+  { id: 'open',   name: 'パック・ボックスを開ける', desc: 'パックかボックスを、1つ開ける。',     reward: 100, goal: 1 }
 ];
 
 let missionBusy = false;
@@ -1893,6 +1894,7 @@ async function openPackFor(pack) {
   const result = await window.openBagItem('pack_' + pack.number, rolled.cards, false);
   if (result.ok) {
     await refreshOwnedCards();
+    if (window.addDailyProgress) window.addDailyProgress('open', 1);   // デイリーミッション
     await playOpenAnimation({ image: pack.packImage, cards: rolled.cards, ids: rolled.ids, god: rolled.god });
     shopBusy = false;
     await showOpenResult({ cards: rolled.cards, ids: rolled.ids, ordered: true });
@@ -1915,6 +1917,7 @@ async function openBoxFor(pack) {
   const result = await window.openBagItem('box_' + pack.number, cards, false);
   if (result.ok) {
     await refreshOwnedCards();
+    if (window.addDailyProgress) window.addDailyProgress('open', 1);   // デイリーミッション
     await playBoxAnimation(pack, rolls);
     shopBusy = false;
     await showOpenResult({ cards, byRarity: true });
