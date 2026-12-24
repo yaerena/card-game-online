@@ -1878,9 +1878,9 @@ function showOpenResult(item) {
   });
 }
 // パック・ボックスの購入と開封を止めておくスイッチ(収録カードの調整が終わったら false にする)
-const PACK_MAINTENANCE = true;
+const PACK_MAINTENANCE = false;
 // 開封だけを止めるスイッチ(true で開封できなくなる)。購入を止める PACK_MAINTENANCE とは別に切り替えられる
-const PACK_OPEN_MAINTENANCE = true;
+const PACK_OPEN_MAINTENANCE = false;
 const PACK_MAINTENANCE_TEXT = '現在収録カード調整中';
 // カードパックを1つ開ける: ここで中身を決めて、そのとおりにカードを受け取る
 async function openPackFor(pack) {
