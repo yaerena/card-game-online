@@ -551,6 +551,17 @@
     const old = field[zone][index];
     if (!old || !canSummon() || !handCards.includes(card) || card.sealed > 0 || old.card.id !== evolveFromId(card)) return;
     if (card.evolveUnit && exileShort(card) > 0) { flashNote('墓地に「' + CARDS.find(c => c.id === card.evolveUnit.exile.id).name + '」が' + card.evolveUnit.exile.n + '体必要です(あと' + exileShort(card) + '体)'); return; }
+    let exiles = null;
+    if (card.evolveUnit) {   // 除外する墓地のカードを選ぶ(光っているカードが対象)
+      const x = card.evolveUnit.exile;
+      draggedFrom.cardId = null; draggedFrom.card = null;
+      screen.classList.remove('bf-dropping');
+      busy = true;
+      exiles = await pickGraveExile(card.name + ' の進化', '除外する「' + CARDS.find(c => c.id === x.id).name + '」を' + x.n + '枚選んでください', ownGrave.slice(), c => c.id === x.id, x.n);
+      busy = false;
+      if (!exiles) { renderHand(); return; }
+      if (!canSummon() || !handCards.includes(card)) return;
+    }
     if (!payCost(card)) return;
     handCards = handCards.filter(c => c !== card);
     draggedFrom.cardId = null; draggedFrom.card = null;
@@ -559,7 +570,7 @@
     busy = true; updateDevButtons();
     if (card.evolveUnit) {   // 墓地から指定のカードを除外する(墓地には残らない)
       const x = card.evolveUnit.exile;
-      for (let k = 0; k < x.n; k++) { const g = ownGrave.find(c => c.id === x.id); if (g) removeFromGrave('own', g); }
+      exiles.forEach(g => removeFromGrave('own', g));
       flashNote('墓地から「' + CARDS.find(c => c.id === x.id).name + '」を' + x.n + '体、除外しました');
     } else await aceCutin(card);   // 画面いっぱいに、固有演出つきで登場
     field[zone][index] = { card, rested: old.rested, sick: newSick(card), damage: 0, weapons: old.weapons || [], under: [old.card].concat(old.under || []) };
@@ -3461,6 +3472,49 @@
         none.addEventListener('click', () => finish(null));
         box.querySelector('.bf-ask-buttons').appendChild(none);
       }
+      o.appendChild(box);
+      o.classList.remove('hidden');
+    });
+  }
+  // 墓地から除外するカードを、n枚選ぶ(光っているカードが除外に使える)。選び終えて「除外する」を押すと、選んだカードの配列を返す。やめたら null
+  function pickGraveExile(title, note, list, isTarget, n) {
+    return new Promise(resolve => {
+      const o = overlayEl();
+      o.textContent = '';
+      o.classList.add('top');
+      const box = document.createElement('div');
+      box.className = 'bf-ask';
+      box.innerHTML = '<div class="bf-ask-title"></div><div class="bf-ask-note"></div><div class="bf-look"></div><div class="bf-ask-buttons"></div>';
+      box.querySelector('.bf-ask-title').textContent = title;
+      const noteEl = box.querySelector('.bf-ask-note');
+      const chosen = [];
+      const go = document.createElement('button');
+      go.type = 'button'; go.className = 'menu-btn back'; go.disabled = true;
+      const refresh = () => { noteEl.textContent = note + '(' + chosen.length + '/' + n + '枚)'; go.textContent = '除外して進化する'; go.disabled = chosen.length !== n; };
+      list.forEach(c => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        const ok = isTarget(c);
+        b.className = 'bf-look-card' + (ok ? ' ok' : '');
+        paintCard(b, c);
+        b.disabled = !ok;
+        b.innerHTML = '<b></b><span></span>';
+        b.querySelector('b').textContent = c.name;
+        b.querySelector('span').textContent = (c.atk != null && c.hp != null ? 'ATK ' + cardAtk(c) + ' / HP ' + cardHp(c) : typeLabelOf(c));
+        if (ok) b.addEventListener('click', () => {
+          const i = chosen.indexOf(c);
+          if (i >= 0) { chosen.splice(i, 1); b.classList.remove('sel'); }
+          else if (chosen.length < n) { chosen.push(c); b.classList.add('sel'); }
+          refresh();
+        });
+        box.querySelector('.bf-look').appendChild(b);
+      });
+      const cancel = document.createElement('button');
+      cancel.type = 'button'; cancel.className = 'menu-btn back'; cancel.textContent = 'やめる';
+      cancel.addEventListener('click', () => { hideOverlay(); resolve(null); });
+      go.addEventListener('click', () => { if (chosen.length === n) { hideOverlay(); resolve(chosen.slice()); } });
+      box.querySelector('.bf-ask-buttons').append(go, cancel);
+      refresh();
       o.appendChild(box);
       o.classList.remove('hidden');
     });
