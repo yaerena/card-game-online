@@ -1774,3 +1774,8 @@ select.friend-search option{background:#0b1933;color:#fff}
 .bf-slot.filled.taunting { box-shadow: 0 0 1.2cqw 0.3cqw rgba(255, 200, 80, 0.85); }
 .bf-slot.filled.cursed { filter: grayscale(0.8) brightness(0.7); }
 .bf-mana-card.cursed { filter: grayscale(0.8) brightness(0.6); outline: 0.15cqw solid #a64dff; }
+
+/* エンドフェイズ効果を発動できるユニット */
+.bf-slot.filled.eff-ready { cursor: pointer; outline: 0.2cqw solid #f4d99a; outline-offset: 0.1cqw; animation: bf-eff-pulse 1.2s ease-in-out infinite; z-index: 5; }
+@keyframes bf-eff-pulse { 0%, 100% { box-shadow: 0 0 0.6cqw rgba(244, 217, 154, 0.5); } 50% { box-shadow: 0 0 1.8cqw 0.4cqw rgba(255, 232, 150, 0.95); } }
+.bf-eff-end { position: absolute; left: 4%; top: 46%; z-index: 30; width: auto; font-size: 0.9cqw; padding: 0.5cqw 1.2cqw; }

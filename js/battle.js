@@ -3187,26 +3187,66 @@
   async function endPhaseEffects(side, S) {
     const run = runId;
     const units = () => ['attack', 'standby'].flatMap(z => fieldOf(side)[z]).filter(Boolean);
+    const who = side === 'own' ? '' : '相手の';
+    const grave = () => (side === 'own' ? ownGrave : oppGrave);
+    // 効果を実行する
+    const doGrave = async (e) => { flashNote(who + e.card.name + ' のエンドフェイズ効果'); await S(graveToMana(side, e.card, 'hand')); };
+    const doTrick = async (e) => {
+      e.rested = true; e.taunting = true;
+      flashNote(who + e.card.name + ' の【いたずら】: 次のスタンドフェイズまで挑発を得ます');
+      if (side === 'own') renderField(); else renderOppField();
+      await S(sleep(400));
+    };
+    const usable = (e) => (e.card.endPhase && e.card.endPhase.graveToHand && grave().length > 0) || (e.card.trickster && !e.rested && !e.taunting);
+    if (side === 'own') {
+      // 発動できるユニットに枠線がつく。タップして「発動する / キャンセル」を選ぶ。使い終えるか「終了する」で次へ
+      const stage = document.getElementById('battleStage');
+      const done = new Set();
+      const ready = () => units().filter(e => !done.has(e) && usable(e));
+      const mark = () => units().forEach(e => { const el = fieldEl('own', e); if (el) el.classList.toggle('eff-ready', ready().includes(e)); });
+      mark();
+      if (!ready().length) return;
+      flashNote('エンドフェイズ: 光っているユニットをタップすると、効果を発動できます');
+      await new Promise(resolve => {
+        let busy = false;
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'menu-btn back bf-eff-end'; btn.textContent = 'エンドフェイズ効果を使わずに終了';
+        const finish = () => { stage.removeEventListener('click', onTap, true); btn.remove(); units().forEach(e => { const el = fieldEl('own', e); if (el) el.classList.remove('eff-ready'); }); resolve(); };
+        async function onTap(ev) {
+          if (busy) return;
+          const e = ready().find(x => { const el = fieldEl('own', x); return el && el.contains(ev.target); });
+          if (!e) return;
+          ev.stopPropagation(); busy = true;
+          const text = e.card.trickster && !(e.card.endPhase && e.card.endPhase.graveToHand)
+            ? '「' + e.card.name + '」をレスト状態にして、次の自分のスタンドフェイズまで「挑発」を得ます。'
+            : '墓地から好きなカードを1枚、手札に加えます。';
+          const ok = await askChoice(e.card.name + ' の効果', text + '発動しますか?', [['発動する', true], ['キャンセル', false]]);
+          if (run !== runId) return;
+          if (ok) {
+            done.add(e);
+            btn.style.display = 'none';
+            if (e.card.endPhase && e.card.endPhase.graveToHand) await doGrave(e); else await doTrick(e);
+            btn.style.display = '';
+          }
+          if (run !== runId) return;
+          mark(); busy = false;
+          if (!ready().length) finish();
+        }
+        btn.addEventListener('click', () => { if (!busy) finish(); });
+        stage.addEventListener('click', onTap, true);
+        stage.appendChild(btn);
+      });
+      return;
+    }
     for (const e of units().filter(x => x.card.endPhase && x.card.endPhase.graveToHand)) {
       if (run !== runId) return;
-      if (!(side === 'own' ? ownGrave : oppGrave).length) break;
-      flashNote((side === 'own' ? '' : '相手の') + e.card.name + ' のエンドフェイズ効果');
-      await S(graveToMana(side, e.card, 'hand'));
+      if (!grave().length) break;
+      await doGrave(e);
     }
-    let all = false;
     for (const e of units().filter(x => x.card.trickster)) {
       if (run !== runId) return;
       if (e.rested || e.taunting) continue;
-      let use;
-      if (side === 'own') {
-        use = all || await S(askChoice('いたずら', '「' + e.card.name + '」をレスト状態にして、次の自分のスタンドフェイズまで「挑発」を得ますか?', [['使う', true], ['使わない', false], ['残りもすべて使う', 'all']]));
-        if (use === 'all') { use = true; all = true; }
-      } else use = !!(cpuGame && fieldOf('opp').attack.includes(e));   // CPU: アタックラインにいるものは、挑発で守る
-      if (!use) continue;
-      e.rested = true; e.taunting = true;
-      flashNote((side === 'own' ? '' : '相手の') + e.card.name + ' の【いたずら】: 次のスタンドフェイズまで挑発を得ます');
-      if (side === 'own') renderField(); else renderOppField();
-      await S(sleep(400));
+      if (cpuGame && fieldOf('opp').attack.includes(e)) await doTrick(e);   // CPU: アタックラインにいるものは、挑発で守る
     }
   }
   // 破壊されたカードを、墓地ではなくマナゾーンへ、レスト状態で置く。次のスタンドフェイズでスタンドに戻る
