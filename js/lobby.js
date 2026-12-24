@@ -1824,11 +1824,11 @@ function playOpenAnimation(item) {
       const rk = item.ids ? RARITIES[RARITIES.indexOf(cardRarity(CARDS.find(x => x.id === ids[i])))] : 'C';
       card.classList.remove('rare-SSR', 'rare-UR');
       if ((rk === 'SSR' || rk === 'UR') && !skipped) {   // SSR以上は、特殊演出のあとに、カードが飛び出す
-        card.classList.remove('show'); next.classList.remove('show'); hint.textContent = ''; count.textContent = '';
+        card.classList.add('show'); hint.textContent = ''; count.textContent = '';   // カードは表示したまま、その上で演出を出す
         locked = true;
         await rareIntro(overlay, rk);
         card.classList.add('rare-' + rk);
-        await anim(card, [{ transform: 'scale(0.4) rotate(-8deg)', opacity: 0 }, { transform: 'scale(1.18) rotate(2deg)', opacity: 1, offset: 0.6 }, { transform: 'scale(1) rotate(0deg)', opacity: 1 }], { duration: 480, easing: 'ease-out' });
+        await anim(card, [{ transform: 'scale(1) rotate(0deg)' }, { transform: 'scale(1.12) rotate(1.5deg)', offset: 0.45 }, { transform: 'scale(1) rotate(0deg)' }], { duration: 420, easing: 'ease-out' });
         startX = null; dragDx = 0; card.style.translate = '';
         locked = false;
       }
@@ -2171,11 +2171,11 @@ function playBoxAnimation(pack, rolls) {
           cardEl.classList.remove('rare-SSR', 'rare-UR');
           if ((rk === 'SSR' || rk === 'UR') && !skipStage) {   // SSR以上は、特殊演出のあとに、カードが飛び出す
             d.remove();
-            cardEl.classList.remove('show'); nextEl.classList.remove('show'); hint.textContent = '';
+            cardEl.classList.add('show'); hint.textContent = '';   // カードは表示したまま、その上で演出を出す
             locked = true;
             await rareIntro(ov, rk);
             cardEl.classList.add('rare-' + rk);
-            await anim(cardEl, [{ transform: 'scale(0.4) rotate(-8deg)', opacity: 0 }, { transform: 'scale(1.18) rotate(2deg)', opacity: 1, offset: 0.6 }, { transform: 'scale(1) rotate(0deg)', opacity: 1 }], { duration: 480, easing: 'ease-out' });
+            await anim(cardEl, [{ transform: 'scale(1) rotate(0deg)' }, { transform: 'scale(1.12) rotate(1.5deg)', offset: 0.45 }, { transform: 'scale(1) rotate(0deg)' }], { duration: 420, easing: 'ease-out' });
             startX = null; dragDx = 0; cardEl.style.translate = '';
             locked = false;
           }
