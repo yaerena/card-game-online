@@ -1804,6 +1804,7 @@ function playOpenAnimation(item) {
     $('oaSlit').style.display = '';
     hint.textContent = ''; count.textContent = '';
     $('oaSkip').style.display = 'none';
+    [boxMain, flap].forEach(el => el.classList.toggle('oa-ur', !!(item.ids && packHasUR(ids))));   // URが入っているパックは光る
     overlay.classList.remove('hidden');
 
     // 箱が出てくる → 上のつまみが奥へ折れる → 上が開く → デッキが引き出されて真ん中に来る
@@ -1923,6 +1924,8 @@ async function openPackFor(pack) {
   renderBag();
 }
 // ボックスを開ける: パックをまとめて(PACK_RULES.boxPacks 個ぶん)一気に開封する(中のカードは、そのまま手に入る)
+// パックの中に UR が入っているか(切る前に、パックを光らせるため)
+const packHasUR = (ids) => (ids || []).some(id => cardRarity(CARDS.find(c => c.id === id)) === 'UR');
 async function openBoxFor(pack) {
   if (shopBusy) return;
   if (PACK_OPEN_MAINTENANCE) { await noticeDialog(PACK_MAINTENANCE_TEXT); return; }
@@ -2119,7 +2122,7 @@ function playBoxAnimation(pack, rolls) {
       const sideSign = half === 0 ? 1 : -1;
       const packs = group.map((r) => {
         const w = document.createElement('div');
-        w.className = 'ba-pack' + (r.god ? ' god' : '');
+        w.className = 'ba-pack' + (r.god ? ' god' : '') + (packHasUR(r.ids) ? ' ur' : '');
         w.style.zIndex = 3;
         w.innerHTML = '<div class="ba-card"></div><img class="bottom" alt=""><img class="top" alt=""><div class="ba-slash"></div>';
         w.querySelectorAll('img').forEach(im => { im.src = pack.packImage; im.draggable = false; });
