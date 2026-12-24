@@ -810,6 +810,11 @@ function setupPointerDrag(el, opts) {
       ghost.style.width = el.offsetWidth + 'px';
       ghost.style.height = el.offsetHeight + 'px';
       ghost.innerHTML = el.innerHTML;
+      if (el.classList.contains('zukan-item')) {   // 編成の一覧から運ぶときは、カードだけ(名前や「デッキに入っています」は出さない)
+        ghost.querySelectorAll('.zukan-name, .deck-copy-info').forEach(x => x.remove());
+        const f = el.querySelector('.card-face');
+        if (f) ghost.style.height = f.offsetHeight + 'px';
+      }
       ghost.dataset.from = el.className;
       parent.appendChild(ghost);
       if (opts.onStart) opts.onStart();
