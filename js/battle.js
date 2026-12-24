@@ -829,8 +829,12 @@
     if (!tok) return;
     const f = fieldOf(side);
     for (let k = 0; k < (spec.n || 1); k++) {
-      const empty = ['attack', 'standby'].flatMap(z => f[z].map((v, i) => v ? null : { zone: z, index: i }).filter(Boolean))[0];
-      if (!empty) { flashNote('場に空きがないため、' + tok.name + ' を召喚できません'); break; }
+      const empties = ['attack', 'standby'].flatMap(z => f[z].map((v, i) => v ? null : { zone: z, index: i }).filter(Boolean));
+      if (!empties.length) { flashNote('場に空きがないため、' + tok.name + ' を召喚できません'); break; }
+      // 自分のトークンは、空いている枠から召喚する場所を選べる(空きが1つなら、そこへ)
+      const empty = side === 'own' && empties.length > 1
+        ? await pickEmptySlot(tok.name + ' を召喚する、空いている枠を選んでください' + ((spec.n || 1) > 1 ? '(' + (k + 1) + '/' + spec.n + '体目)' : ''), empties)
+        : empties[0];
       f[empty.zone][empty.index] = { card: Object.assign({}, tok), rested: false, sick: newSick(tok) };
       flashNote((side === 'own' ? '' : '相手の') + tok.name + ' を召喚');
       if (side === 'own') renderField({ zone: empty.zone, index: empty.index }); else renderOppField({ zone: empty.zone, index: empty.index });
