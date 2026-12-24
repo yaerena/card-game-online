@@ -1232,7 +1232,9 @@ function openCardZoom(card, opts = {}) {
 
 // エーススペックの設定を初めて開いたときの報酬(夢晶石)。受け取り済みかどうかは、Firebase に記録する
 let loreClaimed = {}, loreBusy = false;
-const loreRewardOf = (card) => (card.lore && card.lore.reward) || 0;
+// 設定を読む報酬: エーススペックはすべて、夢晶石500個(card.lore.reward で、カードごとに変えられる)
+const LORE_ACE_REWARD = 500;
+const loreRewardOf = (card) => !card.lore ? 0 : card.lore.reward != null ? card.lore.reward : (getCardType(card) === 'ace' ? LORE_ACE_REWARD : 0);
 const loreUnclaimed = (card) => loreRewardOf(card) > 0 && isCardOwned(card) && !loreClaimed[card.id];
 async function refreshLoreBadge() {
   if (window.getLoreClaimed && window.firebaseAuthReady) loreClaimed = await window.getLoreClaimed();
