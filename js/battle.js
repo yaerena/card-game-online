@@ -65,7 +65,7 @@
     const cls = (now, base) => now > base ? 'up' : now < base ? 'down' : '';
     box.innerHTML = '<span class="' + cls(atk, baseAtk) + '">ATK ' + atk + '</span><i class="sep">/</i><span class="' + cls(hp, baseHp) + '">HP ' + hp + '</span>';
   }
-  const entryMaxHp = (entry) => cardHp(entry.card) + (entry.hpPerm || 0) + (entry.weapons || []).reduce((n, w) => n + (w.hpBonus || 0), 0);   // hpPerm: 墓守の巨影など、登場時に上がるHP
+  const entryMaxHp = (entry) => cardHp(entry.card) + (entry.hpPerm || 0) + (entry.weapons || []).reduce((n, w) => n + (w.hpBonus || 0), 0);   // hpPerm: 冥灯の墓守など、登場時に上がるHP
   const entryHp = (entry) => Math.max(0, entryMaxHp(entry) - (entry.damage || 0));
   // 「希望」など: 場にいる自分以外の特定種族ユニット1体につきATK上昇(card.atkPerOther = { race, per })
   const sideOfEntry = (entry) => ['own', 'opp'].find(sd => ['attack', 'standby'].some(z => fieldOf(sd)[z].includes(entry)));
@@ -854,7 +854,7 @@
       if (foeUnits.length) opts.push(['相手のユニット1体を使用不可にする', 'unit']);
       if (canMana) opts.push(['相手のマナ2枚を使用不可にする', 'mana']);
       opts.push(['どちらもしない', null]);
-      mode = await askChoice('呪縛の効果', '次の相手のターン終了まで、使用不可にします(ユニットはアタック・ブロック・移動ができず、マナはコストに使えません)。', opts);
+      mode = await askChoice('呪縛の怨霊の効果', '次の相手のターン終了まで、使用不可にします(ユニットはアタック・ブロック・移動ができず、マナはコストに使えません)。', opts);
     } else mode = foeUnits.length ? 'unit' : 'mana';   // CPU: ユニットがいれば、いちばんATKの高いものを。いなければマナ
     if (!mode) return;
     if (mode === 'unit') {
@@ -2293,15 +2293,15 @@
   function runCmd(d) {
     if (d.n === 'destroyUnit') {
       const e = field[d.zone] && field[d.zone][d.index];
-      if (e) { flashNote('呪縛の効果で、「' + e.card.name + '」はみちづれになりました'); sleep(500).then(() => destroyUnit('own', e)); }
+      if (e) { flashNote('呪縛の怨霊の効果で、「' + e.card.name + '」はみちづれになりました'); sleep(500).then(() => destroyUnit('own', e)); }
     }
     if (d.n === 'curseUnit') {
       const e = field[d.zone] && field[d.zone][d.index];
-      if (e) { e.cursed = true; renderField(); flashNote('呪縛の効果で、「' + e.card.name + '」は、次のターン終了まで使えません'); }
+      if (e) { e.cursed = true; renderField(); flashNote('呪縛の怨霊の効果で、「' + e.card.name + '」は、次のターン終了まで使えません'); }
     }
     if (d.n === 'curseMana') {
       (d.idx || []).forEach(i => { if (manaCards[i]) manaCards[i].cursed = true; });
-      renderMana(); flashNote('呪縛の効果で、マナ2枚が、次のターン終了まで使えません');
+      renderMana(); flashNote('呪縛の怨霊の効果で、マナ2枚が、次のターン終了まで使えません');
     }
     if (d.n === 'lock') {
       const e = field[d.zone] && field[d.zone][d.index];
@@ -2447,7 +2447,7 @@
       lifestealHeal('own', entry, done.dealt || 0);   // 与えたダメージ分、回復する
       if (done.destroyed) {
         flashNote('受けたユニットを破壊しました'); if (animaHome && ether < ETHER_MAX) { ether++; renderEther(ether - 1); }
-        if (done.curse && field[zone].includes(entry)) { flashNote('呪縛の効果で、' + entry.card.name + ' もみちづれになりました'); await sleep(500); await destroyUnit('own', entry); }
+        if (done.curse && field[zone].includes(entry)) { flashNote('呪縛の怨霊の効果で、' + entry.card.name + ' もみちづれになりました'); await sleep(500); await destroyUnit('own', entry); }
       }
       else if (done.defAtk > 0 && field[zone].includes(entry)) {
         if (await dealDamage('own', entry, done.defAtk)) {
@@ -2745,7 +2745,7 @@
   // メインフェイズ: マナをタップするとレスト(コストにするぶん)。まだ確定ではなく、使う前ならもう一度タップでスタンドに戻せる
   function tapMana(mana) {
     if (!canTapMana()) { openCardZoom(mana.card, { reveal: true, noFlip: true }); return; }
-    if (mana.locked || mana.cursed) { if (mana.cursed) flashNote('呪縛の効果で、このマナは使えません'); return; }
+    if (mana.locked || mana.cursed) { if (mana.cursed) flashNote('呪縛の怨霊の効果で、このマナは使えません'); return; }
     flash = null;
     mana.tapped = !mana.tapped;
     renderMana();
