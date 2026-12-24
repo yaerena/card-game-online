@@ -3210,24 +3210,22 @@
     };
     const usable = (e) => (e.card.endPhase && e.card.endPhase.graveToHand && grave().length > 0) || (e.card.trickster && !e.rested && !e.taunting);
     if (side === 'own') {
-      // 発動できるユニットに枠線がつく。タップして「発動する / キャンセル」を選ぶ。使い終えるか「終了する」で次へ
+      // 発動できるユニットに枠線がつく。タップして「発動する / キャンセル」を選ぶ。使わないときは、そのままターン終了を押す
+      //   ここでは待たずに、後片づけの関数(finish)を返す。呼び出し側が「ターン終了」を待ったあとで finish() を呼ぶ
       const stage = document.getElementById('battleStage');
       const done = new Set();
       const ready = () => units().filter(e => !done.has(e) && usable(e));
       const mark = () => units().forEach(e => { const el = fieldEl('own', e); if (el) el.classList.toggle('eff-ready', ready().includes(e)); });
       mark();
-      if (!ready().length) return;
+      if (!ready().length) return null;
       flashNote('エンドフェイズ: 光っているユニットをタップすると、効果を発動できます');
-      await new Promise(resolve => {
-        let busy = false;
-        const btn = document.createElement('button');
-        btn.type = 'button'; btn.className = 'menu-btn back bf-eff-end'; btn.textContent = 'エンドフェイズ効果を使わずに終了';
-        const finish = () => { stage.removeEventListener('click', onTap, true); btn.remove(); units().forEach(e => { const el = fieldEl('own', e); if (el) el.classList.remove('eff-ready'); }); resolve(); };
-        async function onTap(ev) {
-          if (busy) return;
-          const e = ready().find(x => { const el = fieldEl('own', x); return el && el.contains(ev.target); });
-          if (!e) return;
-          ev.stopPropagation(); busy = true;
+      let running = Promise.resolve();
+      async function onTap(ev) {
+        if (busy) return;
+        const e = ready().find(x => { const el = fieldEl('own', x); return el && el.contains(ev.target); });
+        if (!e) return;
+        ev.stopPropagation();
+        running = (async () => {
           const text = e.card.trickster && !(e.card.endPhase && e.card.endPhase.graveToHand)
             ? '「' + e.card.name + '」をレスト状態にして、次の自分のスタンドフェイズまで「挑発」を得ます。'
             : '墓地から好きなカードを1枚、手札に加えます。';
@@ -3235,19 +3233,18 @@
           if (run !== runId) return;
           if (ok) {
             done.add(e);
-            btn.style.display = 'none';
             if (e.card.endPhase && e.card.endPhase.graveToHand) await doGrave(e); else await doTrick(e);
-            btn.style.display = '';
           }
-          if (run !== runId) return;
-          mark(); busy = false;
-          if (!ready().length) finish();
-        }
-        btn.addEventListener('click', () => { if (!busy) finish(); });
-        stage.addEventListener('click', onTap, true);
-        stage.appendChild(btn);
-      });
-      return;
+          if (run === runId) mark();
+        })();
+        await running;
+      }
+      stage.addEventListener('click', onTap, true);
+      return async () => {
+        await running;   // 選んでいる最中なら、終わるまで待つ
+        stage.removeEventListener('click', onTap, true);
+        units().forEach(e => { const el = fieldEl('own', e); if (el) el.classList.remove('eff-ready'); });
+      };
     }
     for (const e of units().filter(x => x.card.endPhase && x.card.endPhase.graveToHand)) {
       if (run !== runId) return;
@@ -3862,8 +3859,9 @@
       pvpSend({ t: 'phase', p: phase });
       await S(phaseCutIn(phase, false));
       tutEvent('phase:' + phase);
-      if (phase === 'end') await S(endPhaseEffects('own', S));   // エンドフェイズ時の効果(墓標・影の使い魔のいたずら)
+      const endFx = phase === 'end' ? await S(endPhaseEffects('own', S)) : null;   // エンドフェイズ時の効果(墓標・影の使い魔のいたずら)。使うかは、光ったユニットをタップして選ぶ
       await S(waitNext());
+      if (endFx) await endFx();
     }
     // ターン終了時: 闘志の角笛のATK上昇が消える。クイックチャージのマナは墓地へ
     ['attack', 'standby'].forEach(z => field[z].forEach(e => { if (e) e.atkTurnBoost = 0; }));
