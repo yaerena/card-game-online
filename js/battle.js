@@ -1334,6 +1334,7 @@
     if (c.atkBuff) await atkBuffEffect(card, c.atkBuff, ctx && ctx.target, side);
     if (c.draw) await drawCards(side, card, c.draw, wait);
     if (c.graveToMana) await graveToMana(side, card);
+    if (c.summonToken) await summonTokens(side, c.summonToken, wait);   // 影の呼び鈴など: トークンを場に召喚する
     if (c.reshuffleDraw) await reshuffleDraw(side, card, c.reshuffleDraw, wait);
     if (c.compass) await compassEffect(side, card, c.compass);
     if (c.lookAdd) await lookAddEffect(side, card, c.lookAdd);
