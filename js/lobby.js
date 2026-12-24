@@ -2152,7 +2152,7 @@ function playBoxAnimation(pack, rolls) {
       hint.textContent = '';
       const dir = cutRes.dir;
       await Promise.all(packs.map((w, i) => anim(w.querySelector('.top'), [{ transform: 'translate(0,0) rotate(0deg)', opacity: 1 }, { transform: 'translate(' + (dir * (90 + i * 14)) + 'px,' + (-80 - i * 10) + 'px) rotate(' + (dir * (24 + i * 4)) + 'deg)', opacity: 0 }], { duration: 480, easing: 'ease-in' })));
-      skipBtn.style.display = '';
+      // 「すべてめくる」は、カードの束が手前に出てきてから押せるようにする(下で表示)
       // 山の上のパックから順に、カードを引き出して、1枚ずつめくる(1パックで開けるときと同じ)
       const decks = [];
       group.forEach((r, i) => {
@@ -2175,6 +2175,7 @@ function playBoxAnimation(pack, rolls) {
         const { x, y } = spot(i), ye = y - 232;
         return anim(d, [{ transform: 'translate(' + x + 'px,' + ye + 'px) scale(' + sc + ')' }, { transform: 'translate(' + ((i - 2) * 3) + 'px,' + ((i - 2) * -3) + 'px) scale(1)' }], { duration: 520, easing: 'ease-in-out' });
       })));
+      skipBtn.style.display = '';
       packs.forEach((w, i) => anim(w, [{ opacity: 1, transform: w.style.transform }, { opacity: 0, transform: w.style.transform + ' translateY(70px)' }], { duration: 380, delay: i * 30 }).then(() => w.remove()));
       for (let pi = packs.length - 1; pi >= 0 && !skipStage; pi--) {
         const r = group[pi];
@@ -2209,6 +2210,7 @@ function playBoxAnimation(pack, rolls) {
         d.remove();
         if (skipStage) { decks.forEach(x => x.remove()); cardEl.classList.remove('show'); nextEl.classList.remove('show'); }
       }
+      decks.forEach(x => x.remove());
       packs.forEach(w => w.remove());
       skipBtn.style.display = 'none';
       cardEl.classList.remove('show'); nextEl.classList.remove('show'); cardEl.style.translate = '';
