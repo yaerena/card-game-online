@@ -1127,8 +1127,24 @@ $('saveDeckAndBack').addEventListener('click', async () => {
 const UNKNOWN_NAME = '？？？';
 
 // 持っているカードか(持っているカードの記録は、表示順の number ではなく id で見る)
+// トークンを出すカード(トークンの id → それを出すカードの id の一覧)
+let tokenSourceMap = null;
+function tokenSources(tokenId) {
+  if (!tokenSourceMap) {
+    tokenSourceMap = {};
+    const walk = (o, cardId) => {
+      if (!o || typeof o !== 'object') return;
+      if (o.summonToken && o.summonToken.id) (tokenSourceMap[o.summonToken.id] = tokenSourceMap[o.summonToken.id] || []).push(cardId);
+      Object.keys(o).forEach(k => { if (o[k] && typeof o[k] === 'object') walk(o[k], cardId); });
+    };
+    CARDS.forEach(c => { if (!isTokenCard(c)) walk(c, c.id); });
+  }
+  return tokenSourceMap[tokenId] || [];
+}
+// トークンは、それを出すカードを1枚でも持っていれば、図鑑に載る(カード自体は手に入らないため)
 function isCardOwned(card) {
-  return ownedCardIds.includes(card.id);
+  if (ownedCardIds.includes(card.id)) return true;
+  return isTokenCard(card) && tokenSources(card.id).some(id => ownedCardIds.includes(id));
 }
 
 // 画面に表示するカードの名前(持っていないカードは「？？？」)
