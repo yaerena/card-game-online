@@ -429,8 +429,8 @@ const SLEEVES = [
 const CPU_LEVELS = [
   { id: 'one', name: 'Lv.1', no: 1, reward: 0 },
   { id: 'two', name: 'Lv.2', no: 2, reward: 0 },
-  { id: 'three', name: 'Lv.3', no: 3, reward: 100 },
-  { id: 'four', name: 'Lv.4', no: 4, reward: 200 },
+  { id: 'three', name: 'Lv.3', no: 3, reward: 0 },
+  { id: 'four', name: 'Lv.4', no: 4, reward: 0 },
   { id: 'five', name: 'Lv.5', no: 5, reward: 300 }
 ];
 // CPUが使うデッキ(cards: { カードid: 枚数 }。通常50枚 + エーススペック1枚 + アニマ1枚 = 52枚)
