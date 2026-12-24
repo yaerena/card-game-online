@@ -369,23 +369,23 @@ const CARDS = [
     text: 'マナ1枚を墓地に送り、墓地から3枚を手札に加える。' },
   // ---- 愛執(種族「愛執」。色は未設定のため、いまは無色) ----
   { id: 'card_068', number: 68, name: '一途な少女イリス',
-    tags: ['type_unit', 'color_none', 'race_human', 'race_obsession', 'cost_5'],
+    tags: ['type_unit', 'color_black', 'race_human', 'race_obsession', 'cost_5'],
     cost: 5, atk: 1200, hp: 2800,
     enter: { summonKin: { race: 'race_obsession', n: 1 } },   // 登場時、種族「愛執」を1体召喚する(どこから召喚するかは未定。戦闘での動きは、これから実装)
     text: '登場時、種族「愛執」を1体召喚する。',
     image: 'images/一途な少女イリス.png' },
   { id: 'card_069', number: 69, name: '溺愛の執着者',
-    tags: ['type_unit', 'color_none', 'race_human', 'race_obsession', 'cost_2'],
+    tags: ['type_unit', 'color_black', 'race_human', 'race_obsession', 'cost_2'],
     cost: 2, atk: 500, hp: 800,
     enter: { peekOppHand: true },   // 登場時、相手の手札をすべて見る(戦闘での動きは、これから実装)
     text: '登場時、相手の手札をすべて見る。',
     image: 'images/溺愛の執着者.png' },
   { id: 'card_070', number: 70, name: '献身の狂護者',
-    tags: ['type_unit', 'color_none', 'race_human', 'race_obsession', 'cost_3', 'effect_taunt'],
+    tags: ['type_unit', 'color_black', 'race_human', 'race_obsession', 'cost_3', 'effect_taunt'],
     cost: 3, atk: 300, hp: 3500,
     image: 'images/献身の狂護者.png' },
   { id: 'card_071', number: 71, name: '恋慕の銃姫',
-    tags: ['type_unit', 'color_none', 'race_human', 'race_obsession', 'cost_4', 'effect_snipe'],
+    tags: ['type_unit', 'color_black', 'race_human', 'race_obsession', 'cost_4', 'effect_snipe'],
     cost: 4, atk: 4000, hp: 2400,
     image: 'images/恋慕の銃姫.png' },
   // ---- トークン(デッキには入れられない・パックにも入らない) ----
