@@ -3241,6 +3241,26 @@
   async function destroyUnit(side, entry, opts) {   // opts.sacrifice: 生贄(破壊ではないので、「破壊されたとき」の効果は働かない)
     const loc = locate(side, entry);
     if (!loc) return;
+    // 不滅の夜ヴァルシア: 破壊されるとき、ほかの吸血鬼を生贄にして、場にとどまる(HPも全回復する)
+    const sv = !(opts && opts.sacrifice) && entry.card.onDestroy && entry.card.onDestroy.surviveBySacrifice;
+    if (sv) {
+      const fodder = ['attack', 'standby'].flatMap(z => fieldOf(side)[z]).filter(e => e && e !== entry && (e.card.tags || []).includes(sv));
+      if (fodder.length) {
+        let pick;
+        if (side === 'own') {
+          const v = await askChoice(entry.card.name + ' の効果', '破壊されます。ほかの吸血鬼を1体生贄にして、場にとどまりますか?', fodder.map((e, i) => ['「' + e.card.name + '」を生贄にする', i]).concat([['とどまらない', -1]]));
+          pick = v >= 0 ? fodder[v] : null;
+        } else pick = fodder.slice().sort((a, b) => cpuValue(a.card) - cpuValue(b.card))[0];
+        if (pick) {
+          flashNote((side === 'own' ? '' : '相手の') + entry.card.name + ' の効果: ' + pick.card.name + ' を生贄にして、場にとどまります');
+          await destroyUnit(side, pick, { sacrifice: true });
+          entry.damage = 0;
+          if (side === 'own') renderField(); else renderOppField();
+          await sleep(500);
+          return false;
+        }
+      }
+    }
     const el = fieldEl(side, entry);
     const toGrave = !((side === 'own' && ['anima', 'ace'].includes(getCardType(entry.card))) || (side === 'opp' && cpuGame && ['anima', 'ace'].includes(getCardType(entry.card))) || (entry.card.onDestroy && entry.card.onDestroy.toMana));
     if (el && toGrave) await unitToGraveAnim(side, entry.card, el);   // 破壊されたユニットは、その場から直接墓地へ飛んでいく
@@ -3294,7 +3314,11 @@
     entry.damage = (entry.damage || 0) + n;
     floatDamage(side, entry, n);
     await sleep(wait);
-    if (entryHp(entry) <= 0) { await destroyUnit(side, entry); return true; }
+    if (entryHp(entry) <= 0) {
+      if ((await destroyUnit(side, entry)) !== false) return true;   // ヴァルシアのように、とどまったときは、破壊されていない
+      if (side === 'own') renderField(); else renderOppField();
+      return false;
+    }
     const heal = entry.card.passive && entry.card.passive.halfHpHeal;   // 「HPが半分をきるたび」(永劫の勇者ルークなど): 半分以上から、半分未満になったときに回復する
     if (heal && hpBefore * 2 >= maxHp && entryHp(entry) * 2 < maxHp) {
       const got = Math.min(heal, entry.damage);
