@@ -258,7 +258,7 @@
   }
   async function preChoose(card, ctx) {
     const c = card.onCast || {};
-    if (!(c.turnAtk || c.bounce || c.shift || c.sacDraw || c.trashDraw || c.manaSwap || c.lifeSwap || c.lockOpp)) return true;
+    if (!(c.turnAtk || c.bounce || c.shift || c.sacDraw || c.trashDraw || c.manaSwap || c.lifeSwap || c.lockOpp || c.manaToGraveThenGraveToHand)) return true;
     busy = true; updateDevButtons();
     const t = '「' + card.name + '」: ';
     try {
@@ -281,6 +281,11 @@
         if (!ctx.handCard) return false;
         const manaEls = Array.from(document.querySelectorAll('#bfMana .bf-mana-card'));
         const mc = await pickByCenter(manaCards.map(m => m.card), document.getElementById('bfMana'), t + '交換するマナゾーンのカードを選んでください', '手札の「' + ctx.handCard.name + '」と交換します。', manaEls.map(e => e.getBoundingClientRect()));
+        if (!mc) return false;
+        ctx.mana = manaCards.find(m => m.card === mc);
+      }
+      if (c.manaToGraveThenGraveToHand) {   // 影の奪還: 墓地に送るマナを1枚選ぶ
+        const mc = await pickByCenter(manaCards.map(m => m.card), document.getElementById('bfMana'), t + '墓地に送るマナゾーンのカードを選んでください', '選んだ1枚を墓地に送り、そのあと墓地から' + c.manaToGraveThenGraveToHand.take + '枚を手札に加えます。');
         if (!mc) return false;
         ctx.mana = manaCards.find(m => m.card === mc);
       }
@@ -841,6 +846,29 @@
       await wait(450);
     }
   }
+  // 影の奪還: マナ1枚を墓地に送り、墓地から好きなカードを3枚まで手札に加える(墓地に送ったカードも選べる)
+  async function manaToGraveThenGraveToHand(side, card, spec, wait, ctx) {
+    const mana = side === 'own' ? manaCards : oppMana;
+    let m = side === 'own' ? (ctx && ctx.mana) : null;
+    if (side === 'own' && m && !mana.includes(m)) m = null;
+    if (side === 'own' && !m && mana.length) {   // トリガーなどで、先に選んでいないとき
+      const mc = await pickByCenter(mana.map(x => x.card), document.getElementById('bfMana'), '「' + card.name + '」: 墓地に送るマナゾーンのカードを選んでください', '選んだ1枚を墓地に送ります。');
+      m = mc && mana.find(x => x.card === mc);
+    }
+    if (side !== 'own' && mana.length) m = mana.slice().sort((a, b) => cpuValue(a.card) - cpuValue(b.card))[0];   // CPU: いちばん価値の低いマナ
+    if (!m) { flashNote(card.name + ' の効果: マナを墓地に送れませんでした'); return; }
+    mana.splice(mana.indexOf(m), 1);
+    cardToGrave(side, m.card);
+    if (side === 'own') renderMana(); else renderOppMana();
+    flashNote((side === 'own' ? '' : '相手の') + m.card.name + ' を、マナゾーンから墓地に送りました');
+    await wait(600);
+    for (let k = 0; k < spec.take; k++) {
+      const hand = side === 'own' ? handCards : oppHandCards;
+      const before = hand.length;
+      await graveToMana(side, card, 'hand');
+      if ((side === 'own' ? handCards : oppHandCards).length <= before) break;   // 選ばなかった・墓地が空・手札がいっぱいのときは、そこで終わる
+    }
+  }
   // 登場時、相手のATKが一定以下のユニットを1体選んで破壊する(enter.destroyAtkMax)
   async function enterDestroyAtk(side, card, maxAtk) {
     const foe = side === 'own' ? 'opp' : 'own';
@@ -1328,7 +1356,7 @@
     const others = handCards.filter(x => x !== card);
     if ((c.turnAtk || c.bounce || c.shift || c.sacDraw) && !units.length) return '自分の場にユニットがいないため、使えません';
     if ((c.trashDraw || c.manaSwap || c.lifeSwap) && !others.length) return '手札にほかのカードがないため、使えません';
-    if (c.manaSwap && !manaCards.length) return 'マナゾーンにカードがないため、使えません';
+    if ((c.manaSwap || c.manaToGraveThenGraveToHand) && !manaCards.length) return 'マナゾーンにカードがないため、使えません';
     if (c.lifeSwap && !ownLife.length) return 'ライフがないため、使えません';
     if (c.lockOpp && !['attack', 'standby'].some(z => oppField[z].some(Boolean))) return '相手の場にユニットがいないため、使えません';
     if (card.heal && !units.some(e => (e.damage || 0) > 0)) return '回復できるユニットがいないため、使えません';
@@ -1349,6 +1377,7 @@
     if (c.atkBuff) await atkBuffEffect(card, c.atkBuff, ctx && ctx.target, side);
     if (c.draw) await drawCards(side, card, c.draw, wait);
     if (c.graveToMana) await graveToMana(side, card);
+    if (c.manaToGraveThenGraveToHand) await manaToGraveThenGraveToHand(side, card, c.manaToGraveThenGraveToHand, wait, ctx);
     if (c.summonToken) await summonTokens(side, c.summonToken, wait);   // 影の呼び鈴など: トークンを場に召喚する
     if (c.reshuffleDraw) await reshuffleDraw(side, card, c.reshuffleDraw, wait);
     if (c.compass) await compassEffect(side, card, c.compass);
