@@ -69,7 +69,7 @@ function todayString() {
 }
 
 const DAILY_MISSIONS = [
-  { id: 'bonus',  name: '全部達成ボーナス',   desc: '下の6つのミッションを、すべて達成する。', reward: 100, bonus: true },
+  { id: 'bonus',  name: '全部達成ボーナス',   desc: '下の6つのミッションを、すべて達成する。', reward: 500, bonus: true },
   { id: 'login',  name: 'ログイン',           desc: '今日のログインボーナスを受け取る。',      reward: LOGIN_BONUS_GEMS, goal: 1 },
   { id: 'play',   name: 'CPU戦を遊ぶ',        desc: 'CPU戦を1回遊ぶ(勝っても負けても)。',     reward: 100, goal: 1 },
   { id: 'win',    name: 'CPU戦に勝つ',        desc: 'CPU戦に1回勝つ。',                         reward: 100, goal: 1 },

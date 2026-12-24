@@ -253,7 +253,7 @@ window.setLoginBonusDate = async function(dateString) {
 // players/<uid>/dailyMissions = { date: 'YYYY-MM-DD'(日本時間), progress: { play, win, summon, cast, open }, claimed: { play, win, summon, cast, open, bonus } }
 // 日付が変わると(日本時間の0時)、自動でゼロからやり直す。ログインの報酬は、これまでどおり lastLoginBonusDate で管理する
 const DAILY_GOALS = { play: 1, win: 1, summon: 10, cast: 5, open: 1 };
-const DAILY_REWARDS = { play: 100, win: 100, summon: 100, cast: 100, open: 100, bonus: 100 };
+const DAILY_REWARDS = { play: 100, win: 100, summon: 100, cast: 100, open: 100, bonus: 500 };
 const dailyRef = () => ref(database, 'players/' + currentUser.uid + '/dailyMissions');
 const dailyFresh = (cur, today) => (cur && cur.date === today) ? { date: today, progress: cur.progress || {}, claimed: cur.claimed || {} } : { date: today, progress: {}, claimed: {} };
 
