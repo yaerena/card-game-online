@@ -240,7 +240,8 @@ const CARDS = [
     entrance: 'swordWings',   // 登場演出: 光の剣がカードに刺さる(ACE_ENTRANCES)
     passive: { allyDestroyedAtk: 300, halfHpHeal: 500 },   // 自分の場のユニットが破壊されるたびATK+300(ずっと) / HPが半分をきるたびHP+500(回復)
     text: '自分の場にいるユニットが破壊されるたび、自分のATK+300。自分のHPが半分をきるたび、自分のHP+500。',
-    image: 'images/永劫の勇者ルーク.png' },
+    image: 'images/永劫の勇者ルーク.png',
+    lore: { blessing: '灯火', story: '人々の希望を集め世界の光と平和のために戦う青年。その解釈は”希望を紡ぐ”こと。人々が抱く希望を受け取り、次の世代に紡いでいく。それが彼の考える勇者としての在り方である。' } },
   { id: 'card_042', number: 42, name: '挑発の鐘',
     tags: ['type_spell', 'color_white', 'cost_5'],
     cost: 5,
