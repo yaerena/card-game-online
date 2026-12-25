@@ -372,8 +372,8 @@ const CARDS = [
   { id: 'card_068', number: 68, name: '一途な少女イリス',
     tags: ['type_unit', 'color_black', 'race_human', 'race_obsession', 'cost_5'],
     cost: 5, atk: 1200, hp: 2800,
-    enter: { summonKin: { race: 'race_obsession', n: 1 } },   // 登場時、種族「愛執」を1体召喚する
-    text: '登場時、種族「愛執」を1体召喚する。',
+    enter: { summonRace: 'race_obsession', raceName: '愛執', maxAtk: 99999, look: 10 },   // 登場時、山札の上から10枚を見て、その中の「愛執」を1体まで召喚してもよい(エステリアと同じ仕組み)
+    text: '登場時、山札の上から10枚を見て、その中の種族「愛執」を1体まで召喚してもよい。残りは山札に戻してシャッフルする。',
     image: 'images/一途な少女イリス.png' },
   { id: 'card_069', number: 69, name: '溺愛の執着者',
     tags: ['type_unit', 'color_black', 'race_human', 'race_obsession', 'cost_2'],
