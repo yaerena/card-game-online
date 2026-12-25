@@ -372,7 +372,7 @@ const CARDS = [
   { id: 'card_068', number: 68, name: '一途な少女イリス',
     tags: ['type_unit', 'color_black', 'race_human', 'race_obsession', 'cost_5'],
     cost: 5, atk: 1200, hp: 2800,
-    enter: { summonKin: { race: 'race_obsession', n: 1 } },   // 登場時、種族「愛執」を1体召喚する(どこから召喚するかは未定。戦闘での動きは、これから実装)
+    enter: { summonKin: { race: 'race_obsession', n: 1 } },   // 登場時、種族「愛執」を1体召喚する
     text: '登場時、種族「愛執」を1体召喚する。',
     image: 'images/一途な少女イリス.png' },
   { id: 'card_069', number: 69, name: '溺愛の執着者',

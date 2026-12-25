@@ -821,6 +821,7 @@
     }
     if (e.summonToken) await summonTokens(side, e.summonToken, wait);
     if (e.peekOppHand) await enterPeekHand(side, card);
+    if (e.summonKin) await enterSummonKin(side, card, e.summonKin, wait);
     if (e.curse) await enterCurse(side, card);
     if (e.destroyAtkMax) await enterDestroyAtk(side, card, e.destroyAtkMax);
     if (e.graveRaceBuff) await enterGraveBuff(side, card, e.graveRaceBuff);
@@ -869,6 +870,87 @@
       await graveToMana(side, card, 'hand');
       if ((side === 'own' ? handCards : oppHandCards).length <= before) break;   // 選ばなかった・墓地が空・手札がいっぱいのときは、そこで終わる
     }
+  }
+  // 一途な少女イリス: 登場時、山札から種族「愛執」のユニットを1体選んで、空いている枠に召喚する(登場時効果も発動。山札はシャッフル)
+  async function enterSummonKin(side, card, spec, wait) {
+    const run = runId;
+    const who = (side === 'own' ? '' : '相手の') + card.name + ' の効果: ';
+    const f = fieldOf(side);
+    const empties = ['attack', 'standby'].flatMap(z => f[z].map((v, i) => v ? null : { zone: z, index: i }).filter(Boolean));
+    if (!empties.length) { flashNote(who + '場に空きがないため、召喚できません'); return; }
+    const isT = (c) => getCardType(c) === 'normal' && (c.tags || []).includes('type_unit') && (c.tags || []).includes(spec.race);
+    const distinct = (list) => list.filter(isT).filter((c, i, a) => a.findIndex(x => x.id === c.id) === i);
+    const place = (chosen, slot) => { f[slot.zone][slot.index] = { card: chosen, rested: false, sick: newSick(chosen) }; if (side === 'own') missionCount('summon'); };
+    if (side !== 'own') {   // CPU: いちばん価値の高い愛執を、手前の空きへ
+      const cands = distinct(oppDeck);
+      if (!cands.length) { flashNote(who + '山札に対象がいませんでした(山札をシャッフル)'); oppDeck = shuffled(oppDeck); return; }
+      const best = cands.slice().sort((a, b) => cpuValue(b) - cpuValue(a))[0];
+      flashNote(who + '山札から「' + spec.race.replace('race_', '') + '」を探しています');
+      const shown = await centerDraw(cands, pileTopRect('oppDeckPile'), null, { faceDown: true });
+      const pickedS = shown.find(x => x.card === best);
+      await oppPickAnim(pickedS);
+      oppDeck.splice(oppDeck.indexOf(best), 1);
+      const slot = empties[0];
+      place(best, slot);
+      renderOppField({ zone: slot.zone, index: slot.index });
+      const el = document.getElementById(fieldBoxId('opp', slot.zone)).children[slot.index];
+      if (el) el.style.visibility = 'hidden';
+      await Promise.all([
+        centerToSlot(pickedS, (el || document.getElementById('battleStage')).getBoundingClientRect(), false, true),
+        ...shown.filter(x => x !== pickedS).map(x => centerToRect(x, pileTopRect('oppDeckPile'), 700))
+      ]);
+      if (el) el.style.visibility = '';
+      oppDeck = shuffled(oppDeck);
+      flashNote(who + best.name + ' を召喚(山札をシャッフル)');
+      await wait(500);
+      await onEnter('opp', best, wait);
+      return;
+    }
+    const testPlay = !gameActive;
+    const dc0 = deckCount;
+    const pool = testPlay ? CARDS.filter(isT).map(c => Object.assign({}, c)) : ownDeck;
+    const cands = distinct(pool);
+    if (!cands.length) {
+      flashNote(who + '山札に対象がいませんでした(山札をシャッフル)');
+      if (!testPlay) ownDeck = shuffled(ownDeck);
+      await shuffleOwn();
+      return;
+    }
+    deckCount = Math.max(0, dc0 - cands.length); updateDeck();
+    cueLook(cands.length);
+    const shown = await centerDraw(cands, deckTopRect());
+    if (run !== runId) return;
+    const pickedS = await centerPick(shown, { title: '「' + card.name + '」: 山札から召喚する愛執を選んでください', note: '選んだカードは、空いている枠に召喚されます(召喚しないこともできます)。', cancelLabel: '召喚しない' });
+    if (run !== runId) return;
+    const rest = shown.filter(x => x !== pickedS);
+    let chosen = pickedS ? pickedS.card : null, slot = null;
+    const dRect = () => deckTopRect();
+    if (chosen) {
+      if (empties.length > 1) {   // 選ばなかったカードを先に山札へ戻し、選んだカードは脇にどけて、枠を選ぶ
+        const sr = document.getElementById('battleStage').getBoundingClientRect();
+        await Promise.all([centerGatherTo(rest, dRect()), centerMove(pickedS, { x: sr.left + sr.width * 0.1 - pickedS.tx, y: sr.top + sr.height * 0.5 - pickedS.ty, sc: 1.4, rx: -180 }, 500)]);
+        slot = await pickEmptySlot(chosen.name + ' を召喚する、空いている枠を選んでください', empties);
+      } else { slot = empties[0]; await centerGatherTo(rest, dRect()); }
+    } else await centerGatherTo(rest, dRect());
+    if (run !== runId) return;
+    if (chosen && slot && !testPlay) { const i = ownDeck.indexOf(chosen); if (i >= 0) ownDeck.splice(i, 1); }
+    if (chosen && slot) {
+      cueLookEnd('field', 1);
+      place(chosen, slot);
+      flashNote(who + chosen.name + ' を召喚');
+      renderField({ zone: slot.zone, index: slot.index });
+      const el = document.getElementById(fieldBoxId('own', slot.zone)).children[slot.index];
+      if (el) el.style.visibility = 'hidden';
+      await centerToSlot(pickedS, (el || document.getElementById('battleStage')).getBoundingClientRect(), false);
+      if (el) el.style.visibility = '';
+    } else { chosen = null; if (pickedS) await centerToDeck(pickedS); cueLookEnd('none', 0); }
+    if (testPlay) deckCount = Math.max(0, dc0 - (chosen ? 1 : 0));
+    else { ownDeck = shuffled(ownDeck); deckCount = ownDeck.length; }
+    updateDeck();
+    await shuffleOwn();
+    if (run !== runId || !chosen) return;
+    await wait(300);
+    await onEnter('own', chosen, wait);
   }
   // 溺愛の執着者: 登場時、相手の手札をすべて見る(画面の中央に表向きで並べて、見終わったら「閉じる」)
   //   ルームマッチでは、相手のクライアントに手札を教えてもらう(handReq → handShow)
