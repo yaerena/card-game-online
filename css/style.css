@@ -1568,6 +1568,9 @@ select.friend-search option{background:#0b1933;color:#fff}
 .battle-opp .bf-pile .bf-face-top:not(.bf-flat) { rotate: 180deg; }
 
 /* 禁則の足枷: 移動不可のユニットの目印 */
+/* 狂愛イリスと愛人の目印(カードの左上) */
+.bf-lover-badge { position: absolute; top: -0.6cqw; left: -0.4cqw; z-index: 5; padding: 0.1cqw 0.5cqw; border-radius: 0.8cqw; font-size: 0.95cqw; font-weight: 700; color: #fff; pointer-events: none;
+  background: linear-gradient(#e0407a, #9c1d4f); border: 0.12cqw solid #ffd0e2; box-shadow: 0 0 0.6cqw rgba(255, 70, 130, 0.9); }
 .bf-slot.filled.move-locked::after { content: '🔒'; position: absolute; top: -0.6cqw; right: -0.4cqw; font-size: 1.6cqw; filter: drop-shadow(0 0 0.3cqw #000); z-index: 5; }
 
 /* 手札から1枚を選ぶとき(魔力の還流・知識の選別・生命転換): 手札をそのまま上に持ち上げる */

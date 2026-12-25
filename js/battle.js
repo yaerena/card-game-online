@@ -76,7 +76,7 @@
     return n * r.per;
   }
   const originsOf = (entry) => (entry.under || []).filter(u => u.isOrigin);   // 下に装備されたオリジン(裏向きのアニマ)も、ATKなどを上げる
-  const entryAtk = (entry) => Math.max(0, cardAtk(entry.card) + perOtherAtk(entry) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponAtk(w), 0) + (entry.atkBoost || 0) + (entry.atkTurnBoost || 0) + (entry.atkPerm || 0));   // (ATKは、ウェポンで下がっても0未満にならない) atkTurnBoost: 闘志の角笛(自分のターン終了時に消える)。atkBoost: スペルによる一時的な上昇(次の自分のターンのスタンドフェイズで消える)
+  const entryAtk = (entry) => entry.atkZero ? 0 : Math.max(0, cardAtk(entry.card) + perOtherAtk(entry) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponAtk(w), 0) + (entry.atkBoost || 0) + (entry.atkTurnBoost || 0) + (entry.atkPerm || 0));   // (愛人 entry.atkZero は、ずっとATK 0。ATKは、ウェポンで下がっても0未満にならない) atkTurnBoost: 闘志の角笛(自分のターン終了時に消える)。atkBoost: スペルによる一時的な上昇(次の自分のターンのスタンドフェイズで消える)
   const entryHit = (entry) => entry.card.noLifeDamage ? 0 : cardHit(entry.card) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponHit(w), 0);
   // カードの絵・能力の文字: 絵(card.image)があれば絵を、なければ名前とコストを表示し、名前の下に能力(card.text)を文字で書く
   // 効果: 速効(召喚酔いを受けない) / 守護(アタックラインにいる間、相手はライフにアタックできない) / 挑発(アタックラインにいる間、相手はこのカード以外を攻撃対象にできない)
@@ -345,6 +345,7 @@
       renderField(); updateDevButtons();
       flashNote(unit.card.name + ' を手札に戻しました');
       await wait(600);
+      await leaveWithMate('own', unit);   // 愛人の絆: 一緒に場を離れる
     }
     if (c.shift) {
       if (!alive(unit) || !ctx.dest) return;
@@ -826,6 +827,7 @@
     if (e.graveRaceBuff) await enterGraveBuff(side, card, e.graveRaceBuff);
     if (e.heal) await enterHeal(side, card, e.heal);
     if (e.healFull) await enterHealFull(side, card, e.healFull);
+    if (e.lover) await enterLover(side, card);
     if (e.search) await searchDeck(side, card, e.search);
     if (e.draw) await drawCards(side, card, e.draw, wait);
   }
@@ -977,6 +979,38 @@
     floatHeal(entry, heal, 'opp');
     flashNote('相手の' + entry.card.name + ' のHPが ' + heal + ' 回復しました');
     await sleep(600);
+  }
+  // 登場時の「愛人」(enter.lover): 味方ユニット1体を愛人にして、そのATKとHPを自分に加算する。愛人のATKは0になり(HPはそのまま)、
+  //   愛人かこのカードのどちらかが場を離れると、もう一方も一緒に場を離れる(destroyUnit・手札に戻す効果の中で、みちづれにする)
+  async function enterLover(side, card) {
+    const f0 = fieldOf(side);
+    const iris = ['attack', 'standby'].flatMap(z => f0[z]).find(e => e && e.card === card);
+    if (!iris) return;
+    const list = ['attack', 'standby'].flatMap(z => f0[z]).filter(e => e && e !== iris);
+    const who = side === 'own' ? '' : '相手の';
+    if (!list.length) { flashNote(who + card.name + ' の効果: 愛人にできる味方ユニットがいません'); return; }
+    let lover;
+    if (side === 'own') lover = await pickBlocker('やめる(愛人にしない)', { title: '「' + card.name + '」の効果', note: '愛人にする味方ユニットを1体選んでください。愛人のATKとHPが、このカードに加わります。', list });
+    else lover = list.slice().sort((a, b) => (entryAtk(b) + entryHp(b)) - (entryAtk(a) + entryHp(a)))[0];
+    if (!lover) return;
+    const atk = entryAtk(lover), hp = entryHp(lover);
+    iris.atkPerm = (iris.atkPerm || 0) + atk;
+    iris.hpPerm = (iris.hpPerm || 0) + hp;
+    lover.atkZero = true; lover.lover = true; lover.irisEntry = iris; iris.loverEntry = lover;
+    if (side === 'own') renderField(); else renderOppField();
+    floatHeal(iris, 0, side, 'ATK +' + atk + ' / HP +' + hp);
+    flashNote(who + lover.card.name + ' が愛人になりました。' + card.name + ' のATK +' + atk + '、HP +' + hp);
+    await sleep(900);
+  }
+  // 愛人と狂愛イリスは、どちらかが場を離れると、もう一方も一緒に場を離れる(破壊ではなく、場を離れるだけなので「破壊されたとき」の効果は働かない)
+  async function leaveWithMate(side, entry) {
+    const mate = entry.loverEntry || entry.irisEntry;
+    if (!mate) return;
+    entry.loverEntry = entry.irisEntry = null; mate.loverEntry = mate.irisEntry = null;
+    if (!locate(side, mate)) return;
+    flashNote((side === 'own' ? '' : '相手の') + '愛人の絆: ' + mate.card.name + ' も、一緒に場を離れます');
+    await sleep(600);
+    await destroyUnit(side, mate, { sacrifice: true });
   }
   // 登場時の全回復(enter.healFull: 人数)。ダメージを受けているユニットが人数以下なら、全員を全回復する。
   // それより多いときは、自分で人数ぶんを選ぶ(「ここまでにする」で、途中でやめられる)。相手(CPU)は、ダメージの大きいユニットから回復する
@@ -1694,6 +1728,7 @@
     const atkNow = entry ? entryAtk(entry) : cardAtk(card), hitNow = entry ? entryHit(entry) : cardHit(card);
     setStat(el, atkNow, cardAtk(card), entry ? entryHp(entry) : cardHp(card), cardHp(card));
     if (entry && entry.cursed) el.classList.add('cursed');
+    if (entry && (entry.lover || entry.loverEntry || entry.hasLover)) { const b = document.createElement('span'); b.className = 'bf-lover-badge'; b.textContent = entry.lover ? '愛人' : '狂愛'; el.appendChild(b); }   // 狂愛イリスと愛人の目印
     if (entry && entry.taunting) { el.classList.add('taunting'); const k = document.createElement('span'); k.className = 'bf-kw'; k.textContent = '挑発'; el.appendChild(k); }
     if (entry && entry.sick) { el.classList.add('sick'); const z = document.createElement('span'); z.className = 'bf-sick'; z.textContent = 'Zzz'; el.appendChild(z); }   // 召喚酔い
     el.querySelector('.bf-hit').textContent = '⚔' + hitNow;
@@ -2295,7 +2330,7 @@
   };
   const cardUnpack = (d) => Object.assign({}, CARDS.find(x => x.id === d.id), d);
   function mySnap() {
-    const ent = (e) => e && { c: cardPack(e.card), r: e.rested ? 1 : 0, s: e.sick ? 1 : 0, d: e.damage || 0, w: (e.weapons || []).map(cardPack), u: (e.under || []).map(cardPack), ml: e.moveLock ? 1 : 0, ab: e.atkBoost || 0, tb: e.atkTurnBoost || 0, ap: e.atkPerm || 0, hp2: e.hpPerm || 0, tn: e.taunting ? 1 : 0, cu: e.cursed ? 1 : 0 };
+    const ent = (e) => e && { c: cardPack(e.card), r: e.rested ? 1 : 0, s: e.sick ? 1 : 0, d: e.damage || 0, w: (e.weapons || []).map(cardPack), u: (e.under || []).map(cardPack), ml: e.moveLock ? 1 : 0, ab: e.atkBoost || 0, tb: e.atkTurnBoost || 0, ap: e.atkPerm || 0, hp2: e.hpPerm || 0, tn: e.taunting ? 1 : 0, cu: e.cursed ? 1 : 0, az: e.atkZero ? 1 : 0, lv: e.lover ? 1 : (e.loverEntry ? 2 : 0) };
     return {
       h: handCards.length, dk: ownDeck.length, lf: ownLife.length,
       mn: manaCards.map(m => ({ c: cardPack(m.card), t: m.tapped ? 1 : 0, l: m.locked ? 1 : 0, q: m.quick ? 1 : 0, cu: m.cursed ? 1 : 0 })),
@@ -2375,7 +2410,7 @@
     }
   }
   function applyOppSnap(s) {
-    const un = (e) => e && { card: cardUnpack(e.c), rested: !!e.r, sick: !!e.s, damage: e.d, weapons: e.w.map(cardUnpack), under: e.u.map(cardUnpack), moveLock: !!e.ml, atkBoost: e.ab, atkTurnBoost: e.tb, atkPerm: e.ap || 0, hpPerm: e.hp2 || 0, taunting: !!e.tn, cursed: !!e.cu };
+    const un = (e) => e && { card: cardUnpack(e.c), rested: !!e.r, sick: !!e.s, damage: e.d, weapons: e.w.map(cardUnpack), under: e.u.map(cardUnpack), moveLock: !!e.ml, atkBoost: e.ab, atkTurnBoost: e.tb, atkPerm: e.ap || 0, hpPerm: e.hp2 || 0, taunting: !!e.tn, cursed: !!e.cu, atkZero: !!e.az, lover: e.lv === 1, hasLover: e.lv === 2 };
     const fkey = JSON.stringify(s.f);
     if (fkey !== pvp.fkey) {
       pvp.fkey = fkey;
@@ -2456,7 +2491,7 @@
     const run = runId;
     const label = m.k === 'life' ? 'ライフ' : '「' + (field[m.tz][m.ti] ? field[m.tz][m.ti].card.name : '?') + '」';
     attackNegated = false;
-    if (chainSet) await S(offerChain(S, m.name, label));
+    if (chainSet && !m.ig) await S(offerChain(S, m.name, label));   // 能力を受けない攻撃(ig)には、チェーンを使えない
     const negated = attackNegated; attackNegated = false;   // チェーンでアタックを無効化したら、攻撃側にも伝える
     pvpSend(negated ? { t: 'attackGo', negate: true } : { t: 'attackGo' });
     const hit = await S(pvpWait(x => x.t === 'attackHit'));
@@ -2478,18 +2513,18 @@
       const defAtk = entryAtk(def) * (def.card.doubleVsDamaged && m.eDmg ? 2 : 1);
       const destroyed = await S(dealDamage('own', def, dealt, 260));
       if (!destroyed) flashNote('耐えた! 反撃で ' + defAtk + ' ダメージ');
-      pvpSend({ t: 'attackDone', destroyed, defAtk, dealt, curse: !!(destroyed && def.card.onDestroyedByUnit) });
+      pvpSend({ t: 'attackDone', destroyed, defAtk, dealt, curse: !!(destroyed && def.card.onDestroyedByUnit && !m.ig) });
       if (!destroyed) lifestealHeal('own', def, defAtk);
     }
   }
   // こちらのアタック(攻撃する側)。相手のチェーン・ライフ/ユニットへの結果を待って、反撃のダメージを受ける
-  async function pvpAttack(el, entry, target) {
+  async function pvpAttack(el, entry, target, ig) {
     const run = runId;
     const zone = field.attack.includes(entry) ? 'attack' : 'standby';
     const isLife = target.id === 'oppLifePanel';
     let tz = null, ti = null;
     if (!isLife) { tz = target.parentElement.id === 'oppAttack' ? 'attack' : 'standby'; ti = Array.from(target.parentElement.children).indexOf(target); }
-    pvpSend({ t: 'attack', k: isLife ? 'life' : 'unit', fz: zone, fi: field[zone].indexOf(entry), tz, ti, name: entry.card.name, atk: entryAtk(entry), dbl: !!entry.card.doubleVsDamaged, eDmg: (entry.damage || 0) > 0, hit: entryHit(entry) });
+    pvpSend({ t: 'attack', ig: ig ? 1 : 0, k: isLife ? 'life' : 'unit', fz: zone, fi: field[zone].indexOf(entry), tz, ti, name: entry.card.name, atk: entryAtk(entry), dbl: !!entry.card.doubleVsDamaged, eDmg: (entry.damage || 0) > 0, hit: entryHit(entry) });
     const go = await pvpWait(x => x.t === 'attackGo');
     if (run !== runId) return;
     if (go.negate) {   // 相手のチェーンで、アタックが無効化された(ユニットはレストになる)
@@ -3000,12 +3035,37 @@
       { filter: 'brightness(1)' }, { filter: 'brightness(2.2)', offset: 0.25 }, { filter: 'brightness(1)' }
     ], { duration: 420 });
   }
-  async function doAttack(el, entry, target) {
+  // 狂愛イリス(card.attackTrigger === 'loverStrike'): アタック時、味方ユニット1体を破壊して、相手の場のユニット1体に、能力を受けずに攻撃できる
+  //   (挑発・守護などの制限や、アタックされたときの効果=チェーン・みちづれ を受けない)。選び直す・やめると、通常のアタックになる。戻り値: 攻撃先の要素 / null(通常のアタック)
+  async function loverStrikePick(entry) {
+    const allies = ['attack', 'standby'].flatMap(z => field[z]).filter(e => e && e !== entry);
+    const foes = ['attack', 'standby'].flatMap(z => oppField[z]).filter(Boolean);
+    if (!allies.length || !foes.length) return null;
+    const run = runId;
+    const ally = await pickBlocker('通常のアタックにする', { title: '「' + entry.card.name + '」の効果', note: '味方ユニットを1体破壊して、相手のユニット1体に、能力を受けずに攻撃できます。破壊する味方を選んでください。', list: allies });
+    if (!ally || run !== runId) return null;
+    const foe = await pickBlocker('やめる(通常のアタックにする)', { title: '「' + entry.card.name + '」の効果', note: '攻撃する相手のユニットを選んでください。挑発やアタックされたときの効果を受けません。', list: foes, side: 'opp' });
+    if (!foe || run !== runId) return null;   // ここでやめたら、味方は破壊しない
+    flashNote(entry.card.name + ' の効果: ' + ally.card.name + ' を破壊して、' + foe.card.name + ' に攻撃します');
+    await sleep(500);
+    await destroyUnit('own', ally);
+    if (run !== runId) return null;
+    if (!locate('own', entry)) { flashNote(entry.card.name + ' が場を離れたので、アタックは行われません'); return 'gone'; }   // 破壊した味方が愛人だと、イリスも場を離れる
+    if (!locate('opp', foe)) return null;
+    return fieldEl('opp', foe);
+  }
+  async function doAttack(el, entry, target, ig) {
     if (!canAttack(entry)) return;
     attacking = true;
     const run = runId;
-    if (pvp) { try { await pvpAttack(el, entry, target); } finally { attacking = false; updatePhaseUI(); } return; }
-    if (gameActive && cpuGame && oppChainSet) {   // CPUがセットしていたチェーンを、こちらのアタックに合わせて発動する
+    if (entry.card.attackTrigger === 'loverStrike' && !ig) {
+      const t2 = await loverStrikePick(entry);
+      if (run !== runId) { attacking = false; return; }
+      if (t2 === 'gone') { attacking = false; updatePhaseUI(); return; }
+      if (t2) { target = t2; ig = true; el = fieldEl('own', entry) || el; }
+    }
+    if (pvp) { try { await pvpAttack(el, entry, target, ig); } finally { attacking = false; updatePhaseUI(); } return; }
+    if (gameActive && cpuGame && oppChainSet && !ig) {   // CPUがセットしていたチェーンを、こちらのアタックに合わせて発動する(能力を受けないアタックでは、発動しない)
       attackNegated = false;
       await oppChainReact();
       if (run !== runId) { attacking = false; return; }
@@ -3027,7 +3087,7 @@
       const box = target.parentElement;
       const zone = box.id === 'oppAttack' ? 'attack' : 'standby';
       const defEntry = oppField[zone][Array.from(box.children).indexOf(target)];
-      if (defEntry) await resolveCombat({ side: 'own', entry }, { side: 'opp', entry: defEntry });
+      if (defEntry) await resolveCombat({ side: 'own', entry }, { side: 'opp', entry: defEntry }, ig);
     }
     attacking = false;
     updatePhaseUI();
@@ -3394,6 +3454,7 @@
     });
     if (side === 'own') renderField(); else renderOppField();
     if (entry.card.onDestroy && entry.card.onDestroy.summonToken) await summonTokens(side, entry.card.onDestroy.summonToken, sleep);   // 退場時に、トークンを召喚する
+    await leaveWithMate(side, entry);   // 愛人の絆: 一緒に場を離れる
     updateDevButtons();
   }
   // ユニット同士の戦闘: 攻撃側が、攻撃先にATK分のダメージを与える。
@@ -3445,11 +3506,11 @@
   }
   // 血追いの狩人: 傷を負った(ダメージを受けている)ユニットをアタックすると、ダメージが2倍になる(card.doubleVsDamaged)
   const combatDamage = (atkEntry, defEntry) => entryAtk(atkEntry) * (atkEntry.card.doubleVsDamaged && (defEntry.damage || 0) > 0 ? 2 : 1);
-  async function resolveCombat(atk, def) {
+  async function resolveCombat(atk, def, ig) {   // ig: 能力を受けない攻撃(狂愛イリス)。みちづれなどの、相手の能力が働かない
     const a = combatDamage(atk.entry, def.entry), d = combatDamage(def.entry, atk.entry);
     if (await dealDamage(def.side, def.entry, a, 260)) {
       lifestealHeal(atk.side, atk.entry, a); flashNote('受けたユニットを破壊しました');
-      await takeAlong(def, atk);   // 呪縛: 破壊した相手ユニットを、みちづれにする
+      if (!ig) await takeAlong(def, atk);   // 呪縛: 破壊した相手ユニットを、みちづれにする(能力を受けない攻撃では、働かない)
       return;
     }   // 耐えられたら、すぐ反撃のダメージが入る
     lifestealHeal(atk.side, atk.entry, a);
@@ -4392,7 +4453,7 @@
       if (!entry || entry.rested || entry.sick || entry.cursed) continue;
       if (cpuLevelNo() === 1 && Math.random() < 0.35) continue;   // Lv.1は、ときどきアタックしない
       const box = document.getElementById('oppAttack');
-      const el = box.children[i];
+      let el = box.children[i];
       // こちらの挑発・守護: 挑発がいればそのユニットだけ、守護がいればライフ以外(ユニット)を攻撃する
       const taunts = tauntsOf('own');
       const guarded = lineHas('own', 'effect_guard');
@@ -4400,9 +4461,24 @@
       let unitTarget = taunts.length ? taunts[Math.floor(Math.random() * taunts.length)] : guarded && units.length ? units[Math.floor(Math.random() * units.length)] : null;
       if (smart || (mid && Math.random() < 0.75)) { const pk = cpuPickAttack(entry); if (pk.skip) continue; unitTarget = pk.target; }
       else if (!unitTarget && (taunts.length || guarded)) continue;
+      let ig = false;
+      if (entry.card.attackTrigger === 'loverStrike') {   // 狂愛イリス: 味方を1体破壊して、こちらのユニット1体に、能力を受けずに攻撃する
+        const allies = ['attack', 'standby'].flatMap(z => oppField[z]).filter(e => e && e !== entry);
+        const foes = ['attack', 'standby'].flatMap(z => field[z]).filter(Boolean);
+        if (allies.length && foes.length) {
+          const fodder = allies.slice().sort((a, b) => cpuValue(a.card) - cpuValue(b.card))[0];
+          const foe = foes.slice().sort((a, b) => entryAtk(b) - entryAtk(a))[0];
+          flashNote('相手の' + entry.card.name + ' の効果: ' + fodder.card.name + ' を破壊して、' + foe.card.name + ' に攻撃します');
+          await S(pause(700));
+          await S(destroyUnit('opp', fodder));
+          if (!oppField.attack.includes(entry)) continue;
+          unitTarget = foe; ig = true;
+          el = fieldEl('opp', entry) || el;
+        }
+      }
       const targetEl = unitTarget ? fieldEl('own', unitTarget) : lifePanel;
       attackNegated = false;
-      if (chainSet && await offerChain(S, entry.card.name, unitTarget ? '「' + unitTarget.card.name + '」' : 'ライフ')) {
+      if (!ig && chainSet && await offerChain(S, entry.card.name, unitTarget ? '「' + unitTarget.card.name + '」' : 'ライフ')) {
         if (attackNegated) {   // アタックの無効化: アタックしたユニットは、アタックしたあとのレスト状態になる
           attackNegated = false;
           entry.rested = true; el.classList.add('rested');
@@ -4415,7 +4491,7 @@
       await S(lunge(el, targetEl));
       entry.rested = true;
       el.classList.add('rested');
-      if (unitTarget) await S(resolveCombat({ side: 'opp', entry }, { side: 'own', entry: unitTarget }));
+      if (unitTarget) await S(resolveCombat({ side: 'opp', entry }, { side: 'own', entry: unitTarget }, ig));
       else await S(resolveAttackOnOwn(entry, run));
       await pause(500);
     }
