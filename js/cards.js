@@ -262,14 +262,11 @@ const CARDS = [
   { id: 'card_050', number: 50, name: '深謀の斥候シエラ',
     tags: ['type_unit', 'color_white', 'race_human', 'cost_6plus', 'effect_haste'],
     cost: 7, atk: 5800, hp: 3300 },
-  // エーススペック「紅に咲く狂愛イリス」の進化前ユニット(コスト・ATK・HP・種族は仮の値。決まったら差し替える)
-  { id: 'card_072', number: 72, name: '一途な少女イリス',
-    tags: ['type_unit', 'color_black', 'race_human', 'cost_5'],
-    cost: 5, atk: 1500, hp: 2300 },
+  // エーススペック「紅に咲く狂愛イリス」(進化前は「一途な少女イリス」card_068)
   { id: 'card_073', number: 73, name: '紅に咲く狂愛イリス',
-    tags: ['type_ace', 'color_black', 'race_human', 'cost_6plus'],   // 種族は仮(決まったら差し替える)
+    tags: ['type_ace', 'color_black', 'race_human', 'race_obsession', 'cost_6plus'],   // 種族は進化前と同じにしている(仮。決まったら差し替える)
     cost: 8, atk: 4800, hp: 5200, hit: 2,
-    evolveFrom: 'card_072',
+    evolveFrom: 'card_068',
     enter: { lover: true },               // 登場時: 味方ユニット1体を愛人にして、ATKとHPを奪う(愛人のATKは0)
     attackTrigger: 'loverStrike',         // アタック時: 味方を1体破壊して、相手のユニット1体に能力を受けずに攻撃
     lore: { blessing: '離れぬ思い' },
