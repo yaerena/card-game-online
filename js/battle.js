@@ -3636,6 +3636,9 @@
         const chosen = el && candidates.find(c => elOf(c) === el);
         if (!chosen) return;
         event.stopPropagation(); event.preventDefault();
+        const swallow = (e) => { e.stopPropagation(); e.preventDefault(); };   // このあとのクリックで、召喚したカードの拡大表示が開かないようにする(pickBlocker と同じ)
+        window.addEventListener('click', swallow, true);
+        setTimeout(() => window.removeEventListener('click', swallow, true), 500);
         window.removeEventListener('pointerdown', onDown, true);
         marked.forEach(m => m.classList.remove('slot-pick'));
         hideOverlay();
