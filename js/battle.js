@@ -3035,35 +3035,12 @@
       { filter: 'brightness(1)' }, { filter: 'brightness(2.2)', offset: 0.25 }, { filter: 'brightness(1)' }
     ], { duration: 420 });
   }
-  // 狂愛イリス(card.attackTrigger === 'loverStrike'): アタック時、味方ユニット1体を破壊して、相手の場のユニット1体に、能力を受けずに攻撃できる
-  //   (挑発・守護などの制限や、アタックされたときの効果=チェーン・みちづれ を受けない)。選び直す・やめると、通常のアタックになる。戻り値: 攻撃先の要素 / null(通常のアタック)
-  async function loverStrikePick(entry) {
-    const allies = ['attack', 'standby'].flatMap(z => field[z]).filter(e => e && e !== entry);
-    const foes = ['attack', 'standby'].flatMap(z => oppField[z]).filter(Boolean);
-    if (!allies.length || !foes.length) return null;
-    const run = runId;
-    const ally = await pickBlocker('通常のアタックにする', { title: '「' + entry.card.name + '」の効果', note: '味方ユニットを1体破壊して、相手のユニット1体に、能力を受けずに攻撃できます。破壊する味方を選んでください。', list: allies });
-    if (!ally || run !== runId) return null;
-    const foe = await pickBlocker('やめる(通常のアタックにする)', { title: '「' + entry.card.name + '」の効果', note: '攻撃する相手のユニットを選んでください。挑発やアタックされたときの効果を受けません。', list: foes, side: 'opp' });
-    if (!foe || run !== runId) return null;   // ここでやめたら、味方は破壊しない
-    flashNote(entry.card.name + ' の効果: ' + ally.card.name + ' を破壊して、' + foe.card.name + ' に攻撃します');
-    await sleep(500);
-    await destroyUnit('own', ally);
-    if (run !== runId) return null;
-    if (!locate('own', entry)) { flashNote(entry.card.name + ' が場を離れたので、アタックは行われません'); return 'gone'; }   // 破壊した味方が愛人だと、イリスも場を離れる
-    if (!locate('opp', foe)) return null;
-    return fieldEl('opp', foe);
-  }
+  // 狂愛イリス(card.ignoreFoeAbilities): アタックは、常に相手の能力を受けない(チェーン・みちづれなどの、アタックされたときの効果が働かない)
   async function doAttack(el, entry, target, ig) {
     if (!canAttack(entry)) return;
     attacking = true;
     const run = runId;
-    if (entry.card.attackTrigger === 'loverStrike' && !ig) {
-      const t2 = await loverStrikePick(entry);
-      if (run !== runId) { attacking = false; return; }
-      if (t2 === 'gone') { attacking = false; updatePhaseUI(); return; }
-      if (t2) { target = t2; ig = true; el = fieldEl('own', entry) || el; }
-    }
+    if (entry.card.ignoreFoeAbilities) ig = true;
     if (pvp) { try { await pvpAttack(el, entry, target, ig); } finally { attacking = false; updatePhaseUI(); } return; }
     if (gameActive && cpuGame && oppChainSet && !ig) {   // CPUがセットしていたチェーンを、こちらのアタックに合わせて発動する(能力を受けないアタックでは、発動しない)
       attackNegated = false;
@@ -4461,21 +4438,7 @@
       let unitTarget = taunts.length ? taunts[Math.floor(Math.random() * taunts.length)] : guarded && units.length ? units[Math.floor(Math.random() * units.length)] : null;
       if (smart || (mid && Math.random() < 0.75)) { const pk = cpuPickAttack(entry); if (pk.skip) continue; unitTarget = pk.target; }
       else if (!unitTarget && (taunts.length || guarded)) continue;
-      let ig = false;
-      if (entry.card.attackTrigger === 'loverStrike') {   // 狂愛イリス: 味方を1体破壊して、こちらのユニット1体に、能力を受けずに攻撃する
-        const allies = ['attack', 'standby'].flatMap(z => oppField[z]).filter(e => e && e !== entry);
-        const foes = ['attack', 'standby'].flatMap(z => field[z]).filter(Boolean);
-        if (allies.length && foes.length) {
-          const fodder = allies.slice().sort((a, b) => cpuValue(a.card) - cpuValue(b.card))[0];
-          const foe = foes.slice().sort((a, b) => entryAtk(b) - entryAtk(a))[0];
-          flashNote('相手の' + entry.card.name + ' の効果: ' + fodder.card.name + ' を破壊して、' + foe.card.name + ' に攻撃します');
-          await S(pause(700));
-          await S(destroyUnit('opp', fodder));
-          if (!oppField.attack.includes(entry)) continue;
-          unitTarget = foe; ig = true;
-          el = fieldEl('opp', entry) || el;
-        }
-      }
+      const ig = !!entry.card.ignoreFoeAbilities;   // 狂愛イリス: 常に相手の能力を受けない
       const targetEl = unitTarget ? fieldEl('own', unitTarget) : lifePanel;
       attackNegated = false;
       if (!ig && chainSet && await offerChain(S, entry.card.name, unitTarget ? '「' + unitTarget.card.name + '」' : 'ライフ')) {
