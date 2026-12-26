@@ -267,6 +267,7 @@ const CARDS = [
     tags: ['type_ace', 'color_black', 'race_human', 'race_obsession', 'cost_6plus'],   // 種族は進化前と同じにしている(仮。決まったら差し替える)
     cost: 8, atk: 4800, hp: 5200, hit: 2,
     evolveFrom: 'card_068',
+    entrance: 'roseBloom',                // 登場演出: 赤い薔薇が開花する光のアニメ(ACE_ENTRANCES。images/魔法の赤い薔薇_開花アニメーション.gif)
     enter: { lover: true },               // 登場時: 味方ユニット1体を愛人にして、ATKとHPを奪う(愛人のATKは0)
     ignoreFoeAbilities: true,             // 常に相手の能力を受けない(アタックしたとき、相手のチェーンやみちづれなどが働かない)
     lore: { blessing: '離れぬ思い' },
@@ -971,7 +972,44 @@ function playSwordWings(stage, cx, cy, unit) {
   setTimeout(() => layer.remove(), tWrap + 1300);
 }
 
+// ===== GIFアニメの登場演出 =====
+// 黒い背景のGIFを、黒が透けるように(mix-blend-mode: screen)カードの上に重ねて、1回だけ再生する。
+// GIFは「ずっとくり返す」設定なので、毎回、読み込んだデータから新しい URL を作って、最初のコマから始めて、終わったら消す。
+// (同じ URL の GIF を何度も出すと、コマの位置がそろってしまって、途中から始まることがあるため)
+// ファイルがまだない・読み込めないときは、何も出さない(ゲームは止まらない)。
+const gifEffectBlobs = {};
+function loadGifEffect(src) {
+  if (!gifEffectBlobs[src]) {
+    gifEffectBlobs[src] = fetch(encodeURI(src))
+      .then(r => (r.ok ? r.blob() : null))
+      .catch(() => null)
+      .then(blob => { if (!blob) delete gifEffectBlobs[src]; return blob; });   // 失敗したら、次のときにもう一度読み込む
+  }
+  return gifEffectBlobs[src];
+}
+loadGifEffect('images/魔法の赤い薔薇_開花アニメーション.gif');
+
+//   opts.scale: GIFの横幅(カード1枚の長いほうの辺の何倍か。光が広がるので大きめ) / opts.aspect: 縦÷横 / opts.duration: 再生時間(ms)
+function playGifEffect(stage, cx, cy, unit, src, opts) {
+  loadGifEffect(src).then(blob => {
+    if (!blob) return;
+    const o = opts || {};
+    const W = unit * (o.scale || 3.4);
+    const H = W * (o.aspect || 388 / 435);
+    const T = o.duration || 1980;
+    const url = URL.createObjectURL(blob);
+    const img = document.createElement('img');
+    img.src = url;
+    img.style.cssText = 'position:absolute;left:' + cx + 'px;top:' + cy + 'px;width:' + W + 'px;height:' + H + 'px;transform:translate(-50%,-50%);z-index:85;pointer-events:none;mix-blend-mode:screen;opacity:0;';
+    stage.appendChild(img);
+    img.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: T + 100, fill: 'forwards' });
+    setTimeout(() => { img.remove(); URL.revokeObjectURL(url); }, T + 150);
+  });
+}
+
 const ACE_ENTRANCES = {
+  // 紅に咲く狂愛イリス: 赤い薔薇が開花する光のアニメ(images/魔法の赤い薔薇_開花アニメーション.gif)
+  roseBloom(stage, cx, cy, unit) { playGifEffect(stage, cx, cy, unit, 'images/魔法の赤い薔薇_開花アニメーション.gif', { scale: 3.4, aspect: 388 / 435, duration: 1980 }); },
   // 永劫の勇者ルーク: 光の剣(images/光の剣.png)がカードに突き刺さる
   swordWings(stage, cx, cy, unit) { playSwordWings(stage, cx, cy, unit); },
   // 暁光の英雄アルス: 赤い四方向の星の紋章(images/アルス紋章.png)が、光りながら浮かび上がる
