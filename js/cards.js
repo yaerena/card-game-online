@@ -989,18 +989,44 @@ function loadGifEffect(src) {
 }
 loadGifEffect('images/魔法の赤い薔薇、開花アニメーション.gif');
 
-//   opts.scale: GIFの横幅(カード1枚の長いほうの辺の何倍か。光が広がるので大きめ) / opts.aspect: 縦÷横 / opts.duration: 再生時間(ms)
+// GIFの再生を速くする(各コマの表示時間を、speed 倍の速さに書き換える)。
+// GIFは、コマごとの表示時間(100分の1秒の単位)をファイルの中に持っているので、その数字だけを書き換える。絵の部分は変えない。
+// (ブラウザは 20ms より短い時間を 100ms に直してしまうので、書き換えた後の時間は 2 以上にしてある)
+function speedUpGif(buffer, speed) {
+  const bytes = new Uint8Array(buffer.slice(0));
+  for (let i = 0; i < bytes.length - 7; i++) {
+    // コマの表示時間のブロック: 21 F9 04 [フラグ] [時間 下位] [時間 上位] [透明色] 00
+    if (bytes[i] === 0x21 && bytes[i + 1] === 0xF9 && bytes[i + 2] === 0x04 && bytes[i + 7] === 0x00) {
+      const delay = bytes[i + 4] | (bytes[i + 5] << 8);
+      const faster = Math.max(2, Math.round(delay / speed));
+      bytes[i + 4] = faster & 0xff;
+      bytes[i + 5] = (faster >> 8) & 0xff;
+      i += 7;
+    }
+  }
+  return bytes;
+}
+
+//   opts.scale   : GIFの横幅(カード1枚の長いほうの辺の何倍か。光が広がるので、カードより大きめ)
+//   opts.aspect  : 縦÷横
+//   opts.duration: 画面に出している時間(ms)
+//   opts.speed   : GIFの再生の速さ(2 なら2倍速。省略すると、もとのGIFのまま)
+//   opts.filter  : 色の調整(CSS の filter。例: 'saturate(1.8) brightness(0.85)' で、色を濃く・暗めにする)
 function playGifEffect(stage, cx, cy, unit, src, opts) {
-  loadGifEffect(src).then(blob => {
+  loadGifEffect(src).then(async blob => {
     if (!blob) return;
     const o = opts || {};
+    let use = blob;
+    if (o.speed && o.speed !== 1) {
+      try { use = new Blob([speedUpGif(await blob.arrayBuffer(), o.speed)], { type: 'image/gif' }); } catch (e) { use = blob; }   // 書き換えに失敗したら、もとの速さで出す
+    }
     const W = unit * (o.scale || 3.4);
     const H = W * (o.aspect || 388 / 435);
     const T = o.duration || 1980;
-    const url = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(use);
     const img = document.createElement('img');
     img.src = url;
-    img.style.cssText = 'position:absolute;left:' + cx + 'px;top:' + cy + 'px;width:' + W + 'px;height:' + H + 'px;transform:translate(-50%,-50%);z-index:85;pointer-events:none;mix-blend-mode:screen;opacity:0;';
+    img.style.cssText = 'position:absolute;left:' + cx + 'px;top:' + cy + 'px;width:' + W + 'px;height:' + H + 'px;transform:translate(-50%,-50%);z-index:85;pointer-events:none;mix-blend-mode:screen;opacity:0;' + (o.filter ? 'filter:' + o.filter + ';' : '');
     stage.appendChild(img);
     img.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: T + 100, fill: 'forwards' });
     setTimeout(() => { img.remove(); URL.revokeObjectURL(url); }, T + 150);
@@ -1009,7 +1035,8 @@ function playGifEffect(stage, cx, cy, unit, src, opts) {
 
 const ACE_ENTRANCES = {
   // 紅に咲く狂愛イリス: 赤い薔薇が開花する光のアニメ(images/魔法の赤い薔薇、開花アニメーション.gif)
-  roseBloom(stage, cx, cy, unit) { playGifEffect(stage, cx, cy, unit, 'images/魔法の赤い薔薇、開花アニメーション.gif', { scale: 3.4, aspect: 388 / 435, duration: 1980 }); },
+  //   もとのGIFは約2秒 → 2倍速にして約1秒。大きさは、カードの2.2倍。色は、濃く(saturate)・すこし暗め(brightness)にしている。
+  roseBloom(stage, cx, cy, unit) { playGifEffect(stage, cx, cy, unit, 'images/魔法の赤い薔薇、開花アニメーション.gif', { scale: 2.2, aspect: 388 / 435, duration: 990, speed: 2, filter: 'saturate(1.9) contrast(1.15) brightness(0.85)' }); },
   // 永劫の勇者ルーク: 光の剣(images/光の剣.png)がカードに突き刺さる
   swordWings(stage, cx, cy, unit) { playSwordWings(stage, cx, cy, unit); },
   // 暁光の英雄アルス: 赤い四方向の星の紋章(images/アルス紋章.png)が、光りながら浮かび上がる
