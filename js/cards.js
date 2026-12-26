@@ -267,7 +267,7 @@ const CARDS = [
     tags: ['type_ace', 'color_black', 'race_human', 'race_obsession', 'cost_6plus'],   // 種族は進化前と同じにしている(仮。決まったら差し替える)
     cost: 8, atk: 4800, hp: 5200, hit: 2,
     evolveFrom: 'card_068',
-    entrance: 'roseBloom',                // 登場演出: 赤い薔薇が開花する光のアニメ(ACE_ENTRANCES。images/魔法の赤い薔薇_開花アニメーション.gif)
+    entrance: 'roseBloom',                // 登場演出: 赤い薔薇が開花する光のアニメ(ACE_ENTRANCES。images/魔法の赤い薔薇、開花アニメーション.gif)
     enter: { lover: true },               // 登場時: 味方ユニット1体を愛人にして、ATKとHPを奪う(愛人のATKは0)
     ignoreFoeAbilities: true,             // 常に相手の能力を受けない(アタックしたとき、相手のチェーンやみちづれなどが働かない)
     lore: { blessing: '離れぬ思い' },
@@ -987,7 +987,7 @@ function loadGifEffect(src) {
   }
   return gifEffectBlobs[src];
 }
-loadGifEffect('images/魔法の赤い薔薇_開花アニメーション.gif');
+loadGifEffect('images/魔法の赤い薔薇、開花アニメーション.gif');
 
 //   opts.scale: GIFの横幅(カード1枚の長いほうの辺の何倍か。光が広がるので大きめ) / opts.aspect: 縦÷横 / opts.duration: 再生時間(ms)
 function playGifEffect(stage, cx, cy, unit, src, opts) {
@@ -1008,8 +1008,8 @@ function playGifEffect(stage, cx, cy, unit, src, opts) {
 }
 
 const ACE_ENTRANCES = {
-  // 紅に咲く狂愛イリス: 赤い薔薇が開花する光のアニメ(images/魔法の赤い薔薇_開花アニメーション.gif)
-  roseBloom(stage, cx, cy, unit) { playGifEffect(stage, cx, cy, unit, 'images/魔法の赤い薔薇_開花アニメーション.gif', { scale: 3.4, aspect: 388 / 435, duration: 1980 }); },
+  // 紅に咲く狂愛イリス: 赤い薔薇が開花する光のアニメ(images/魔法の赤い薔薇、開花アニメーション.gif)
+  roseBloom(stage, cx, cy, unit) { playGifEffect(stage, cx, cy, unit, 'images/魔法の赤い薔薇、開花アニメーション.gif', { scale: 3.4, aspect: 388 / 435, duration: 1980 }); },
   // 永劫の勇者ルーク: 光の剣(images/光の剣.png)がカードに突き刺さる
   swordWings(stage, cx, cy, unit) { playSwordWings(stage, cx, cy, unit); },
   // 暁光の英雄アルス: 赤い四方向の星の紋章(images/アルス紋章.png)が、光りながら浮かび上がる
