@@ -309,8 +309,8 @@ const CARDS = [
   { id: 'card_053', number: 53, name: '冥灯の墓守',
     tags: ['type_unit', 'color_black', 'race_ghost', 'cost_3'],
     cost: 3, atk: 600, hp: 600,
-    enter: { graveRaceBuff: { race: 'race_ghost', atk: 150, hp: 150 } },
-    text: '登場時、墓地のゴーストのカード1枚につき、ATK+150、HP+150する。',
+    graveRacePer: { race: 'race_ghost', atk: 150, hp: 150 },   // 自分の墓地のゴースト1枚につき、ATK+150・HP+150(墓地の枚数に合わせて、いつも変わる)
+    text: '自分の墓地にあるゴーストのカード1枚につき、ATK+150、HP+150する。',
     image: 'images/冥灯の墓守.png' },
   { id: 'card_054', number: 54, name: '墓標',
     tags: ['type_unit', 'color_black', 'race_ghost', 'cost_4', 'effect_taunt'],

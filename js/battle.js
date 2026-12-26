@@ -65,7 +65,7 @@
     const cls = (now, base) => now > base ? 'up' : now < base ? 'down' : '';
     box.innerHTML = '<span class="' + cls(atk, baseAtk) + '">ATK ' + atk + '</span><i class="sep">/</i><span class="' + cls(hp, baseHp) + '">HP ' + hp + '</span>';
   }
-  const entryMaxHp = (entry) => cardHp(entry.card) + (entry.hpPerm || 0) + (entry.weapons || []).reduce((n, w) => n + (w.hpBonus || 0), 0);   // hpPerm: 冥灯の墓守など、登場時に上がるHP
+  const entryMaxHp = (entry) => cardHp(entry.card) + perGraveHp(entry) + (entry.hpPerm || 0) + (entry.weapons || []).reduce((n, w) => n + (w.hpBonus || 0), 0);   // hpPerm: 冥灯の墓守など、登場時に上がるHP
   const entryHp = (entry) => Math.max(0, entryMaxHp(entry) - (entry.damage || 0));
   // 「希望」など: 場にいる自分以外の特定種族ユニット1体につきATK上昇(card.atkPerOther = { race, per })
   const sideOfEntry = (entry) => ['own', 'opp'].find(sd => ['attack', 'standby'].some(z => fieldOf(sd)[z].includes(entry)));
@@ -75,8 +75,15 @@
     const n = ['attack', 'standby'].flatMap(z => fieldOf(sd)[z]).filter(e => e && e !== entry && getCardType(e.card) === 'normal' && (e.card.tags || []).includes(r.race)).length;
     return n * r.per;
   }
+  // 冥灯の墓守など(card.graveRacePer = { race, atk, hp }): 自分の墓地にいる、その種族のカード1枚につき、ATK・HPが上がる(墓地の枚数に合わせて、いつも変わる)
+  function graveRaceCount(entry) {
+    const r = entry.card.graveRacePer, sd = r && sideOfEntry(entry);
+    return sd ? (sd === 'own' ? ownGrave : oppGrave).filter(c => (c.tags || []).includes(r.race)).length : 0;
+  }
+  const perGraveAtk = (entry) => entry.card.graveRacePer ? graveRaceCount(entry) * (entry.card.graveRacePer.atk || 0) : 0;
+  const perGraveHp = (entry) => entry.card.graveRacePer ? graveRaceCount(entry) * (entry.card.graveRacePer.hp || 0) : 0;
   const originsOf = (entry) => (entry.under || []).filter(u => u.isOrigin);   // 下に装備されたオリジン(裏向きのアニマ)も、ATKなどを上げる
-  const entryAtk = (entry) => entry.atkZero ? 0 : Math.max(0, cardAtk(entry.card) + perOtherAtk(entry) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponAtk(w), 0) + (entry.atkBoost || 0) + (entry.atkTurnBoost || 0) + (entry.atkPerm || 0));   // (愛人 entry.atkZero は、ずっとATK 0。ATKは、ウェポンで下がっても0未満にならない) atkTurnBoost: 闘志の角笛(自分のターン終了時に消える)。atkBoost: スペルによる一時的な上昇(次の自分のターンのスタンドフェイズで消える)
+  const entryAtk = (entry) => entry.atkZero ? 0 : Math.max(0, cardAtk(entry.card) + perOtherAtk(entry) + perGraveAtk(entry) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponAtk(w), 0) + (entry.atkBoost || 0) + (entry.atkTurnBoost || 0) + (entry.atkPerm || 0));   // (愛人 entry.atkZero は、ずっとATK 0。ATKは、ウェポンで下がっても0未満にならない) atkTurnBoost: 闘志の角笛(自分のターン終了時に消える)。atkBoost: スペルによる一時的な上昇(次の自分のターンのスタンドフェイズで消える)
   const entryHit = (entry) => entry.card.noLifeDamage ? 0 : cardHit(entry.card) + (entry.weapons || []).concat(originsOf(entry)).reduce((n, w) => n + weaponHit(w), 0);
   // カードの絵・能力の文字: 絵(card.image)があれば絵を、なければ名前とコストを表示し、名前の下に能力(card.text)を文字で書く
   // 効果: 速効(召喚酔いを受けない) / 守護(アタックラインにいる間、相手はライフにアタックできない) / 挑発(アタックラインにいる間、相手はこのカード以外を攻撃対象にできない)
@@ -824,7 +831,6 @@
     if (e.peekOppHand) await enterPeekHand(side, card);
     if (e.curse) await enterCurse(side, card);
     if (e.destroyAtkMax) await enterDestroyAtk(side, card, e.destroyAtkMax);
-    if (e.graveRaceBuff) await enterGraveBuff(side, card, e.graveRaceBuff);
     if (e.heal) await enterHeal(side, card, e.heal);
     if (e.healFull) await enterHealFull(side, card, e.healFull);
     if (e.lover) await enterLover(side, card);
@@ -953,18 +959,6 @@
       if (picked.length) flashNote((side === 'own' ? '' : '相手の') + card.name + ' の効果: マナ ' + picked.length + ' 枚が、次のターン終了まで使えません');
     }
     await sleep(500);
-  }
-  // 登場時、墓地の特定の種族のカード1枚につき、ATKとHPが上がる(enter.graveRaceBuff: { race, atk, hp })
-  async function enterGraveBuff(side, card, spec) {
-    const entry = ['attack', 'standby'].flatMap(z => fieldOf(side)[z]).find(e => e && e.card === card);
-    const n = (side === 'own' ? ownGrave : oppGrave).filter(c => (c.tags || []).includes(spec.race)).length;
-    if (!entry || !n) return;
-    entry.atkPerm = (entry.atkPerm || 0) + n * (spec.atk || 0);
-    entry.hpPerm = (entry.hpPerm || 0) + n * (spec.hp || 0);
-    floatHeal(entry, 0, side, 'ATK +' + n * (spec.atk || 0) + ' / HP +' + n * (spec.hp || 0));
-    flashNote((side === 'own' ? '' : '相手の') + card.name + ' の効果: 墓地に ' + n + ' 枚いるので、ATK +' + n * (spec.atk || 0) + '、HP +' + n * (spec.hp || 0));
-    if (side === 'own') renderField(); else renderOppField();
-    await sleep(600);
   }
   // 登場時の回復(enter.heal: 回復量)。自分は、回復するユニットを自分で選ぶ(ダメージを受けているユニットだけ選べる。最大HP以上は回復しない)。
   // 相手(CPU)は、いちばんダメージを受けているユニットを回復する
@@ -2334,7 +2328,7 @@
     return {
       h: handCards.length, dk: ownDeck.length, lf: ownLife.length,
       mn: manaCards.map(m => ({ c: cardPack(m.card), t: m.tapped ? 1 : 0, l: m.locked ? 1 : 0, q: m.quick ? 1 : 0, cu: m.cursed ? 1 : 0 })),
-      et: ether, ah: animaHome ? 1 : 0, g: ownGrave.length ? cardPack(ownGrave[ownGrave.length - 1]) : null, gn: ownGrave.length, ch: chainSet ? 1 : 0,
+      et: ether, ah: animaHome ? 1 : 0, g: ownGrave.length ? cardPack(ownGrave[ownGrave.length - 1]) : null, gn: ownGrave.length, gr: ownGrave.filter(c => (c.tags || []).includes('race_ghost')).length, ch: chainSet ? 1 : 0,
       f: { attack: field.attack.map(ent), standby: field.standby.map(ent) }
     };
   }
@@ -2443,7 +2437,8 @@
     if (s.lf !== oppLife.length) { oppLife = new Array(s.lf).fill(null).map(() => ({})); oppLifeN = s.lf; renderLife(s.lf, 'oppLife', null); }
     if (s.et !== oppEther || !!s.ah !== oppAnimaHome) { oppEther = s.et; oppAnimaHome = !!s.ah; renderEther(); }
     if (pvp.revealed && pvp.lastAh !== s.ah) { pvp.lastAh = s.ah; fillAnimaSlot(document.getElementById('oppAnima'), s.ah ? animaOf(1) : null, false); }
-    if (s.gn !== oppGrave.length) { oppGrave = new Array(s.gn).fill(null).map(() => ({})); renderPile(document.getElementById('oppGravePile'), OPP_PILE_LOOK, s.g ? cardUnpack(s.g) : undefined); }
+    const ghostN = s.gr || 0;   // 相手の墓地のゴーストの枚数(冥灯の墓守の計算用。中身は見せない)
+    if (s.gn !== oppGrave.length || oppGrave.filter(c => c.tags).length !== ghostN) { oppGrave = new Array(s.gn).fill(null).map((_, i) => i < ghostN ? { tags: ['race_ghost'] } : {}); renderPile(document.getElementById('oppGravePile'), OPP_PILE_LOOK, s.g ? cardUnpack(s.g) : undefined); }
     const had = !!oppChainSet;
     if (s.ch && !had) { oppChainSet = { hidden: true, name: '?' }; renderChain('oppChainSlot'); }
     else if (!s.ch && had) {   // 相手がチェーンを発動したときは、発動の演出が終わるまで、セットしたカードを置いたまま見せる
@@ -3124,6 +3119,7 @@
       oppGrave.push(card);
       renderPile(document.getElementById('oppGravePile'), OPP_PILE_LOOK, card);   // 相手の墓地の枚数は見せない
     }
+    graveBuffRefresh();
   }
   // side のライフを hit 枚ぶん減らし、減ったカードを順に処理する
   async function damageLife(side, hit, run) {
@@ -3212,6 +3208,15 @@
     if (freed) flashNote(freed.name + ' の封印が解けました');
   }
   // 墓地からカードを取り除く(枚数の表示も更新する)
+  // 墓地の枚数が変わったら、墓地の枚数でATK・HPが変わるユニット(冥灯の墓守)の表示を描き直す。HPが0以下になったら破壊する
+  function graveBuffRefresh() {
+    ['own', 'opp'].forEach(sd => {
+      const us = ['attack', 'standby'].flatMap(z => fieldOf(sd)[z]).filter(e => e && e.card.graveRacePer);
+      if (!us.length) return;
+      if (sd === 'own') renderField(); else renderOppField();
+      us.filter(e => entryHp(e) <= 0).forEach(e => destroyUnit(sd, e));
+    });
+  }
   function removeFromGrave(side, card) {
     if (side === 'own') {
       const i = ownGrave.indexOf(card); if (i >= 0) ownGrave.splice(i, 1);
@@ -3220,6 +3225,7 @@
     } else {
       const i = oppGrave.indexOf(card); if (i >= 0) oppGrave.splice(i, 1);
     }
+    graveBuffRefresh();
   }
   // 墓地から1枚を選んで、レスト状態でマナゾーンに置く(魔力回収の護符)。発動したカード自身は選べない。
   // 相手のCPUはサポートを発動しないので、いまは自分の側だけ
