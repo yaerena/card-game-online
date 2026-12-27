@@ -263,9 +263,27 @@
       none.addEventListener('click', () => finish(null));
     });
   }
+  // 行き過ぎた愛: 破壊したユニットの能力を、別のユニットに引き継ぐ。引き継ぐのは、効果キーワード(挑発・守護・狙撃・速攻)と、退場時・エンドフェイズ時などの、持続する能力
+  //   (登場時の効果と生贄は引き継がない)。entry.card を、能力を足したコピーに差し替える(コピーの元のカードは、非表示の _base に持つ)
+  const INHERIT_KEYS = ['lifesteal', 'noLifeDamage', 'doubleVsDamaged', 'trickster', 'endPhase', 'onDestroy', 'onDestroyedByUnit', 'passive', 'atkPerOther', 'graveRacePer', 'ignoreFoeAbilities'];
+  const INHERIT_TAGS = ['effect_taunt', 'effect_guard', 'effect_snipe', 'effect_haste'];
+  const baseCardOf = (card) => card._base || card;
+  function inheritAbilities(entry, srcCard) {
+    const src = srcCard;
+    const base = baseCardOf(entry.card);
+    const copy = Object.assign({}, entry.card);
+    Object.defineProperty(copy, '_base', { value: base, enumerable: false });
+    INHERIT_KEYS.forEach(k => {
+      if (src[k] == null) return;
+      if (typeof src[k] === 'object' && typeof copy[k] === 'object' && copy[k]) copy[k] = Object.assign({}, src[k], copy[k]);
+      else if (copy[k] == null) copy[k] = typeof src[k] === 'object' ? Object.assign({}, src[k]) : src[k];
+    });
+    copy.tags = (copy.tags || []).concat(INHERIT_TAGS.filter(t => (src.tags || []).includes(t) && !(copy.tags || []).includes(t)));
+    entry.card = copy;
+  }
   async function preChoose(card, ctx) {
     const c = card.onCast || {};
-    if (!(c.turnAtk || c.bounce || c.shift || c.sacDraw || c.trashDraw || c.manaSwap || c.lifeSwap || c.lockOpp || c.manaToGraveThenGraveToHand)) return true;
+    if (!(c.turnAtk || c.bounce || c.shift || c.sacDraw || c.trashDraw || c.manaSwap || c.lifeSwap || c.lockOpp || c.manaToGraveThenGraveToHand || c.inheritAbilities)) return true;
     busy = true; updateDevButtons();
     const t = '「' + card.name + '」: ';
     try {
@@ -273,6 +291,12 @@
       const unit = (title, note, list, side) => pickBlocker('使わない', { title: t + title, note, list, side });
       if (c.turnAtk) { ctx.unit = await unit('ATKを上げるユニットを選んでください', 'ATK+' + c.turnAtk.amount + '(自分のターン終了時まで)。', ownUnits()); if (!ctx.unit) return false; }
       if (c.bounce) { ctx.unit = await unit('手札に戻すユニットを選んでください', '光っているユニットをタップします。', ownUnits()); if (!ctx.unit) return false; }
+      if (c.inheritAbilities) {   // 行き過ぎた愛: 破壊するユニット → 能力を引き継ぐユニット(別のユニット)の順に選ぶ
+        ctx.unit = await unit('破壊するユニットを選んでください', 'このユニットを破壊して、持っている能力を、次に選ぶユニットに引き継ぎます。', ownUnits());
+        if (!ctx.unit) return false;
+        ctx.unit2 = await unit('能力を引き継ぐユニットを選んでください', '「' + ctx.unit.card.name + '」の能力(挑発などの効果、退場時・エンドフェイズ時の効果)を、場にいる間ずっと引き継ぎます。', ownUnits().filter(e => e !== ctx.unit));
+        if (!ctx.unit2) return false;
+      }
       if (c.sacDraw) { ctx.unit = await unit('破壊するユニットを選んでください', '破壊して、' + c.sacDraw.draw + '枚ドローします。', ownUnits()); if (!ctx.unit) return false; }
       if (c.lockOpp) { ctx.unit = await unit('移動不可にする相手のユニットを選んでください', '次の相手のターン終了まで、自主的な移動ができなくなります。', ['attack', 'standby'].flatMap(z => oppField[z]).filter(Boolean), 'opp'); if (!ctx.unit) return false; }
       if (c.shift) {
@@ -373,6 +397,22 @@
         await wait(500);
       }
       await drawCards('own', card, c.trashDraw.draw, wait);
+    }
+    if (c.inheritAbilities) {
+      const src = ctx.unit, dst = ctx.unit2;
+      const alive = (u) => u && ['attack', 'standby'].some(z => field[z].includes(u));
+      if (!alive(src) || !alive(dst)) { flashNote(card.name + ' の効果: 対象のユニットがいなくなりました'); return; }
+      const srcCard = src.card, dstName = dst.card.name;
+      flashNote(card.name + ' の効果: ' + srcCard.name + ' を破壊して、能力を ' + dstName + ' に引き継ぎます');
+      await wait(500);
+      const saved = (await destroyUnit('own', src)) === false;   // 不滅などで、破壊されなかったときは、引き継がない
+      if (saved) { flashNote(srcCard.name + ' は破壊されなかったので、能力は引き継がれません'); return; }
+      if (!alive(dst)) { flashNote(dstName + ' が場を離れたので、能力は引き継がれません'); return; }
+      inheritAbilities(dst, srcCard);
+      renderField();
+      floatHeal(dst, 0, 'own', '能力を引き継いだ');
+      flashNote(dstName + ' は、' + srcCard.name + ' の能力を引き継ぎました');
+      await wait(700);
     }
     if (c.search) await searchDeckByCost(card, c.search, wait);
     if (c.manaSwap) {
@@ -586,7 +626,7 @@
       exiles.forEach(g => removeFromGrave('own', g));
       flashNote('墓地から「' + CARDS.find(c => c.id === x.id).name + '」を' + x.n + '体、除外しました');
     } else await aceCutin(card);   // 画面いっぱいに、固有演出つきで登場
-    field[zone][index] = { card, rested: old.rested, sick: newSick(card), damage: 0, weapons: old.weapons || [], under: [old.card].concat(old.under || []) };
+    field[zone][index] = { card, rested: old.rested, sick: newSick(card), damage: 0, weapons: old.weapons || [], under: [baseCardOf(old.card)].concat(old.under || []) };
     renderField({ zone, index, ace: !card.evolveUnit });
     missionCount('summon');
     flashNote(old.card.name + ' が ' + card.name + ' に進化しました');
@@ -1407,6 +1447,7 @@
     if ((c.trashDraw || c.manaSwap || c.lifeSwap) && !others.length) return '手札にほかのカードがないため、使えません';
     if ((c.manaSwap || c.manaToGraveThenGraveToHand) && !manaCards.length) return 'マナゾーンにカードがないため、使えません';
     if (c.lifeSwap && !ownLife.length) return 'ライフがないため、使えません';
+    if (c.inheritAbilities && units.length < 2) return '自分の場にユニットが2体以上いないため、使えません';
     if (c.lockOpp && !['attack', 'standby'].some(z => oppField[z].some(Boolean))) return '相手の場にユニットがいないため、使えません';
     if (card.heal && !units.some(e => (e.damage || 0) > 0)) return '回復できるユニットがいないため、使えません';
     return null;
@@ -3097,6 +3138,7 @@
     });
   }
   function cardToHand(side, card) {
+    card = baseCardOf(card);
     if (side === 'own') {
       handCards.push(card);
       renderHand();
@@ -3110,6 +3152,7 @@
     updateDevButtons();
   }
   function cardToGrave(side, card) {
+    card = baseCardOf(card);   // 能力を引き継いだユニットも、墓地には元のカードとして置く
     if (side === 'own') {
       ownGrave.push(card);
       pvpTouch();
@@ -3357,6 +3400,7 @@
   }
   // 破壊されたカードを、墓地ではなくマナゾーンへ、レスト状態で置く。次のスタンドフェイズでスタンドに戻る
   function sendToMana(side, card) {
+    card = baseCardOf(card);
     if (!manaOk(card)) { cardToGrave(side, card); return; }   // エーススペックはマナに置けないので、墓地へ
     if ((side === 'own' ? manaCards : oppMana).length >= MANA_MAX) { cardToGrave(side, card); flashNote('マナゾーンがいっぱいなので、' + card.name + ' は墓地へ置かれました'); return; }
     if (side === 'own') { manaCards.push({ card, tapped: true, locked: false }); renderMana(); }
@@ -3429,7 +3473,7 @@
     if (side === 'own' && getCardType(entry.card) === 'anima') { animaHome = true; refreshOwnAnima(); }   // アニマは、破壊されるとアニマゾーンへ戻る
     else if (side === 'own' && getCardType(entry.card) === 'ace') sealAce(entry.card);                     // エーススペックは、封印されて手札へ戻る
     else if (side === 'opp' && cpuGame && getCardType(entry.card) === 'anima') { oppAnimaHome = true; refreshOppAnima(); }
-    else if (side === 'opp' && cpuGame && getCardType(entry.card) === 'ace') { oppHandCards.push(Object.assign({}, entry.card, { sealed: SEAL_TURNS })); oppHandN = oppHandCards.length; renderOppHand(oppHandN); }
+    else if (side === 'opp' && cpuGame && getCardType(entry.card) === 'ace') { oppHandCards.push(Object.assign({}, baseCardOf(entry.card), { sealed: SEAL_TURNS })); oppHandN = oppHandCards.length; renderOppHand(oppHandN); }
     else if (entry.card.onDestroy && entry.card.onDestroy.toMana) sendToMana(side, entry.card);   // 破壊されたとき、マナゾーンに置かれるカード
     else cardToGrave(side, entry.card);
     (entry.weapons || []).concat(entry.under || []).forEach(w => {   // 下に入っていたウェポン・進化前ユニットは墓地へ(オリジンになっていたアニマは、アニマゾーンへ)
