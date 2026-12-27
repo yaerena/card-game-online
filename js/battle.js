@@ -670,7 +670,7 @@
   // 通常のウェポンは、エーススペックには装備できない
   function raceLabel(id) { for (const g of TAG_GROUPS) { const t = g.tags.find(t => t.id === id); if (t) return t.label; } return id; }
   function canEquip(card, entry) {
-    return !!entry && getCardType(entry.card) !== 'ace' && !(entry.weapons || []).length
+    return !!entry && !card.pairEquip && getCardType(entry.card) !== 'ace' && !(entry.weapons || []).length   // pairEquip(エンゲージリング)は、2枚同時の装備ができるまで、単体では装備できない
       && (!card.equipRace || (entry.card.tags || []).includes(card.equipRace));   // 装備できる種族が決まっているウェポンは、その種族だけ
   }
   function weaponTarget(under, card) {
