@@ -370,9 +370,18 @@
       if (type === 'anima') { animaHome = true; refreshOwnAnima(); }                       // アニマは、アニマゾーンへ戻る
       else if (handCards.length < MAX_HAND) cardToHand('own', unit.card);
       else { cardToGrave('own', unit.card); flashNote('手札がいっぱいなので、' + unit.card.name + ' は墓地へ置かれました'); }
-      (unit.weapons || []).concat(unit.under || []).forEach(w => {                            // 下に入っていたカードは墓地へ
-        if (w.isOrigin) { animaHome = true; refreshOwnAnima(); } else cardToGrave('own', w);
+      const mate = unit.engaged;
+      if (mate) { unit.engaged = null; mate.engaged = null; }
+      (unit.weapons || []).concat(unit.under || []).forEach(w => {                            // 下に入っていたカードは墓地へ(エンゲージリングは、ユニットと一緒に手札へ戻る)
+        if (w.isOrigin) { animaHome = true; refreshOwnAnima(); }
+        else if (w.pairEquip && mate && handCards.length < MAX_HAND) cardToHand('own', w);
+        else cardToGrave('own', w);
       });
+      if (mate && alive(mate)) {                                                            // 相方は、相方がいなくなったので破壊される
+        flashNote('エンゲージリングの絆: ' + mate.card.name + ' は相方がいなくなったので、破壊されます');
+        await wait(600);
+        await destroyUnit('own', mate);
+      }
       renderField(); updateDevButtons();
       flashNote(unit.card.name + ' を手札に戻しました');
       await wait(600);
@@ -627,6 +636,7 @@
       flashNote('墓地から「' + CARDS.find(c => c.id === x.id).name + '」を' + x.n + '体、除外しました');
     } else await aceCutin(card);   // 画面いっぱいに、固有演出つきで登場
     field[zone][index] = { card, rested: old.rested, sick: newSick(card), damage: 0, weapons: old.weapons || [], under: [baseCardOf(old.card)].concat(old.under || []) };
+    if (old.engaged) { field[zone][index].engaged = old.engaged; old.engaged.engaged = field[zone][index]; }   // エンゲージリングの絆は、進化しても続く
     renderField({ zone, index, ace: !card.evolveUnit });
     missionCount('summon');
     flashNote(old.card.name + ' が ' + card.name + ' に進化しました');
@@ -669,16 +679,48 @@
   // ウェポンを場のユニットに重ねて置くと、そのユニットの下に入り、書かれた分だけ能力値が上がる
   // 通常のウェポンは、エーススペックには装備できない
   function raceLabel(id) { for (const g of TAG_GROUPS) { const t = g.tags.find(t => t.id === id); if (t) return t.label; } return id; }
+  // エンゲージリング(card.pairEquip): 手札にリングが2枚あって、装備できる愛執が自分の場に2体以上いるときだけ、2枚同時に装備できる
+  const ringReady = (card) => handCards.filter(c => c.id === card.id).length >= 2
+    && ['attack', 'standby'].flatMap(z => field[z]).filter(e => e && basicEquip(card, e)).length >= 2;
+  const basicEquip = (card, entry) => !!entry && getCardType(entry.card) !== 'ace' && !(entry.weapons || []).length
+    && (!card.equipRace || (entry.card.tags || []).includes(card.equipRace));   // 装備できる種族が決まっているウェポンは、その種族だけ
   function canEquip(card, entry) {
-    return !!entry && !card.pairEquip && getCardType(entry.card) !== 'ace' && !(entry.weapons || []).length   // pairEquip(エンゲージリング)は、2枚同時の装備ができるまで、単体では装備できない
-      && (!card.equipRace || (entry.card.tags || []).includes(card.equipRace));   // 装備できる種族が決まっているウェポンは、その種族だけ
+    if (card.pairEquip) return ringReady(card) && basicEquip(card, entry);
+    return basicEquip(card, entry);
   }
   function weaponTarget(under, card) {
     const slot = under.closest('#bfAttack .bf-slot.filled, #bfStandby .bf-slot.filled');
     const entry = slot && field[slot.dataset.zone][Number(slot.dataset.index)];
     return card ? (canEquip(card, entry) ? slot : null) : (entry && getCardType(entry.card) !== 'ace' && !(entry.weapons || []).length ? slot : null);   // ウェポンは、ユニット1体につき1枚まで
   }
+  // エンゲージリング: 1枚目を落とした愛執と、2枚目の愛執(自分で選ぶ)に、2枚同時に装備する。コストは2枚分(12)
+  async function equipPair(card, zone, index) {
+    const a = field[zone][index];
+    const reset = () => { draggedFrom.cardId = null; draggedFrom.card = null; screen.classList.remove('bf-dropping'); renderHand(); };
+    const other = handCards.find(c => c.id === card.id && c !== card);
+    if (!a || !other) { reset(); return; }
+    const pseudo = Object.assign({}, card, { cost: cardCost(card) * 2 });   // 2枚分のコスト
+    if (!payCost(pseudo, true)) { payCost(pseudo); reset(); return; }
+    busy = true; updateDevButtons();
+    let b = null;
+    try {
+      b = await pickBlocker('やめる', { title: '「' + card.name + '」: もう1体の「愛執」を選んでください', note: '2枚同時に装備します(コスト' + pseudo.cost + ')。' + a.card.name + ' と、あと1体を選びます。', list: ['attack', 'standby'].flatMap(z => field[z]).filter(e => e && e !== a && basicEquip(card, e)) });
+    } finally { busy = false; updateDevButtons(); }
+    if (!b || !payCost(pseudo)) { reset(); return; }
+    handCards = handCards.filter(c => c !== card && c !== other);
+    a.weapons = (a.weapons || []).concat(card);
+    b.weapons = (b.weapons || []).concat(other);
+    a.engaged = b; b.engaged = a;
+    reset();
+    updateDevButtons();
+    renderField();
+    const loc = (e) => locate('own', e);
+    await Promise.all([a, b].map((e, i) => { const l = loc(e); return l ? slideWeaponUnder(l.zone, l.index, i ? other : card, (e.under || []).length + e.weapons.length) : null; }));
+    renderField();
+    flashNote(a.card.name + ' と ' + b.card.name + ' に、' + card.name + ' を装備しました(ATK・HPが ' + weaponLabel(card) + ')');
+  }
   function equipWeapon(card, zone, index) {
+    if (card.pairEquip) return equipPair(card, zone, index);
     const entry = field[zone][index];
     if (!entry || getCardType(entry.card) === 'ace' || !canSummon() || !handCards.includes(card)) return;
     if (card.equipRace && !(entry.card.tags || []).includes(card.equipRace)) { flashNote(card.name + ' は ' + raceLabel(card.equipRace) + ' にしか装備できません'); return; }
@@ -1035,6 +1077,16 @@
     floatHeal(iris, 0, side, 'ATK +' + atk + ' / HP +' + hp);
     flashNote(who + lover.card.name + ' が愛人になりました。' + card.name + ' のATK +' + atk + '、HP +' + hp);
     await sleep(900);
+  }
+  // エンゲージリングの絆: 片方が破壊されたら、もう片方も破壊される(リングも一緒に墓地へ)。破壊以外で場を離れたときは、離れた方は手札に戻り、もう片方は破壊される(bounceUnitEngaged)
+  async function breakEngaged(side, entry) {
+    const mate = entry.engaged;
+    if (!mate) return;
+    entry.engaged = null; mate.engaged = null;
+    if (!locate(side, mate)) return;
+    flashNote((side === 'own' ? '' : '相手の') + 'エンゲージリングの絆: ' + mate.card.name + ' も、一緒に破壊されます');
+    await sleep(600);
+    await destroyUnit(side, mate);
   }
   // 愛人と狂愛イリスは、どちらかが場を離れると、もう一方も一緒に場を離れる(破壊ではなく、場を離れるだけなので「破壊されたとき」の効果は働かない)
   async function leaveWithMate(side, entry) {
@@ -3482,6 +3534,7 @@
     if (side === 'own') renderField(); else renderOppField();
     if (entry.card.onDestroy && entry.card.onDestroy.summonToken) await summonTokens(side, entry.card.onDestroy.summonToken, sleep);   // 退場時に、トークンを召喚する
     await leaveWithMate(side, entry);   // 愛人の絆: 一緒に場を離れる
+    await breakEngaged(side, entry);    // エンゲージリングの絆: 片方が破壊されたら、もう片方も破壊される
     updateDevButtons();
   }
   // ユニット同士の戦闘: 攻撃側が、攻撃先にATK分のダメージを与える。
@@ -4291,6 +4344,7 @@
           continue;
         }
         if (isWeapon(card)) {
+          if (card.pairEquip) continue;   // エンゲージリングは、CPUは使わない
           const ts = oppUnitsAll().filter(e => canEquip(card, e));
           if (!ts.length) continue;
           const ready = (e) => (oppField.attack.includes(e) ? 1000 : 0) + (!e.rested && !e.sick ? 300 : 0);   // すぐ攻撃できるユニットに持たせる
