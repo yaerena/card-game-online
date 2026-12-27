@@ -380,6 +380,11 @@ const CARDS = [
     cost: 3,
     onCast: { manaToGraveThenGraveToHand: { mana: 1, take: 3 } },   // マナ1枚を墓地に送り、墓地から3枚を選んで手札に加える(戦闘での動きは、これから実装)
     text: 'マナ1枚を墓地に送り、墓地から3枚を手札に加える。' },
+  { id: 'card_074', number: 74, name: '行き過ぎた愛',
+    tags: ['type_spell', 'color_black', 'cost_9'],
+    cost: 9,
+    onCast: { inheritAbilities: true },   // 自分の場のユニット1体を破壊し、破壊したユニットの持つ能力を、自分の場のユニット1体に引き継ぐ(戦闘での動きは、これから実装)
+    text: '自分の場のユニット1体を破壊し、破壊したユニットの持つ能力を自分の場のユニット1体に引き継ぐ。' },
   // ---- 愛執(種族「愛執」。色は未設定のため、いまは無色) ----
   { id: 'card_068', number: 68, name: '一途な少女イリス',
     tags: ['type_unit', 'color_black', 'race_human', 'race_obsession', 'cost_5'],
